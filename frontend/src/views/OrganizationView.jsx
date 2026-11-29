@@ -20,6 +20,7 @@ import DeclareDirectDepositModal from '../components/DeclareDirectDepositModal';
 import FilterableExportModal from '../components/FilterableExportModal';
 import OfficialAuditVoucherModal from '../components/OfficialAuditVoucherModal';
 import ConfirmDonationModal from '../components/ConfirmDonationModal';
+import NgoTrustBadge, { DonorReliabilityPill } from '../components/NgoTrustBadge';
 import ProofPreviewModal from '../components/ProofPreviewModal';
 import PageGuideButton from '../components/PageGuideButton';
 import OrgDisputesPanel from '../components/OrgDisputesPanel';
@@ -3042,6 +3043,10 @@ export default function OrganizationView({
                             <span className="dbo-org-status-dot" aria-hidden="true" />
                             <span>{isSecApproved ? 'Verified NGO' : 'KYC Pending'}</span>
                           </span>
+                          {(() => {
+                            const myTrust = (myCampaigns || []).find((c) => c?.orgTrustLevel)?.orgTrustLevel || null;
+                            return myTrust ? <NgoTrustBadge trustLevel={myTrust} /> : null;
+                          })()}
                         </div>
                         <p className="dbo-hero-sub dbo-org-subtitle">
                           {isSecApproved
@@ -6481,6 +6486,9 @@ export default function OrganizationView({
                                       <span className="pvq-donor-meta" title={refNo ? `Reference: ${refNo}` : donorSub}>
                                         {donorSub}
                                       </span>
+                                      {d.donor_reliability && (
+                                        <DonorReliabilityPill reliability={d.donor_reliability} />
+                                      )}
                                     </div>
                                   </div>
                                 </td>

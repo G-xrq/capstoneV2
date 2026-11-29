@@ -18,6 +18,7 @@ import { getWorkspaceStrings } from '../data/workspaceTranslations';
 import './MultiRailProgress.css';
 import { isScopeBlockedNow } from '../utils/maintenanceWindow';
 import GeistSelect from './GeistSelect';
+import NgoTrustBadge from './NgoTrustBadge';
 import './CampaignDetailsModal.css';
 import './DonateCheckoutModal.css';
 
@@ -7892,6 +7893,12 @@ export default function CampaignCard(props) {
                         <span className="material-symbols-outlined cdm-hero-verified-ico">verified</span>
                         <span className="material-symbols-outlined" style={{ fontSize: '14px', opacity: 0.7 }}>chevron_right</span>
                       </button>
+                      {camp.orgTrustLevel && (
+                        <>
+                          <span className="cdm-glass-sep">·</span>
+                          <NgoTrustBadge trustLevel={camp.orgTrustLevel} compact glass />
+                        </>
+                      )}
                       <span className="cdm-glass-sep">·</span>
                       <span className="cdm-hero-sepolia">
                         <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#34d399' }}>verified_user</span>

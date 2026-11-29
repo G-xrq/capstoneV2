@@ -1,0 +1,381 @@
+/* ============================================================
+   NgoTrustBadge & Private DonorReliabilityPill (Dual-Theme Geist)
+   ============================================================ */
+
+.ntb-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--border, #e4e4e7);
+  background: rgba(16, 185, 129, 0.08);
+  color: #047857;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.25;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.ntb-trigger:hover {
+  transform: translateY(-1px);
+}
+
+.ntb-trigger.is-compact {
+  padding: 2px 8px;
+  font-size: 0.69rem;
+}
+
+.ntb-trigger.is-glass {
+  background: rgba(9, 9, 11, 0.52);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.ntb-trigger.is-glass:hover {
+  background: rgba(9, 9, 11, 0.72);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.ntb-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ntb-score {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-weight: 700;
+  opacity: 0.88;
+}
+
+/* Tier tones — Light */
+.ntb-trigger.tier-top {
+  background: rgba(16, 185, 129, 0.10);
+  border-color: rgba(16, 185, 129, 0.28);
+  color: #047857;
+}
+
+.ntb-trigger.tier-high {
+  background: rgba(14, 165, 233, 0.10);
+  border-color: rgba(14, 165, 233, 0.28);
+  color: #0369a1;
+}
+
+.ntb-trigger.tier-new {
+  background: rgba(16, 185, 129, 0.07);
+  border-color: rgba(16, 185, 129, 0.22);
+  color: #059669;
+}
+
+.ntb-trigger.tier-standard {
+  background: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.30);
+  color: #b45309;
+}
+
+.ntb-trigger.tier-review {
+  background: rgba(244, 63, 94, 0.10);
+  border-color: rgba(244, 63, 94, 0.30);
+  color: #be123c;
+}
+
+/* Tier tones — Dark */
+[data-theme="dark"] .ntb-trigger.tier-top {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.30);
+  color: #34d399;
+}
+
+[data-theme="dark"] .ntb-trigger.tier-high {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.30);
+  color: #38bdf8;
+}
+
+[data-theme="dark"] .ntb-trigger.tier-new {
+  background: rgba(52, 211, 153, 0.10);
+  border-color: rgba(52, 211, 153, 0.24);
+  color: #6ee7b7;
+}
+
+[data-theme="dark"] .ntb-trigger.tier-standard {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.30);
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .ntb-trigger.tier-review {
+  background: rgba(251, 113, 133, 0.14);
+  border-color: rgba(251, 113, 133, 0.32);
+  color: #fb7185;
+}
+
+/* Glass variant keeps high-contrast hero accents */
+.ntb-trigger.is-glass.tier-top { color: #6ee7b7; border-color: rgba(52, 211, 153, 0.36); }
+.ntb-trigger.is-glass.tier-high { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.36); }
+.ntb-trigger.is-glass.tier-new { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.28); }
+.ntb-trigger.is-glass.tier-standard { color: #fde68a; border-color: rgba(251, 191, 36, 0.36); }
+.ntb-trigger.is-glass.tier-review { color: #fda4af; border-color: rgba(251, 113, 133, 0.40); }
+
+/* ── Portal Popover Card (4-Factor Evidence Breakdown) ── */
+.ntb-popover {
+  position: fixed;
+  z-index: 2147483000;
+  width: 316px;
+  max-width: calc(100vw - 24px);
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06);
+  color: #09090b;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: ntbPopIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme="dark"] .ntb-popover,
+.ntb-popover[data-theme="dark"] {
+  background: #111114;
+  border-color: #27272a;
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.65);
+  color: #f4f4f5;
+}
+
+@keyframes ntbPopIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ntb-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e4e4e7;
+}
+
+[data-theme="dark"] .ntb-pop-head,
+.ntb-popover[data-theme="dark"] .ntb-pop-head {
+  border-bottom-color: #222226;
+}
+
+.ntb-pop-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ntb-pop-sub {
+  font-size: 0.69rem;
+  color: #71717a;
+  margin-top: 2px;
+}
+
+[data-theme="dark"] .ntb-pop-sub,
+.ntb-popover[data-theme="dark"] .ntb-pop-sub {
+  color: #a1a1aa;
+}
+
+.ntb-pop-score-big {
+  font-size: 1.05rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: #059669;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .ntb-pop-score-big,
+.ntb-popover[data-theme="dark"] .ntb-pop-score-big {
+  color: #34d399;
+}
+
+.ntb-pop-score-big span {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #71717a;
+}
+
+.ntb-factors {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ntb-factor-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ntb-factor-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+}
+
+.ntb-factor-lbl {
+  font-weight: 600;
+  color: #18181b;
+}
+
+[data-theme="dark"] .ntb-factor-lbl,
+.ntb-popover[data-theme="dark"] .ntb-factor-lbl {
+  color: #e4e4e7;
+}
+
+.ntb-factor-pts {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 0.71rem;
+  font-weight: 650;
+  color: #52525b;
+}
+
+[data-theme="dark"] .ntb-factor-pts,
+.ntb-popover[data-theme="dark"] .ntb-factor-pts {
+  color: #a1a1aa;
+}
+
+.ntb-factor-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: #e4e4e7;
+  overflow: hidden;
+}
+
+[data-theme="dark"] .ntb-factor-track,
+.ntb-popover[data-theme="dark"] .ntb-factor-track {
+  background: #222226;
+}
+
+.ntb-factor-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: #10b981;
+}
+
+.ntb-factor-fill.is-warn {
+  background: #f59e0b;
+}
+
+.ntb-factor-fill.is-low {
+  background: #f43f5e;
+}
+
+.ntb-factor-detail {
+  font-size: 0.68rem;
+  line-height: 1.38;
+  color: #71717a;
+}
+
+[data-theme="dark"] .ntb-factor-detail,
+.ntb-popover[data-theme="dark"] .ntb-factor-detail {
+  color: #a1a1aa;
+}
+
+.ntb-pop-foot {
+  padding-top: 8px;
+  border-top: 1px solid #e4e4e7;
+  font-size: 0.67rem;
+  color: #71717a;
+  line-height: 1.4;
+}
+
+[data-theme="dark"] .ntb-pop-foot,
+.ntb-popover[data-theme="dark"] .ntb-pop-foot {
+  border-top-color: #222226;
+  color: #71717a;
+}
+
+/* ── Private Donor Receipt Reliability Pill (NGO / Admin Verification Queue Only) ── */
+.drp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 0.66rem;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  margin-top: 3px;
+  width: fit-content;
+}
+
+.drp-pill .material-symbols-outlined {
+  font-size: 12px;
+}
+
+.drp-pill.tier-reliable {
+  background: rgba(16, 185, 129, 0.10);
+  border-color: rgba(16, 185, 129, 0.26);
+  color: #047857;
+}
+
+.drp-pill.tier-verified {
+  background: rgba(14, 165, 233, 0.10);
+  border-color: rgba(14, 165, 233, 0.25);
+  color: #0369a1;
+}
+
+.drp-pill.tier-first {
+  background: rgba(113, 113, 122, 0.08);
+  border-color: rgba(113, 113, 122, 0.22);
+  color: #52525b;
+}
+
+.drp-pill.tier-watch {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.30);
+  color: #b45309;
+}
+
+.drp-pill.tier-caution {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.32);
+  color: #be123c;
+}
+
+[data-theme="dark"] .drp-pill.tier-reliable {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.28);
+  color: #34d399;
+}
+
+[data-theme="dark"] .drp-pill.tier-verified {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.28);
+  color: #38bdf8;
+}
+
+[data-theme="dark"] .drp-pill.tier-first {
+  background: rgba(161, 161, 170, 0.10);
+  border-color: rgba(161, 161, 170, 0.20);
+  color: #a1a1aa;
+}
+
+[data-theme="dark"] .drp-pill.tier-watch {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.30);
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .drp-pill.tier-caution {
+  background: rgba(251, 113, 133, 0.14);
+  border-color: rgba(251, 113, 133, 0.32);
+  color: #fb7185;
+}

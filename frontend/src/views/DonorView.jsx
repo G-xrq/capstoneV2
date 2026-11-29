@@ -34,6 +34,7 @@ import { CONTRACT_ADDRESS } from '../contractConfig';
 import { getPaginationItems } from '../utils/pagination';
 import { getWorkspaceStrings } from '../data/workspaceTranslations';
 import { computeBeneficiaryImpact } from '../utils/beneficiaryImpact';
+import NgoTrustBadge from '../components/NgoTrustBadge';
 import {
   exportDonorReportExcel,
   exportDonorReportCsv,
@@ -2864,6 +2865,12 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                             <span className="material-symbols-outlined cdm-hero-verified-ico">verified</span>
                             <span className="material-symbols-outlined" style={{ fontSize: '14px', opacity: 0.7 }}>chevron_right</span>
                           </button>
+                          {camp.orgTrustLevel && (
+                            <>
+                              <span className="cdm-glass-sep">·</span>
+                              <NgoTrustBadge trustLevel={camp.orgTrustLevel} compact glass />
+                            </>
+                          )}
                           <span className="cdm-glass-sep">·</span>
                           <span className="cdm-hero-sepolia">
                             <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#34d399' }}>verified_user</span>

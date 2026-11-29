@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
+import NgoTrustBadge from './NgoTrustBadge';
 import './AccreditedNgosModal.css';
 
 // Module-level RAM cache for instant reopening with stale-while-revalidate
@@ -299,6 +300,9 @@ export default function AccreditedNgosModal({ isOpen, onClose, onSelectNgo, them
                             <span className="material-symbols-outlined">verified</span>
                             <span>SEC Accredited</span>
                           </span>
+                          {org.trustLevel && (
+                            <NgoTrustBadge trustLevel={org.trustLevel} compact />
+                          )}
                           {org.secRegistrationNo && (
                             <span className="ngo-pill mono" title={`SEC Registration: ${org.secRegistrationNo}`}>
                               {org.secRegistrationNo}

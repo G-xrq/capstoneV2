@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { DonorReliabilityPill } from './NgoTrustBadge';
 import './ConfirmDonationModal.css';
 
 export default function ConfirmDonationModal({
@@ -300,6 +301,14 @@ export default function ConfirmDonationModal({
                       <span>{donation.Donor_Name || 'Anonymous Supporter'}</span>
                     </span>
                   </div>
+                  {donation.donor_reliability && (
+                    <div className="cdm-meta-row">
+                      <span className="cdm-meta-key">Slip History</span>
+                      <span className="cdm-meta-val" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <DonorReliabilityPill reliability={donation.donor_reliability} />
+                      </span>
+                    </div>
+                  )}
                   <div className="cdm-meta-row">
                     <span className="cdm-meta-key">Campaign</span>
                     <span className="cdm-meta-val" title={donation.Campaign_Title}>

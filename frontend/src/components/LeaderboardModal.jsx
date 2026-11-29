@@ -4,6 +4,7 @@ import { API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import DonorBadge, { DonorTierModal, getDonorTier, DONOR_TIERS } from './DonorBadge';
 import GeistSelect from './GeistSelect';
+import NgoTrustBadge from './NgoTrustBadge';
 import './LeaderboardModal.css';
 
 export default function LeaderboardModal({
@@ -652,6 +653,8 @@ export default function LeaderboardModal({
                             <span className="lbv-circle-name">{donorTier.name}</span>
                           </button>
                         )
+                      ) : item.trustLevel ? (
+                        <NgoTrustBadge trustLevel={item.trustLevel} />
                       ) : (
                         <span className="lbv-ngo-badge">
                           <span className="material-symbols-outlined">verified_user</span>

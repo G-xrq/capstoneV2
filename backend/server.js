@@ -4585,6 +4585,339 @@ async function assertCampaignAcceptsDonations(campaignId) {
   return { ok: true, lifecycle, campaign: camp };
 }
 
+
+// ── Evidence-Based NGO Trust Level & Private Donor Receipt Reliability Evaluators ──
+function computeNgoTrustLevel(m = {}) {
+  const isVerified = Boolean(m.isVerified);
+  const hasSec = Boolean(m.hasSec);
+  const hasDswd = Boolean(m.hasDswd);
+  const totalRaisedPhp = Math.max(0, Math.round(Number(m.totalRaisedPhp) || 0));
+  const totalDisbursedPhp = Math.max(0, Math.round(Number(m.totalDisbursedPhp) || 0));
+  const disbursementCount = Math.max(0, parseInt(m.disbursementCount, 10) || 0);
+  const undisbursedDueCount = Math.max(0, parseInt(m.undisbursedDueCount, 10) || 0);
+  const stalePendingCount = Math.max(0, parseInt(m.stalePendingCount, 10) || 0);
+  const upheldDisputes = Math.max(0, parseInt(m.upheldDisputes, 10) || 0);
+  const openDisputes = Math.max(0, parseInt(m.openDisputes, 10) || 0);
+
+  // 1. Legal Accreditation (max 30 pts)
+  const accPoints = (isVerified ? 20 : 0) + (hasSec ? 6 : 0) + (hasDswd ? 4 : 0);
+  const accDetail = !isVerified
+    ? 'Awaiting admin KYC & legal verification'
+    : (hasSec && hasDswd
+        ? 'Admin-approved with SEC & DSWD credentials'
+        : hasSec
+          ? 'Admin-approved with SEC registration on file'
+          : 'Admin-approved organization account');
+
+  // Guardrail: Unverified applicant NGO
+  if (!isVerified) {
+    return {
+      score: null,
+      grade: 'P',
+      tier: 'UNVERIFIED',
+      label: 'Pending Verification',
+      isNew: false,
+      disbursementRatePct: 0,
+      disbursementCount,
+      upheldDisputes,
+      openDisputes,
+      stalePendingCount,
+      breakdown: [
+        { key: 'accreditation', label: 'SEC & DSWD Accreditation', points: accPoints, max: 30, detail: accDetail },
+        { key: 'disbursement', label: 'Disbursement & Proof Rate', points: 0, max: 35, detail: 'Available after KYC approval and relief operations' },
+        { key: 'accountability', label: 'Operational Timeliness', points: 0, max: 20, detail: 'Measured from receipt reviews and post-deadline dispatch' },
+        { key: 'disputes', label: 'Audit Dispute Standing', points: 15, max: 15, detail: '0 upheld faults · 0 open disputes' }
+      ]
+    };
+  }
+
+  // Guardrail: Brand-new verified NGO with zero donations & zero disbursements yet
+  if (totalRaisedPhp <= 0 && disbursementCount === 0) {
+    return {
+      score: null,
+      grade: 'NEW',
+      tier: 'NEW_VERIFIED',
+      label: 'Verified · New',
+      isNew: true,
+      disbursementRatePct: 0,
+      disbursementCount: 0,
+      upheldDisputes,
+      openDisputes,
+      stalePendingCount,
+      breakdown: [
+        { key: 'accreditation', label: 'SEC & DSWD Accreditation', points: accPoints, max: 30, detail: accDetail },
+        { key: 'disbursement', label: 'Disbursement & Proof Rate', points: null, max: 35, detail: 'Building track record — scored once funds are raised & disbursed' },
+        { key: 'accountability', label: 'Operational Timeliness', points: 20, max: 20, detail: 'No overdue queues or stalled campaigns' },
+        { key: 'disputes', label: 'Audit Dispute Standing', points: Math.max(0, 15 - upheldDisputes * 8 - openDisputes * 3), max: 15, detail: `${upheldDisputes} upheld fault${upheldDisputes === 1 ? '' : 's'} · ${openDisputes} open dispute${openDisputes === 1 ? '' : 's'}` }
+      ]
+    };
+  }
+
+  // 2. Disbursement & Proof Rate (max 35 pts)
+  const disbRatio = totalRaisedPhp > 0 ? Math.min(1, totalDisbursedPhp / totalRaisedPhp) : (disbursementCount > 0 ? 1 : 0);
+  const disbRatePct = Math.round(disbRatio * 100);
+  const disbPoints = Math.min(35, Math.round(disbRatio * 30) + (disbursementCount > 0 ? 5 : 0));
+  const disbDetail = disbursementCount > 0
+    ? `${disbRatePct}% of raised funds backed by ${disbursementCount} verified proof batch${disbursementCount === 1 ? '' : 'es'}`
+    : 'No disbursement proof uploaded yet for collected funds';
+
+  // 3. Operational Timeliness & Accountability (max 20 pts)
+  const duePenalty = Math.min(10, undisbursedDueCount * 5);
+  const pendingPenalty = Math.min(10, stalePendingCount * 2);
+  const acctPoints = Math.max(0, 20 - duePenalty - pendingPenalty);
+  const acctParts = [];
+  if (undisbursedDueCount > 0) acctParts.push(`${undisbursedDueCount} past-due drive${undisbursedDueCount === 1 ? '' : 's'} awaiting first disbursement`);
+  if (stalePendingCount > 0) acctParts.push(`${stalePendingCount} pending slip${stalePendingCount === 1 ? '' : 's'} older than 48h`);
+  const acctDetail = acctParts.length > 0 ? acctParts.join(' · ') : 'Prompt slip reviews and on-schedule relief dispatch';
+
+  // 4. Dispute & Audit Standing (max 15 pts)
+  const dispPoints = Math.max(0, 15 - (upheldDisputes * 8) - (openDisputes * 3));
+  const dispDetail = `${upheldDisputes} upheld fault${upheldDisputes === 1 ? '' : 's'} · ${openDisputes} open dispute${openDisputes === 1 ? '' : 's'}`;
+
+  const score = Math.max(0, Math.min(100, accPoints + disbPoints + acctPoints + dispPoints));
+  let tier = 'UNDER_REVIEW';
+  let label = 'Needs Review';
+  let grade = 'C';
+  if (score >= 90) {
+    tier = 'TOP_AUDITED';
+    label = 'Top Audited';
+    grade = 'A+';
+  } else if (score >= 78) {
+    tier = 'HIGH_TRUST';
+    label = 'High Trust';
+    grade = 'A';
+  } else if (score >= 62) {
+    tier = 'STANDARD';
+    label = 'Standard';
+    grade = 'B';
+  }
+
+  return {
+    score,
+    grade,
+    tier,
+    label,
+    isNew: false,
+    disbursementRatePct: disbRatePct,
+    disbursementCount,
+    upheldDisputes,
+    openDisputes,
+    stalePendingCount,
+    breakdown: [
+      { key: 'accreditation', label: 'SEC & DSWD Accreditation', points: accPoints, max: 30, detail: accDetail },
+      { key: 'disbursement', label: 'Disbursement & Proof Rate', points: disbPoints, max: 35, detail: disbDetail },
+      { key: 'accountability', label: 'Operational Timeliness', points: acctPoints, max: 20, detail: acctDetail },
+      { key: 'disputes', label: 'Audit Dispute Standing', points: dispPoints, max: 15, detail: dispDetail }
+    ]
+  };
+}
+
+let _ngoTrustCache = { timestamp: 0, map: new Map() };
+const NGO_TRUST_CACHE_TTL = 25000;
+
+function invalidateNgoTrustCache() {
+  _ngoTrustCache = { timestamp: 0, map: new Map() };
+}
+
+async function loadNgoTrustMap() {
+  if (_ngoTrustCache.map.size > 0 && (Date.now() - _ngoTrustCache.timestamp < NGO_TRUST_CACHE_TTL)) {
+    return _ngoTrustCache.map;
+  }
+  const map = new Map();
+  try {
+    const [orgRows] = await db.query(`
+      SELECT
+        Org_ID as orgId,
+        Verification_Status as verificationStatus,
+        Sec_Registration_No as secRegNo,
+        CASE WHEN Sec_Certificate_Url IS NOT NULL AND Sec_Certificate_Url != '' THEN 1 ELSE 0 END as hasSecCert,
+        Dswd_Accreditation_No as dswdNo
+      FROM ORGANIZATION
+    `);
+
+    const [campRows] = await db.query(`
+      SELECT
+        c.Campaign_ID as campaignId,
+        c.Org_ID as orgId,
+        c.Target_Date as targetDate,
+        COALESCE(c.Is_Active, 1) as isActive,
+        COALESCE(c.Disbursed_Amount_Php, 0) as disbursedPhp,
+        COALESCE(dt.totalEth, 0) as raisedEth
+      FROM CAMPAIGN c
+      LEFT JOIN (
+        SELECT Campaign_ID, SUM(Amount) as totalEth
+        FROM DONATION_TRANSACTION dt_sub
+        WHERE ${PHP_RAIL_SQL('dt_sub')}
+        GROUP BY Campaign_ID
+      ) dt ON c.Campaign_ID = dt.Campaign_ID
+    `);
+
+    let disbRows = [];
+    try {
+      const [dr] = await db.query(`
+        SELECT Org_ID as orgId, COUNT(*) as batchCount, SUM(COALESCE(Amount_Php, 0)) as totalBatchPhp
+        FROM CAMPAIGN_DISBURSEMENT
+        GROUP BY Org_ID
+      `);
+      disbRows = dr || [];
+    } catch (_) {}
+
+    let pendingRows = [];
+    try {
+      const [pr] = await db.query(`
+        SELECT c.Org_ID as orgId, m.Created_At as createdAt
+        FROM MANUAL_DONATION m
+        JOIN CAMPAIGN c ON m.Campaign_ID = c.Campaign_ID
+        WHERE m.Status = 'Pending'
+      `);
+      pendingRows = pr || [];
+    } catch (_) {}
+
+    let disputeRows = [];
+    try {
+      const [dpr] = await db.query(`
+        SELECT Org_ID as orgId, Status as status, Admin_Verdict as verdict
+        FROM DONATION_DISPUTE
+        WHERE Org_ID IS NOT NULL
+      `);
+      disputeRows = dpr || [];
+    } catch (_) {}
+
+    const aggByOrg = new Map();
+    const ensureOrg = (id) => {
+      const key = Number(id);
+      if (!aggByOrg.has(key)) {
+        aggByOrg.set(key, {
+          totalRaisedPhp: 0,
+          totalDisbursedPhp: 0,
+          disbursementCount: 0,
+          undisbursedDueCount: 0,
+          stalePendingCount: 0,
+          upheldDisputes: 0,
+          openDisputes: 0
+        });
+      }
+      return aggByOrg.get(key);
+    };
+
+    const nowMs = Date.now();
+    (campRows || []).forEach((c) => {
+      const a = ensureOrg(c.orgId);
+      const raisedPhp = Math.round(parseFloat(c.raisedEth || 0) * 170000);
+      const disbPhp = Math.round(parseFloat(c.disbursedPhp || 0));
+      a.totalRaisedPhp += raisedPhp;
+      a.totalDisbursedPhp += disbPhp;
+      const deadlineMs = parseCampaignDeadlineManilaMs(c.targetDate);
+      if (deadlineMs && nowMs > deadlineMs && raisedPhp > 0 && disbPhp <= 0) {
+        a.undisbursedDueCount += 1;
+      }
+    });
+
+    (disbRows || []).forEach((d) => {
+      const a = ensureOrg(d.orgId);
+      a.disbursementCount = parseInt(d.batchCount, 10) || 0;
+      const batchPhp = Math.round(parseFloat(d.totalBatchPhp || 0));
+      if (batchPhp > a.totalDisbursedPhp) a.totalDisbursedPhp = batchPhp;
+    });
+
+    const staleCutoffMs = nowMs - (48 * 60 * 60 * 1000);
+    (pendingRows || []).forEach((p) => {
+      const ts = p.createdAt ? Date.parse(p.createdAt) : NaN;
+      if (!Number.isNaN(ts) && ts < staleCutoffMs) {
+        ensureOrg(p.orgId).stalePendingCount += 1;
+      }
+    });
+
+    (disputeRows || []).forEach((dp) => {
+      const a = ensureOrg(dp.orgId);
+      const v = String(dp.verdict || '').toUpperCase().trim();
+      const st = String(dp.status || '').toUpperCase().trim();
+      if (v === 'UPHELD_NGO_FAULT') a.upheldDisputes += 1;
+      if (st === 'OPEN' || st === 'UNDER_REVIEW') a.openDisputes += 1;
+    });
+
+    (orgRows || []).forEach((o) => {
+      const a = ensureOrg(o.orgId);
+      const isVerified = String(o.verificationStatus || '').toLowerCase() === 'approved';
+      const hasSec = Boolean((o.secRegNo && String(o.secRegNo).trim()) || Number(o.hasSecCert) === 1);
+      const hasDswd = Boolean(o.dswdNo && String(o.dswdNo).trim());
+      map.set(Number(o.orgId), computeNgoTrustLevel({
+        isVerified,
+        hasSec,
+        hasDswd,
+        ...a
+      }));
+    });
+
+    _ngoTrustCache = { timestamp: Date.now(), map };
+  } catch (err) {
+    console.warn('[NGO Trust Evaluator] fallback warning:', err.message);
+  }
+  return map;
+}
+
+// Private reviewer-only Donor Receipt Reliability (strictly based on manual slip history; never public)
+function computeDonorReliability(approvedCount = 0, rejectedCount = 0) {
+  const approved = Math.max(0, parseInt(approvedCount, 10) || 0);
+  const rejected = Math.max(0, parseInt(rejectedCount, 10) || 0);
+  const totalReviewed = approved + rejected;
+  const approvalRatePct = totalReviewed > 0 ? Math.round((approved / totalReviewed) * 100) : null;
+
+  if (rejected >= 2 || (totalReviewed >= 3 && approvalRatePct < 60)) {
+    return {
+      tier: 'CAUTION',
+      label: 'Review Carefully',
+      approvedCount: approved,
+      rejectedCount: rejected,
+      totalReviewed,
+      approvalRatePct,
+      summary: `${rejected} prior rejected slip${rejected === 1 ? '' : 's'} · ${approved} approved`
+    };
+  }
+  if (approved >= 3 && rejected === 0) {
+    return {
+      tier: 'RELIABLE',
+      label: 'Reliable History',
+      approvedCount: approved,
+      rejectedCount: 0,
+      totalReviewed,
+      approvalRatePct: 100,
+      summary: `${approved} verified slips · 0 rejected`
+    };
+  }
+  if (approved >= 1 && rejected === 0) {
+    return {
+      tier: 'VERIFIED',
+      label: 'Prior Verified',
+      approvedCount: approved,
+      rejectedCount: 0,
+      totalReviewed,
+      approvalRatePct: 100,
+      summary: `${approved} verified slip${approved === 1 ? '' : 's'} · 0 rejected`
+    };
+  }
+  if (rejected === 1) {
+    return {
+      tier: 'WATCH',
+      label: '1 Prior Rejection',
+      approvedCount: approved,
+      rejectedCount: 1,
+      totalReviewed,
+      approvalRatePct,
+      summary: `${approved} approved · 1 rejected previously`
+    };
+  }
+  return {
+    tier: 'FIRST_TIME',
+    label: 'First Submission',
+    approvedCount: 0,
+    rejectedCount: 0,
+    totalReviewed: 0,
+    approvalRatePct: null,
+    summary: 'No prior reviewed manual slips on file'
+  };
+}
+
 // ── Web3 Synchronization Routes ─────────────────────────────
 
 app.post('/api/campaigns', authenticateToken, async (req, res) => {
@@ -5786,6 +6119,31 @@ app.get('/api/manual-donations/pending', authenticateToken, async (req, res) => 
       return res.status(403).json({ error: 'Access denied.' });
     }
 
+    // Batch-load private donor slip history (for internal NGO/Admin verification queue only)
+    const donorStatsById = new Map();
+    const donorIds = Array.from(new Set((rows || []).map((r) => Number(r.Donor_ID)).filter((id) => Number.isFinite(id) && id > 0)));
+    if (donorIds.length > 0) {
+      try {
+        const ph = donorIds.map(() => '?').join(',');
+        const [histRows] = await db.query(
+          `SELECT
+             Donor_ID as donorId,
+             SUM(CASE WHEN LOWER(Status) = 'approved' THEN 1 ELSE 0 END) as approvedCount,
+             SUM(CASE WHEN LOWER(Status) = 'rejected' THEN 1 ELSE 0 END) as rejectedCount
+           FROM MANUAL_DONATION
+           WHERE Donor_ID IN (${ph})
+           GROUP BY Donor_ID`,
+          donorIds
+        );
+        (histRows || []).forEach((h) => {
+          donorStatsById.set(Number(h.donorId), {
+            approved: parseInt(h.approvedCount, 10) || 0,
+            rejected: parseInt(h.rejectedCount, 10) || 0
+          });
+        });
+      } catch (_) {}
+    }
+
     // Attach real-time AI Vision Receipt Audit results & Deduplication Check
     const enriched = await Promise.all(rows.map(async (item) => {
       let aiResult = null;
@@ -5864,9 +6222,11 @@ app.get('/api/manual-donations/pending', authenticateToken, async (req, res) => 
         aiResult.summary = `🚨 FRAUD WARNING: Reference No. ${refToTest || 'Image'} is a DUPLICATE already recorded on the ledger!`;
       }
 
+      const dHist = donorStatsById.get(Number(item.Donor_ID)) || { approved: 0, rejected: 0 };
       return {
         ...item,
-        ai_result: aiResult
+        ai_result: aiResult,
+        donor_reliability: computeDonorReliability(dHist.approved, dHist.rejected)
       };
     }));
 
@@ -7217,6 +7577,7 @@ function shortMediaHash(str) {
 }
 
 function invalidateCampaignsCache() {
+  invalidateNgoTrustCache();
   cachedCampaignsData = null;
   cachedCampaignsTimestamp = 0;
   if (typeof campaignMediaCache !== 'undefined' && campaignMediaCache) {
@@ -7296,6 +7657,8 @@ async function loadCampaignsFromDb() {
     if (!rows || rows.length === 0) {
       return [];
     }
+
+    const ngoTrustMap = await loadNgoTrustMap();
 
     let txRows = [];
     try {
@@ -7407,6 +7770,7 @@ async function loadCampaignsFromDb() {
         target_php: (r.targetAmountPhp && parseFloat(r.targetAmountPhp) > 0) ? Math.round(parseFloat(r.targetAmountPhp)) : Math.round(parseFloat(r.targetAmount || 1) * 170000),
         orgName: r.orgName || 'BBDRTS Relief Foundation',
         orgAddress: r.orgAddress || '',
+        orgTrustLevel: ngoTrustMap.get(Number(r.orgId || r.Org_ID)) || null,
         locationRegion: r.locationRegion || 'Philippines',
         gpsCoordinates: r.gpsCoordinates || '',
         beneficiariesImpact: r.beneficiariesImpact || 'Displaced Families & Affected Communities',
@@ -8101,6 +8465,8 @@ app.get('/api/leaderboard', async (req, res) => {
       }
     });
 
+    const ngoTrustMap = await loadNgoTrustMap();
+
     const realNgos = (orgRows || []).map(o => {
       const eth = parseFloat(o.totalRaisedEth) || 0;
       const mStats = orgMetrics[o.orgId] || { totalMilestones: 0, completedMilestones: 0, totalBeneficiariesApprox: 0, activeCampaigns: 0 };
@@ -8131,8 +8497,9 @@ app.get('/api/leaderboard', async (req, res) => {
         lastActivityDate: o.lastActivityDate || null,
         milestonesCompleted: mStats.completedMilestones,
         beneficiariesReached: mStats.totalBeneficiariesApprox,
-        transparencyScore: isVerified ? 100 : 70,
-        transparencyGrade: isVerified ? 'A+' : 'B',
+        trustLevel: ngoTrustMap.get(Number(o.orgId)) || computeNgoTrustLevel({ isVerified, hasSec: Boolean(o.secRegNo), hasDswd: Boolean(o.dswdNo) }),
+        transparencyScore: (ngoTrustMap.get(Number(o.orgId))?.score ?? (isVerified ? 85 : 0)),
+        transparencyGrade: (ngoTrustMap.get(Number(o.orgId))?.grade || (isVerified ? 'NEW' : 'P')),
         avgResponseHours: isVerified ? 12 : 24,
         activeOperations: mStats.activeCampaigns,
         badgeLabel: isVerified ? 'Accredited Disaster Responder' : 'Applicant Organization',
@@ -10818,7 +11185,17 @@ app.get('/api/public/organizations', async (req, res) => {
       ORDER BY COALESCE(ds.totalRaisedEth, 0) DESC, COALESCE(cs.campaignCount, 0) DESC, o.Org_ID ASC
     `);
 
-    res.json(rows || []);
+    const ngoTrustMap = await loadNgoTrustMap();
+    const enrichedOrgs = (rows || []).map((r) => {
+      const tl = ngoTrustMap.get(Number(r.id)) || null;
+      return {
+        ...r,
+        trustLevel: tl,
+        transparencyScore: tl?.score ?? null,
+        transparencyGrade: tl?.grade || null
+      };
+    });
+    res.json(enrichedOrgs);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -11044,8 +11421,14 @@ app.get('/api/public/organizations/:id', async (req, res) => {
     const totalDisbursedPhp = campaignRows.reduce((sum, c) => sum + Number(c.disbursedAmountPhp || 0), 0);
     const totalDonors = campaignRows.reduce((sum, c) => sum + Number(c.donorsCount || 0), 0);
 
+    const ngoTrustMap = await loadNgoTrustMap();
+    const orgTrust = ngoTrustMap.get(Number(org.id)) || null;
+
     const resultPayload = {
       ...org,
+      trustLevel: orgTrust,
+      transparencyScore: orgTrust?.score ?? null,
+      transparencyGrade: orgTrust?.grade || null,
       preferences: prefs,
       focusAreas: prefs.focusAreas || '',
       hqLandmark: prefs.hqLandmark || '',

@@ -5,6 +5,7 @@ import SecCertificateModal from './SecCertificateModal';
 import DisbursementProofModal from './DisbursementProofModal';
 import { formatPhoneNumber } from '../utils/formatters';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
+import NgoTrustBadge from './NgoTrustBadge';
 import './NgoProfileModal.css';
 
 const SEPOLIA_ADDR_EXPLORER = 'https://sepolia.etherscan.io/address/';
@@ -417,6 +418,9 @@ export default function NgoProfileModal({ orgId, orgData, onClose, onSelectCampa
                 <span className="ngp-dot" />
                 <span>{dswdNo ? 'SEC & DSWD Accredited' : 'SEC Accredited'}</span>
               </span>
+            )}
+            {!loading && profile?.trustLevel && (
+              <NgoTrustBadge trustLevel={profile.trustLevel} compact />
             )}
           </div>
 
