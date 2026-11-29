@@ -308,17 +308,21 @@
   font-size: 0.78rem;
 }
 
-/* ── Open 2-Column Editorial Body (Zero Nested Box Clutter) ── */
-.cdm-body {
+/* ── Open 2-Column Editorial Body (Swapped: Funding/Map Left, Story/Evidence/Allocations Right) ── */
+.bbdrts-details-modal .cdm-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(310px, 0.92fr) minmax(0, 1.42fr);
   gap: 36px;
   padding: 26px 28px 32px;
   align-items: start;
+  flex: none;
+  overflow-y: visible;
+  background: transparent;
 }
 
-/* Left Column: Narrative, Field Evidence, Allocations */
-.cdm-main {
+/* Right Column: Narrative, Field Evidence, Allocations */
+.bbdrts-details-modal .cdm-main {
+  order: 2;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -522,8 +526,9 @@
   color: #c4c4cc;
 }
 
-/* ── Right Column: Open Funding, Clean CTAs, Borderless Ground Map ── */
-.cdm-side {
+/* ── Left Column: Open Funding, Clean CTAs, Borderless Ground Map ── */
+.bbdrts-details-modal .cdm-side {
+  order: 1;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -1265,18 +1270,21 @@
   .cdm-hero-title {
     font-size: 1.32rem;
   }
-  .cdm-body {
+  .bbdrts-details-modal .cdm-body {
     grid-template-columns: 1fr;
     gap: 24px;
     padding: 20px 18px 26px;
   }
-  .cdm-side {
-    order: -1;
+  .bbdrts-details-modal .cdm-side {
+    order: 1;
     padding-bottom: 22px;
     border-bottom: 1px solid var(--border, #e4e4e7);
   }
-  [data-theme="dark"] .cdm-side {
+  [data-theme="dark"] .bbdrts-details-modal .cdm-side {
     border-bottom-color: #1c1c20;
+  }
+  .bbdrts-details-modal .cdm-main {
+    order: 2;
   }
   .bbdrts-details-evidence-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
