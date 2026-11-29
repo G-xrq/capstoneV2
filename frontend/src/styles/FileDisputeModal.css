@@ -361,6 +361,10 @@
 }
 
 .fdm-btn-sec {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 36px;
   padding: 0 14px;
   border-radius: 9px;
@@ -370,6 +374,121 @@
   font-size: 0.80rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.fdm-adjust-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(16, 185, 129, 0.30);
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.fdm-adjust-box.is-warn {
+  border-color: rgba(245, 158, 11, 0.34);
+  background: rgba(245, 158, 11, 0.07);
+}
+
+.fdm-adjust-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fdm-adjust-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.80rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.fdm-adjust-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-card, #111114);
+}
+
+.fdm-adjust-input {
+  width: 112px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  outline: none;
+}
+
+.fdm-ruling-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.fdm-ruling-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fdm-verdict-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.fdm-verdict-pill.is-upheld {
+  background: rgba(244, 63, 94, 0.14);
+  color: #fb7185;
+  border: 1px solid rgba(244, 63, 94, 0.30);
+}
+
+.fdm-verdict-pill.is-adjusted {
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.30);
+}
+
+.fdm-verdict-pill.is-dismissed {
+  background: rgba(113, 113, 122, 0.14);
+  color: #a1a1aa;
+  border: 1px solid rgba(113, 113, 122, 0.28);
+}
+
+[data-theme="light"] .fdm-verdict-pill.is-upheld {
+  color: #be123c;
+}
+
+[data-theme="light"] .fdm-verdict-pill.is-adjusted {
+  color: #047857;
+}
+
+[data-theme="light"] .fdm-verdict-pill.is-dismissed {
+  color: #52525b;
 }
 
 .fdm-btn-danger {

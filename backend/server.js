@@ -6618,7 +6618,8 @@ app.get('/api/donations/me', authenticateToken, async (req, res) => {
           await ensureDonationDisputeTable();
           const [dispRows] = await db.query(
             `SELECT Dispute_ID, Ticket_Code, Tx_Hash, Dispute_Type, Reason, Ngo_Response, Ngo_Responded_At,
-                    Status, Admin_Verdict, Admin_Notes, Resolved_By, Resolved_At, Created_At
+                    Status, Admin_Verdict, Admin_Notes, Adjusted_Php, Adjustment_Delta_Php, Adjustment_Tx_Hash, Adjustment_Applied,
+                    Resolved_By, Resolved_At, Created_At
              FROM DONATION_DISPUTE
              WHERE Tx_Hash IN (${placeholders})
              ORDER BY Dispute_ID DESC`,
@@ -6644,6 +6645,10 @@ app.get('/api/donations/me', authenticateToken, async (req, res) => {
               item.disputeResolvedBy = dp.Resolved_By;
               item.disputeResolvedAt = dp.Resolved_At;
               item.disputeCreatedAt = dp.Created_At;
+              item.disputeAdjustedPhp = dp.Adjusted_Php != null ? Number(dp.Adjusted_Php) : null;
+              item.disputeAdjustmentDeltaPhp = dp.Adjustment_Delta_Php != null ? Number(dp.Adjustment_Delta_Php) : 0;
+              item.disputeAdjustmentTxHash = dp.Adjustment_Tx_Hash || null;
+              item.disputeAdjustmentApplied = Boolean(Number(dp.Adjustment_Applied || 0));
             }
           }
         }
@@ -6733,7 +6738,11 @@ async function ensureDonationDisputeTable() {
     'ALTER TABLE DONATION_DISPUTE ADD COLUMN Ngo_Response TEXT NULL',
     'ALTER TABLE DONATION_DISPUTE ADD COLUMN Ngo_Evidence_Base64 LONGTEXT NULL',
     'ALTER TABLE DONATION_DISPUTE ADD COLUMN Ngo_Responded_At DATETIME NULL',
-    'ALTER TABLE DONATION_DISPUTE ADD COLUMN Admin_Verdict VARCHAR(48) NULL'
+    'ALTER TABLE DONATION_DISPUTE ADD COLUMN Admin_Verdict VARCHAR(48) NULL',
+    'ALTER TABLE DONATION_DISPUTE ADD COLUMN Adjusted_Php DECIMAL(14, 2) NULL',
+    'ALTER TABLE DONATION_DISPUTE ADD COLUMN Adjustment_Delta_Php DECIMAL(14, 2) DEFAULT 0',
+    'ALTER TABLE DONATION_DISPUTE ADD COLUMN Adjustment_Tx_Hash VARCHAR(128) NULL',
+    'ALTER TABLE DONATION_DISPUTE ADD COLUMN Adjustment_Applied TINYINT(1) DEFAULT 0'
   ];
   for (const ddl of extraCols) {
     try { await db.query(ddl); } catch (_) {}
@@ -6952,6 +6961,10 @@ app.get('/api/disputes/:id/evidence', authenticateToken, async (req, res) => {
         dd.Ngo_Evidence_Base64 as ngoEvidenceBase64,
         dd.Ngo_Responded_At as ngoRespondedAt,
         dd.Admin_Verdict as adminVerdict,
+        dd.Adjusted_Php as adjustedPhp,
+        dd.Adjustment_Delta_Php as adjustmentDeltaPhp,
+        dd.Adjustment_Tx_Hash as adjustmentTxHash,
+        COALESCE(dd.Adjustment_Applied, 0) as adjustmentApplied,
         m.Manual_ID as manualId,
         m.Receipt_Base64 as originalReceiptBase64,
         m.Reference_Number as referenceNumber,
@@ -6985,6 +6998,10 @@ app.get('/api/disputes/:id/evidence', authenticateToken, async (req, res) => {
       ngoResponse: row.ngoResponse || null,
       ngoRespondedAt: row.ngoRespondedAt || null,
       adminVerdict: row.adminVerdict || null,
+      adjustedPhp: row.adjustedPhp != null ? Number(row.adjustedPhp) : null,
+      adjustmentDeltaPhp: row.adjustmentDeltaPhp != null ? Number(row.adjustmentDeltaPhp) : 0,
+      adjustmentTxHash: row.adjustmentTxHash || null,
+      adjustmentApplied: Boolean(Number(row.adjustmentApplied || 0)),
       referenceNumber: row.referenceNumber || null,
       paymentMethod: row.paymentMethod || null,
       aiConfidence: row.aiConfidence != null ? Number(row.aiConfidence) : null,
@@ -7022,6 +7039,11 @@ app.get('/api/org/disputes', authenticateToken, async (req, res) => {
         dd.Status as status,
         dd.Admin_Verdict as adminVerdict,
         dd.Admin_Notes as adminNotes,
+        dd.Adjusted_Php as adjustedPhp,
+        dd.Adjustment_Delta_Php as adjustmentDeltaPhp,
+        dd.Adjustment_Tx_Hash as adjustmentTxHash,
+        COALESCE(dd.Adjustment_Applied, 0) as adjustmentApplied,
+        dd.Resolved_By as resolvedBy,
         dd.Resolved_At as resolvedAt,
         dd.Created_At as createdAt,
         c.Campaign_Title as campaignTitle,
@@ -7181,6 +7203,10 @@ app.get('/api/admin/disputes', authenticateToken, async (req, res) => {
         dd.Status as status,
         dd.Admin_Verdict as adminVerdict,
         dd.Admin_Notes as adminNotes,
+        dd.Adjusted_Php as adjustedPhp,
+        dd.Adjustment_Delta_Php as adjustmentDeltaPhp,
+        dd.Adjustment_Tx_Hash as adjustmentTxHash,
+        COALESCE(dd.Adjustment_Applied, 0) as adjustmentApplied,
         dd.Resolved_By as resolvedBy,
         dd.Resolved_At as resolvedAt,
         dd.Created_At as createdAt,
@@ -7217,7 +7243,13 @@ app.patch('/api/admin/disputes/:id', authenticateToken, async (req, res) => {
     return res.status(403).json({ error: 'Access denied. Admin privileges required.' });
   }
   const disputeId = parseInt(req.params.id, 10);
-  const { status = 'UNDER_REVIEW', adminNotes = '', verdict = null } = req.body || {};
+  const {
+    status = 'UNDER_REVIEW',
+    adminNotes = '',
+    verdict = null,
+    applyAdjustment = false,
+    adjustedPhp = null
+  } = req.body || {};
   const allowed = ['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED'];
   const cleanStatus = String(status || '').toUpperCase().trim();
   if (!allowed.includes(cleanStatus)) {
@@ -7248,18 +7280,113 @@ app.patch('/api/admin/disputes/:id', authenticateToken, async (req, res) => {
     const adminActor = req.user.email || 'bbdrts@gmail.com';
     const finalVerdict = cleanVerdict || dp.Admin_Verdict || null;
 
+    // ── Official Ledger Credit Adjustment (prevents hollow "Resolved" rulings) ──
+    let appliedNow = false;
+    let finalAdjustedPhp = dp.Adjusted_Php != null ? Number(dp.Adjusted_Php) : null;
+    let finalDeltaPhp = dp.Adjustment_Delta_Php != null ? Number(dp.Adjustment_Delta_Php) : 0;
+    let finalAdjTxHash = dp.Adjustment_Tx_Hash || null;
+    let finalAdjApplied = Boolean(Number(dp.Adjustment_Applied || 0));
+
+    const canAdjust = Boolean(
+      applyAdjustment &&
+      !finalAdjApplied &&
+      (finalVerdict === 'UPHELD_NGO_FAULT' || finalVerdict === 'MUTUAL_ADJUSTMENT')
+    );
+
+    if (canAdjust) {
+      const targetPhp = Number(adjustedPhp);
+      if (!Number.isFinite(targetPhp) || targetPhp <= 0) {
+        return res.status(400).json({ error: 'Adjusted credited amount must be greater than ₱0.' });
+      }
+      const prevCreditedPhp = Number(dp.Credited_Php || 0);
+      const deltaPhp = Math.round((targetPhp - prevCreditedPhp) * 100) / 100;
+
+      if (Math.abs(deltaPhp) >= 0.01) {
+        const newEth = Number((targetPhp / 170000).toFixed(8));
+
+        // 1. Update canonical DONATION_TRANSACTION record (by Transaction_ID or Tx_Hash)
+        if (dp.Transaction_ID) {
+          await db.query(
+            `UPDATE DONATION_TRANSACTION SET Amount = ? WHERE Transaction_ID = ?`,
+            [newEth, dp.Transaction_ID]
+          );
+        } else if (dp.Tx_Hash) {
+          await db.query(
+            `UPDATE DONATION_TRANSACTION SET Amount = ? WHERE LOWER(Tx_Hash) = LOWER(?)`,
+            [newEth, dp.Tx_Hash]
+          );
+        }
+
+        // 2. Sync MANUAL_DONATION record if linked by Tx_Hash
+        if (dp.Tx_Hash) {
+          await db.query(
+            `UPDATE MANUAL_DONATION SET Confirmed_Amount_Php = ? WHERE LOWER(Tx_Hash) = LOWER(?)`,
+            [targetPhp, dp.Tx_Hash]
+          ).catch(() => {});
+        }
+
+        // 3. Create cryptographic Audit Adjustment Reference (and attempt Sepolia notarization on positive credit delta)
+        const digest = crypto
+          .createHash('sha256')
+          .update(`${dp.Ticket_Code}|${dp.Tx_Hash}|${prevCreditedPhp}->${targetPhp}|${adminActor}|${Date.now()}`)
+          .digest('hex')
+          .slice(0, 14)
+          .toUpperCase();
+        let adjRef = `ADJ-${dp.Ticket_Code}-${digest}`;
+
+        if (deltaPhp > 0 && dp.Campaign_ID && typeof relayDonationToSepolia === 'function') {
+          try {
+            const relayRes = await relayDonationToSepolia({
+              campaignId: dp.Campaign_ID,
+              amountPhp: deltaPhp,
+              paymentMethod: 'ADMIN_AUDIT_ADJUSTMENT',
+              referenceId: adjRef,
+              donorEmail: dp.Donor_Email || 'donor@bbdrts.org',
+              donorName: dp.Donor_Name || 'Verified Donor'
+            });
+            if (relayRes?.txHash && String(relayRes.txHash).startsWith('0x')) {
+              adjRef = relayRes.txHash;
+            }
+          } catch (_) {}
+        }
+
+        appliedNow = true;
+        finalAdjustedPhp = targetPhp;
+        finalDeltaPhp = deltaPhp;
+        finalAdjTxHash = adjRef;
+        finalAdjApplied = true;
+      }
+    }
+
     await db.query(`
       UPDATE DONATION_DISPUTE
-      SET Status = ?, Admin_Verdict = ?, Admin_Notes = ?, Resolved_By = ?, Resolved_At = ?, Updated_At = CURRENT_TIMESTAMP
+      SET Status = ?,
+          Admin_Verdict = ?,
+          Admin_Notes = ?,
+          Adjusted_Php = ?,
+          Adjustment_Delta_Php = ?,
+          Adjustment_Tx_Hash = ?,
+          Adjustment_Applied = ?,
+          Resolved_By = ?,
+          Resolved_At = ?,
+          Updated_At = CURRENT_TIMESTAMP
       WHERE Dispute_ID = ?
     `, [
       cleanStatus,
       finalVerdict,
       cleanNotes || dp.Admin_Notes || null,
+      finalAdjustedPhp,
+      finalDeltaPhp,
+      finalAdjTxHash,
+      finalAdjApplied ? 1 : 0,
       isClosed ? adminActor : dp.Resolved_By,
-      isClosed ? new Date() : null,
+      isClosed ? (dp.Resolved_At || new Date()) : null,
       disputeId
     ]);
+
+    // Always refresh NGO Trust Level & campaign totals when a dispute is adjudicated or adjusted
+    invalidateCampaignsCache();
+    invalidateOrgProfileCache(dp.Org_ID);
 
     const verdictLabels = {
       UPHELD_NGO_FAULT: 'Upheld (NGO Credit Discrepancy Confirmed)',
@@ -7267,30 +7394,34 @@ app.patch('/api/admin/disputes/:id', authenticateToken, async (req, res) => {
       MUTUAL_ADJUSTMENT: 'Resolved via Mutual Audit Adjustment'
     };
     const verdictText = finalVerdict && verdictLabels[finalVerdict] ? ` Ruling: ${verdictLabels[finalVerdict]}.` : '';
+    const adjNoteText = appliedNow
+      ? ` Ledger corrected from ₱${Number(dp.Credited_Php || 0).toLocaleString()} to ₱${Number(finalAdjustedPhp).toLocaleString()} (${finalDeltaPhp > 0 ? '+' : '-'}₱${Math.abs(finalDeltaPhp).toLocaleString()} · Ref ${finalAdjTxHash}).`
+      : '';
+    const trustNoteText = finalVerdict === 'UPHELD_NGO_FAULT' ? ' NGO Trust Level updated (-8 pts for upheld discrepancy).' : '';
     const statusLabel = cleanStatus === 'RESOLVED' ? 'Resolved' : cleanStatus === 'DISMISSED' ? 'Dismissed' : cleanStatus === 'UNDER_REVIEW' ? 'Under Investigation' : 'Re-Opened';
 
-    // Notify the donor of the admin's update
+    // Notify the donor of the admin's update & any ledger correction
     if (dp.Donor_Email) {
       sendNotificationToUser({
         userEmail: dp.Donor_Email,
         role: 'donor',
         type: 'SYSTEM',
         title: `Audit Dispute ${dp.Ticket_Code}: ${statusLabel}`,
-        message: `An administrator updated your dispute for "${dp.Campaign_Title || 'your donation'}" to ${statusLabel}.${verdictText}${cleanNotes ? ` Admin Note: ${cleanNotes}` : ''}`,
+        message: `An administrator updated your dispute for "${dp.Campaign_Title || 'your donation'}" to ${statusLabel}.${verdictText}${adjNoteText}${cleanNotes ? ` Admin Note: ${cleanNotes}` : ''}`,
         referenceId: dp.Ticket_Code,
         referenceType: 'DISPUTE',
         link: '/donor?tab=receipts'
       }).catch(() => {});
     }
 
-    // Notify the NGO on final ruling
-    if (isClosed && dp.Org_Email) {
+    // Notify the NGO on final ruling or ledger adjustment
+    if ((isClosed || appliedNow) && dp.Org_Email) {
       sendNotificationToUser({
         userEmail: dp.Org_Email,
         role: 'organization',
         type: 'SYSTEM',
-        title: `Audit Dispute ${dp.Ticket_Code} Closed: ${statusLabel}`,
-        message: `Governance review for "${dp.Campaign_Title || 'your campaign'}" (${dp.Ticket_Code}) is now ${statusLabel}.${verdictText}${cleanNotes ? ` Admin Note: ${cleanNotes}` : ''}`,
+        title: `Audit Dispute ${dp.Ticket_Code} ${appliedNow ? 'Adjusted & Closed' : `Closed: ${statusLabel}`}`,
+        message: `Governance review for "${dp.Campaign_Title || 'your campaign'}" (${dp.Ticket_Code}) is now ${statusLabel}.${verdictText}${adjNoteText}${trustNoteText}${cleanNotes ? ` Admin Note: ${cleanNotes}` : ''}`,
         referenceId: dp.Ticket_Code,
         referenceType: 'DISPUTE',
         link: '/organization'
@@ -7299,24 +7430,40 @@ app.patch('/api/admin/disputes/:id', authenticateToken, async (req, res) => {
 
     logActivity({
       req,
-      activity: `Administrator updated dispute ${dp.Ticket_Code} to ${cleanStatus}${finalVerdict ? ` (${finalVerdict})` : ''}`,
+      activity: `Administrator updated dispute ${dp.Ticket_Code} to ${cleanStatus}${finalVerdict ? ` (${finalVerdict})` : ''}${appliedNow ? ` and adjusted ledger to ₱${Number(finalAdjustedPhp).toLocaleString()}` : ''}`,
       userName: req.user.name || 'System Administrator',
       userEmail: adminActor,
       role: 'ADMIN',
       target: `Dispute ${dp.Ticket_Code}`,
       category: 'ADMIN_SECURITY',
       status: 'SUCCESS',
-      details: { disputeId, ticketCode: dp.Ticket_Code, status: cleanStatus, verdict: finalVerdict, adminNotes: cleanNotes }
+      details: {
+        disputeId,
+        ticketCode: dp.Ticket_Code,
+        status: cleanStatus,
+        verdict: finalVerdict,
+        adminNotes: cleanNotes,
+        adjustmentApplied: finalAdjApplied,
+        adjustedPhp: finalAdjustedPhp,
+        adjustmentDeltaPhp: finalDeltaPhp,
+        adjustmentTxHash: finalAdjTxHash
+      }
     }).catch(() => {});
 
-    try { realtimeBus.publish(['disputes', 'donations', 'audit', 'notifications'], { disputeId, status: cleanStatus, verdict: finalVerdict }); } catch (_) {}
+    try { realtimeBus.publish(['disputes', 'donations', 'campaigns', 'audit', 'notifications'], { disputeId, status: cleanStatus, verdict: finalVerdict, adjustmentApplied: finalAdjApplied }); } catch (_) {}
 
     return res.json({
       success: true,
-      message: `Dispute ${dp.Ticket_Code} marked as ${cleanStatus}.`,
+      message: appliedNow
+        ? `Dispute ${dp.Ticket_Code} resolved and ledger adjusted from ₱${Number(dp.Credited_Php || 0).toLocaleString()} to ₱${Number(finalAdjustedPhp).toLocaleString()}.`
+        : `Dispute ${dp.Ticket_Code} marked as ${cleanStatus}.`,
       status: cleanStatus,
       verdict: finalVerdict,
-      adminNotes: cleanNotes
+      adminNotes: cleanNotes,
+      adjustmentApplied: finalAdjApplied,
+      adjustedPhp: finalAdjustedPhp,
+      adjustmentDeltaPhp: finalDeltaPhp,
+      adjustmentTxHash: finalAdjTxHash
     });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to update dispute: ' + err.message });

@@ -33,6 +33,8 @@ export default function AdminDisputesPanel({
   const [nextStatus, setNextStatus] = useState('UNDER_REVIEW');
   const [verdict, setVerdict] = useState('');
   const [adminNotes, setAdminNotes] = useState('');
+  const [applyAdjustment, setApplyAdjustment] = useState(false);
+  const [adjustedPhpInput, setAdjustedPhpInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [zoomImage, setZoomImage] = useState(null); // { src, label }
@@ -42,6 +44,14 @@ export default function AdminDisputesPanel({
     setNextStatus(dp.status === 'OPEN' ? 'UNDER_REVIEW' : dp.status || 'RESOLVED');
     setVerdict(dp.adminVerdict || '');
     setAdminNotes(dp.adminNotes || '');
+    const alreadyAdj = Boolean(Number(dp.adjustmentApplied || 0));
+    const defaultTargetPhp = dp.adjustedPhp != null ? dp.adjustedPhp : dp.declaredPhp;
+    setAdjustedPhpInput(defaultTargetPhp ? String(defaultTargetPhp) : '');
+    setApplyAdjustment(
+      !alreadyAdj &&
+      (dp.adminVerdict === 'UPHELD_NGO_FAULT' || dp.adminVerdict === 'MUTUAL_ADJUSTMENT') &&
+      Math.abs(Number(dp.variancePhp || 0)) >= 0.01
+    );
     setSaveError('');
     setEvidenceData(null);
     setEvidenceLoading(true);
@@ -130,7 +140,9 @@ export default function AdminDisputesPanel({
         body: JSON.stringify({
           status: nextStatus,
           verdict: verdict || null,
-          adminNotes: adminNotes.trim()
+          adminNotes: adminNotes.trim(),
+          applyAdjustment: Boolean(applyAdjustment && !Number(selectedDispute.adjustmentApplied || 0)),
+          adjustedPhp: applyAdjustment ? Number(adjustedPhpInput) : null
         })
       });
 
@@ -145,7 +157,9 @@ export default function AdminDisputesPanel({
           body: JSON.stringify({
             status: nextStatus,
             verdict: verdict || null,
-            adminNotes: adminNotes.trim()
+            adminNotes: adminNotes.trim(),
+            applyAdjustment: Boolean(applyAdjustment && !Number(selectedDispute.adjustmentApplied || 0)),
+            adjustedPhp: applyAdjustment ? Number(adjustedPhpInput) : null
           })
         });
       }
@@ -617,8 +631,18 @@ export default function AdminDisputesPanel({
                           className={`fdm-chip ${verdict === opt.val ? 'active' : ''}`}
                           onClick={() => {
                             setVerdict(opt.val);
-                            if (opt.val === 'DISMISSED_DONOR_ERROR') setNextStatus('DISMISSED');
-                            else setNextStatus('RESOLVED');
+                            if (opt.val === 'DISMISSED_DONOR_ERROR') {
+                              setNextStatus('DISMISSED');
+                              setApplyAdjustment(false);
+                            } else {
+                              setNextStatus('RESOLVED');
+                              if (!Number(selectedDispute.adjustmentApplied || 0)) {
+                                setApplyAdjustment(true);
+                                if (!adjustedPhpInput && selectedDispute.declaredPhp) {
+                                  setAdjustedPhpInput(String(selectedDispute.declaredPhp));
+                                }
+                              }
+                            }
                           }}
                         >
                           {opt.lbl}
@@ -626,6 +650,67 @@ export default function AdminDisputesPanel({
                       ))}
                     </div>
                   </div>
+
+                  {/* Official Ledger Credit Adjustment & Governance Impact */}
+                  {(verdict === 'UPHELD_NGO_FAULT' || verdict === 'MUTUAL_ADJUSTMENT' || Number(selectedDispute.adjustmentApplied || 0) === 1) && (
+                    <div className={`fdm-adjust-box${Number(selectedDispute.adjustmentApplied || 0) === 1 ? '' : ' is-warn'}`}>
+                      {Number(selectedDispute.adjustmentApplied || 0) === 1 ? (
+                        <div className="fdm-adjust-row">
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.80rem', fontWeight: 700, color: '#10b981' }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>verified</span>
+                            <span>
+                              Ledger Adjusted: ₱{Number(selectedDispute.creditedPhp || 0).toLocaleString()} → ₱{Number(selectedDispute.adjustedPhp || 0).toLocaleString()} ({Number(selectedDispute.adjustmentDeltaPhp || 0) >= 0 ? '+' : '-'}₱{Math.abs(Number(selectedDispute.adjustmentDeltaPhp || 0)).toLocaleString()})
+                            </span>
+                          </span>
+                          {selectedDispute.adjustmentTxHash && (
+                            <span style={{ fontFamily: 'monospace', fontSize: '0.70rem', color: 'var(--text-muted)' }}>
+                              Ref {String(selectedDispute.adjustmentTxHash).slice(0, 22)}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          <div className="fdm-adjust-row">
+                            <label className="fdm-adjust-check">
+                              <input
+                                type="checkbox"
+                                checked={applyAdjustment}
+                                onChange={(e) => setApplyAdjustment(e.target.checked)}
+                              />
+                              <span>Apply Official Ledger Credit Adjustment</span>
+                            </label>
+                            {applyAdjustment && (
+                              <div className="fdm-adjust-input-wrap">
+                                <span style={{ fontWeight: 700, color: 'var(--text-muted)' }}>₱</span>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  step="0.01"
+                                  className="fdm-adjust-input"
+                                  value={adjustedPhpInput}
+                                  onChange={(e) => setAdjustedPhpInput(e.target.value)}
+                                  aria-label="Verified Amount to Credit in PHP"
+                                />
+                              </div>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                            {applyAdjustment ? (() => {
+                              const prev = Number(selectedDispute.creditedPhp || 0);
+                              const next = Number(adjustedPhpInput || 0);
+                              const d = Math.round((next - prev) * 100) / 100;
+                              return `Updates donor receipt & campaign total from ₱${prev.toLocaleString()} to ₱${next.toLocaleString()} (${d >= 0 ? '+' : '-'}₱${Math.abs(d).toLocaleString()}) and seals an immutable audit adjustment record.`;
+                            })() : 'Leave unchecked to close ticket with notes only (no ledger credit change).'}
+                          </div>
+                        </>
+                      )}
+                      {verdict === 'UPHELD_NGO_FAULT' && (
+                        <div style={{ fontSize: '0.72rem', color: '#fb7185', fontWeight: 600 }}>
+                          Governance impact: -8 pts on managing NGO&apos;s public Trust Level (Upheld Discrepancy).
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="fdm-field">
                     <label className="fdm-label">Ticket Status</label>

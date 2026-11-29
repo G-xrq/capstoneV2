@@ -107,6 +107,10 @@ export default function FileDisputeModal({
     ngoResponse: tx.disputeNgoResponse,
     verdict: tx.disputeVerdict,
     adminNotes: tx.disputeAdminNotes,
+    adjustedPhp: tx.disputeAdjustedPhp,
+    adjustmentDeltaPhp: tx.disputeAdjustmentDeltaPhp,
+    adjustmentTxHash: tx.disputeAdjustmentTxHash,
+    adjustmentApplied: tx.disputeAdjustmentApplied,
     createdAt: tx.disputeCreatedAt,
     resolvedAt: tx.disputeResolvedAt
   } : null);
@@ -283,7 +287,7 @@ export default function FileDisputeModal({
                 </div>
               )}
 
-              {(activeTicket.verdict || activeTicket.adminNotes) && (
+              {(activeTicket.verdict || activeTicket.adminNotes || activeTicket.adjustmentApplied) && (
                 <div className="fdm-note-box" style={{ borderColor: 'rgba(16, 185, 129, 0.35)' }}>
                   <div className="fdm-note-lbl" style={{ color: '#10b981' }}>
                     {activeTicket.verdict && VERDICT_LABELS[activeTicket.verdict]
@@ -291,6 +295,33 @@ export default function FileDisputeModal({
                       : 'Administrator Resolution Notes'}
                   </div>
                   {activeTicket.adminNotes && <div>{activeTicket.adminNotes}</div>}
+                  {activeTicket.adjustmentApplied && (
+                    <div className="fdm-ruling-meta">
+                      <div className="fdm-ruling-kv">
+                        <span><strong>Ledger Adjusted:</strong></span>
+                        <span style={{ color: '#10b981', fontWeight: 650 }}>
+                          Credited amount updated to ₱{Number(activeTicket.adjustedPhp || 0).toLocaleString('en-US')} ({Number(activeTicket.adjustmentDeltaPhp || 0) >= 0 ? '+' : '-'}₱{Math.abs(Number(activeTicket.adjustmentDeltaPhp || 0)).toLocaleString('en-US')})
+                        </span>
+                      </div>
+                      {activeTicket.adjustmentTxHash && (
+                        <div className="fdm-ruling-kv">
+                          <span><strong>Audit Ref:</strong></span>
+                          {String(activeTicket.adjustmentTxHash).startsWith('0x') ? (
+                            <a
+                              href={`https://sepolia.etherscan.io/tx/${activeTicket.adjustmentTxHash}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ fontFamily: 'monospace', color: '#38bdf8' }}
+                            >
+                              {String(activeTicket.adjustmentTxHash).slice(0, 14)}…{String(activeTicket.adjustmentTxHash).slice(-8)}
+                            </a>
+                          ) : (
+                            <span style={{ fontFamily: 'monospace' }}>{activeTicket.adjustmentTxHash}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

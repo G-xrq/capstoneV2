@@ -30,6 +30,12 @@ function compressEvidenceImage(file) {
   });
 }
 
+const ORG_VERDICT_META = {
+  UPHELD_NGO_FAULT: { label: 'Upheld · NGO Discrepancy', cls: 'is-upheld', trustNote: '-8 pts on NGO Trust Level (Upheld Fault)' },
+  DISMISSED_DONOR_ERROR: { label: 'Dismissed · Credit Verified', cls: 'is-dismissed', trustNote: 'No penalty to NGO Trust Level' },
+  MUTUAL_ADJUSTMENT: { label: 'Mutual Audit Adjustment', cls: 'is-adjusted', trustNote: 'No trust penalty · reconciled by Admin' }
+};
+
 const NGO_RESPONSE_PRESETS = [
   'Our incoming GCash/Bank history confirms only the credited amount was received for this reference.',
   'The credited amount reflects a clerical entry error; we acknowledge the discrepancy for admin adjustment.',
@@ -184,6 +190,16 @@ export default function OrgDisputesPanel({
                   <span className={`fdm-status-badge ${dp.status === 'RESOLVED' ? 'resolved' : dp.status === 'UNDER_REVIEW' ? 'review' : dp.status === 'DISMISSED' ? 'dismissed' : 'open'}`}>
                     {dp.status === 'UNDER_REVIEW' ? 'Under Review' : dp.status}
                   </span>
+                  {dp.adminVerdict && ORG_VERDICT_META[dp.adminVerdict] && (
+                    <span className={`fdm-verdict-pill ${ORG_VERDICT_META[dp.adminVerdict].cls}`}>
+                      {ORG_VERDICT_META[dp.adminVerdict].label}
+                    </span>
+                  )}
+                  {Boolean(Number(dp.adjustmentApplied || 0)) && (
+                    <span className="fdm-verdict-pill is-adjusted">
+                      Ledger Adjusted → ₱{Number(dp.adjustedPhp || 0).toLocaleString()}
+                    </span>
+                  )}
                   <span style={{ fontSize: '0.76rem', fontWeight: 700, color: varNum < 0 ? '#ef4444' : '#f59e0b' }}>
                     Declared ₱{Number(dp.declaredPhp || 0).toLocaleString()} → Credited ₱{Number(dp.creditedPhp || 0).toLocaleString()} ({varNum < 0 ? '-' : '+'}₱{Math.abs(varNum).toLocaleString()})
                   </span>
@@ -402,12 +418,76 @@ export default function OrgDisputesPanel({
                     </div>
                   </div>
 
-                  {activeDispute.adminNotes && (
-                    <div className="fdm-note-box" style={{ borderColor: 'rgba(16, 185, 129, 0.35)' }}>
-                      <div className="fdm-note-lbl" style={{ color: '#10b981' }}>Administrator Ruling &amp; Notes</div>
-                      <div>{activeDispute.adminNotes}</div>
-                    </div>
-                  )}
+                  {(activeDispute.adminNotes || activeDispute.adminVerdict || Number(activeDispute.adjustmentApplied || 0) === 1) && (() => {
+                    const vKey = activeDispute.adminVerdict || evidenceData?.adminVerdict || '';
+                    const vMeta = ORG_VERDICT_META[vKey] || null;
+                    const isAdj = Boolean(Number(activeDispute.adjustmentApplied || 0) || evidenceData?.adjustmentApplied);
+                    const adjPhp = activeDispute.adjustedPhp ?? evidenceData?.adjustedPhp;
+                    const adjDelta = Number(activeDispute.adjustmentDeltaPhp ?? evidenceData?.adjustmentDeltaPhp ?? 0);
+                    const adjHash = activeDispute.adjustmentTxHash || evidenceData?.adjustmentTxHash || '';
+                    const isUpheld = vKey === 'UPHELD_NGO_FAULT';
+                    return (
+                      <div
+                        className="fdm-note-box"
+                        style={{
+                          borderColor: isUpheld ? 'rgba(244, 63, 94, 0.38)' : 'rgba(16, 185, 129, 0.35)'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                          <div className="fdm-note-lbl" style={{ margin: 0, color: isUpheld ? '#fb7185' : '#10b981' }}>
+                            Administrator Ruling &amp; Enforcement
+                          </div>
+                          {vMeta && (
+                            <span className={`fdm-verdict-pill ${vMeta.cls}`}>{vMeta.label}</span>
+                          )}
+                        </div>
+                        {activeDispute.adminNotes && (
+                          <div style={{ color: 'var(--text-primary)' }}>{activeDispute.adminNotes}</div>
+                        )}
+                        <div className="fdm-ruling-meta">
+                          <div className="fdm-ruling-kv">
+                            <span><strong>Ledger Action:</strong></span>
+                            {isAdj ? (
+                              <span style={{ color: '#10b981', fontWeight: 650 }}>
+                                Credited amount corrected ₱{Number(activeDispute.creditedPhp || 0).toLocaleString()} → ₱{Number(adjPhp || 0).toLocaleString()} ({adjDelta >= 0 ? '+' : '-'}₱{Math.abs(adjDelta).toLocaleString()})
+                              </span>
+                            ) : (
+                              <span>
+                                {isUpheld
+                                  ? 'No automated ledger adjustment applied yet (Admin can apply credit adjustment in Finance -> Disputes).'
+                                  : 'Original credited amount retained on ledger.'}
+                              </span>
+                            )}
+                          </div>
+                          {isAdj && adjHash && (
+                            <div className="fdm-ruling-kv">
+                              <span><strong>Audit Adjustment Ref:</strong></span>
+                              {adjHash.startsWith('0x') ? (
+                                <a
+                                  href={`https://sepolia.etherscan.io/tx/${adjHash}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ fontFamily: 'monospace', color: '#38bdf8' }}
+                                >
+                                  {adjHash.slice(0, 14)}…{adjHash.slice(-8)}
+                                </a>
+                              ) : (
+                                <span style={{ fontFamily: 'monospace' }}>{adjHash}</span>
+                              )}
+                            </div>
+                          )}
+                          {vMeta && (
+                            <div className="fdm-ruling-kv">
+                              <span><strong>Governance Impact:</strong></span>
+                              <span style={{ color: isUpheld ? '#fb7185' : 'var(--text-secondary)', fontWeight: isUpheld ? 650 : 500 }}>
+                                {vMeta.trustNote}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {error && (
                     <div className="fdm-error">
