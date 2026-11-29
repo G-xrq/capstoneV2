@@ -809,6 +809,58 @@
   border-color: #222227;
 }
 
+/* Compact, non-clipping map controls inside the sidebar Ground Location map */
+.cdm-map-wrap .radar-floating-basemap-control {
+  left: 8px !important;
+  right: 42px !important;
+  bottom: 8px !important;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 50px);
+}
+
+.cdm-map-wrap .floating-basemap-pill-group {
+  padding: 2px;
+  gap: 1px;
+  border-radius: 8px;
+  max-width: 100%;
+}
+
+.cdm-map-wrap .floating-basemap-btn {
+  padding: 4px 7px;
+  font-size: 0.68rem;
+  gap: 3px;
+  border-radius: 6px;
+  line-height: 1.2;
+}
+
+.cdm-map-wrap .floating-basemap-btn .material-symbols-outlined {
+  font-size: 13px !important;
+}
+
+/* Keep the 4th button (Center pin) as a crisp icon button so Terrain / Satellite / Street never clip */
+.cdm-map-wrap .floating-basemap-btn:last-child {
+  padding: 4px 6px;
+  margin-left: 1px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0 6px 6px 0;
+}
+
+.cdm-map-wrap .floating-basemap-btn:last-child span:not(.material-symbols-outlined) {
+  display: none;
+}
+
+.cdm-map-wrap .leaflet-bottom.leaflet-right .leaflet-control-zoom {
+  margin: 0 8px 8px 0 !important;
+}
+
+.cdm-map-wrap .leaflet-control-zoom a {
+  width: 26px !important;
+  height: 26px !important;
+  line-height: 24px !important;
+  font-size: 14px !important;
+}
+
 .cdm-address-text {
   font-size: 0.81rem;
   font-weight: 500;
