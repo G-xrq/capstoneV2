@@ -410,67 +410,105 @@ function minDistSqToRingSegments(lng, lat, ring) {
   return minD;
 }
 
+// Pre-indexed GeoJSON features with bounding boxes for instant O(1) rejection during point-in-polygon lookups
+const PROVINCE_FEATURE_INDEX = (() => {
+  const byName = new Map();
+  const list = [];
+  if (!PH_PROVINCES_GEOJSON?.features) return { byName, list };
+  for (const feat of PH_PROVINCES_GEOJSON.features) {
+    const g = feat.geometry;
+    if (!g) continue;
+    const rings = g.type === 'Polygon'
+      ? [g.coordinates[0]]
+      : g.type === 'MultiPolygon'
+        ? g.coordinates.map((p) => p[0])
+        : [];
+    let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+    for (const r of rings) {
+      for (let i = 0; i < r.length; i++) {
+        const x = r[i][0], y = r[i][1];
+        if (x < minLng) minLng = x;
+        if (x > maxLng) maxLng = x;
+        if (y < minLat) minLat = y;
+        if (y > maxLat) maxLat = y;
+      }
+    }
+    const entry = { feat, rings, minLng, maxLng, minLat, maxLat };
+    list.push(entry);
+    const n = String(feat.properties?.name || '').toLowerCase().trim();
+    const alt = String(feat.properties?.alt_name || '').toLowerCase().trim();
+    if (n) byName.set(n, entry);
+    if (alt) byName.set(alt, entry);
+    if (n === 'metropolitan manila') byName.set('metro manila', entry);
+  }
+  return { byName, list };
+})();
+
 function getFeatureByProvinceName(name) {
-  if (!name || !PH_PROVINCES_GEOJSON?.features) return null;
+  if (!name) return null;
   const target = String(name).toLowerCase().trim();
-  return PH_PROVINCES_GEOJSON.features.find((f) => {
-    const n = String(f.properties?.name || '').toLowerCase().trim();
-    const alt = String(f.properties?.alt_name || '').toLowerCase().trim();
-    return n === target || alt === target || (target === 'metro manila' && n === 'metropolitan manila');
-  }) || null;
+  return PROVINCE_FEATURE_INDEX.byName.get(target)?.feat || null;
 }
+
+const _geoPointProvCache = new Map();
 
 // Find the exact Philippine GeoJSON province containing (or within coastal segment tolerance of) a GPS point
 function findGeoJsonProvinceForPoint(lat, lng, hintProvName = '') {
-  if (!PH_PROVINCES_GEOJSON?.features || isNaN(lat) || isNaN(lng)) return null;
-  for (const feat of PH_PROVINCES_GEOJSON.features) {
-    if (pointInGeoFeature(lng, lat, feat)) {
-      const name = feat.properties?.name;
-      if (name) return PROVINCE_CENTROIDS[name.toLowerCase().trim()] || { name, region: feat.properties?.region || 'Philippines Disaster Zone', lat, lng };
+  if (!PROVINCE_FEATURE_INDEX.list.length || isNaN(lat) || isNaN(lng)) return null;
+  const cacheKey = `${lat.toFixed(5)},${lng.toFixed(5)}|${hintProvName || ''}`;
+  if (_geoPointProvCache.has(cacheKey)) return _geoPointProvCache.get(cacheKey);
+
+  const finalize = (val) => {
+    if (_geoPointProvCache.size > 4000) _geoPointProvCache.clear();
+    _geoPointProvCache.set(cacheKey, val);
+    return val;
+  };
+
+  for (const item of PROVINCE_FEATURE_INDEX.list) {
+    if (lng < item.minLng || lng > item.maxLng || lat < item.minLat || lat > item.maxLat) continue;
+    if (pointInGeoFeature(lng, lat, item.feat)) {
+      const name = item.feat.properties?.name;
+      if (name) {
+        return finalize(PROVINCE_CENTROIDS[name.toLowerCase().trim()] || { name, region: item.feat.properties?.region || 'Philippines Disaster Zone', lat, lng });
+      }
     }
   }
-  // Coastal tolerance fallback (~12km / 0.11 deg) using true point-to-segment distance.
-  // If the campaign's address names a province within coastal tolerance (e.g., strait towns like Tacloban/Biliran), honor it.
-  const MAX_COASTAL_SQ = 0.11 * 0.11;
+
+  // Coastal tolerance fallback (~12km / 0.11 deg) using true point-to-segment distance + bbox pre-filter
+  const COASTAL_PAD = 0.11;
+  const MAX_COASTAL_SQ = COASTAL_PAD * COASTAL_PAD;
   if (hintProvName) {
-    const hintFeat = getFeatureByProvinceName(hintProvName);
-    if (hintFeat?.geometry) {
-      const g = hintFeat.geometry;
-      const rings = g.type === 'Polygon' ? [g.coordinates[0]] : (g.type === 'MultiPolygon' ? g.coordinates.map((p) => p[0]) : []);
+    const hintEntry = PROVINCE_FEATURE_INDEX.byName.get(String(hintProvName).toLowerCase().trim());
+    if (hintEntry && lng >= hintEntry.minLng - COASTAL_PAD && lng <= hintEntry.maxLng + COASTAL_PAD && lat >= hintEntry.minLat - COASTAL_PAD && lat <= hintEntry.maxLat + COASTAL_PAD) {
       let hintMin = Infinity;
-      for (const r of rings) {
+      for (const r of hintEntry.rings) {
         const d = minDistSqToRingSegments(lng, lat, r);
         if (d < hintMin) hintMin = d;
       }
       if (hintMin <= MAX_COASTAL_SQ) {
-        const key = hintFeat.properties.name.toLowerCase().trim();
-        return PROVINCE_CENTROIDS[key] || { name: hintFeat.properties.name, region: hintFeat.properties?.region || 'Philippines Disaster Zone', lat, lng };
+        const key = hintEntry.feat.properties.name.toLowerCase().trim();
+        return finalize(PROVINCE_CENTROIDS[key] || { name: hintEntry.feat.properties.name, region: hintEntry.feat.properties?.region || 'Philippines Disaster Zone', lat, lng });
       }
     }
   }
 
   let closestFeat = null;
   let closestDistSq = MAX_COASTAL_SQ;
-  for (const feat of PH_PROVINCES_GEOJSON.features) {
-    const g = feat.geometry;
-    const rings = g?.type === 'Polygon'
-      ? [g.coordinates[0]]
-      : g?.type === 'MultiPolygon'
-        ? g.coordinates.map((p) => p[0])
-        : [];
-    for (const r of rings) {
+  for (const item of PROVINCE_FEATURE_INDEX.list) {
+    if (lng < item.minLng - COASTAL_PAD || lng > item.maxLng + COASTAL_PAD || lat < item.minLat - COASTAL_PAD || lat > item.maxLat + COASTAL_PAD) continue;
+    for (const r of item.rings) {
       const d = minDistSqToRingSegments(lng, lat, r);
       if (d < closestDistSq) {
         closestDistSq = d;
-        closestFeat = feat;
+        closestFeat = item.feat;
       }
     }
   }
   if (closestFeat?.properties?.name) {
     const key = closestFeat.properties.name.toLowerCase().trim();
-    return PROVINCE_CENTROIDS[key] || { name: closestFeat.properties.name, region: closestFeat.properties?.region || 'Philippines Disaster Zone', lat, lng };
+    return finalize(PROVINCE_CENTROIDS[key] || { name: closestFeat.properties.name, region: closestFeat.properties?.region || 'Philippines Disaster Zone', lat, lng });
   }
-  return null;
+  return finalize(null);
 }
 
 // Clean text for province/regional matching by stripping street names, compound highways & infrastructure words
@@ -536,7 +574,7 @@ const resolveCampaignCoords = (campaign) => {
   const cleanTitle = stripStreetInfrastructure(campaign?.title || '');
   const text = `${cleanLoc} ${cleanTitle}`.toLowerCase();
 
-  const sortedLocations = Object.entries(PH_LOCATIONS).sort((a, b) => b[0].length - a[0].length);
+  const sortedLocations = SORTED_PH_LOCATIONS;
   for (const [key, val] of sortedLocations) {
     if (key === 'leyte' && text.includes('southern leyte')) continue;
     if (key === 'samar' && (text.includes('eastern samar') || text.includes('northern samar'))) continue;
@@ -631,13 +669,16 @@ export const PROVINCE_CENTROIDS = (() => {
   return centroids;
 })();
 
+const SORTED_PROVINCE_CENTROIDS = Object.entries(PROVINCE_CENTROIDS).sort((a, b) => b[0].length - a[0].length);
+const SORTED_PH_LOCATIONS = Object.entries(PH_LOCATIONS).sort((a, b) => b[0].length - a[0].length);
+
 function getProvinceMatchFromTextOnly(campaign) {
   const cleanLoc = stripStreetInfrastructure(campaign?.locationRegion || campaign?.location_region || '');
   const cleanTitle = stripStreetInfrastructure(campaign?.title || '');
   const text = `${cleanLoc} ${cleanTitle}`.toLowerCase();
 
-  // 1. Direct match with GeoJSON province name (sorted descending by key length to match longest/most specific first)
-  const sortedProvCentroids = Object.entries(PROVINCE_CENTROIDS).sort((a, b) => b[0].length - a[0].length);
+  // 1. Direct match with GeoJSON province name (using module-level pre-sorted array)
+  const sortedProvCentroids = SORTED_PROVINCE_CENTROIDS;
   for (const [pKey, pData] of sortedProvCentroids) {
     if (pKey === 'leyte' && text.includes('southern leyte')) continue;
     if (pKey === 'samar' && (text.includes('eastern samar') || text.includes('northern samar'))) continue;
@@ -654,8 +695,8 @@ function getProvinceMatchFromTextOnly(campaign) {
     }
   }
 
-  // 2. City / Municipality lookup from PH_LOCATIONS (sorted descending by key length)
-  const sortedLocations = Object.entries(PH_LOCATIONS).sort((a, b) => b[0].length - a[0].length);
+  // 2. City / Municipality lookup from PH_LOCATIONS (using module-level pre-sorted array)
+  const sortedLocations = SORTED_PH_LOCATIONS;
   for (const [locKey, locVal] of sortedLocations) {
     if (locKey === 'leyte' && text.includes('southern leyte')) continue;
     if (locKey === 'samar' && (text.includes('eastern samar') || text.includes('northern samar'))) continue;
@@ -688,17 +729,30 @@ function getProvinceMatchFromTextOnly(campaign) {
   return null;
 }
 
+const _campaignProvinceMatchCache = new WeakMap();
+
 export const getProvinceMatchForCampaign = (campaign) => {
+  if (!campaign || typeof campaign !== 'object') return null;
+  if (_campaignProvinceMatchCache.has(campaign)) {
+    return _campaignProvinceMatchCache.get(campaign);
+  }
+
+  let result = null;
   // 1. Authoritative GPS Point-in-Polygon match first (with text hint only for coastal strait tie-breaking)
   const explicitGps = parseExplicitCampaignGps(campaign);
   if (explicitGps) {
     const textHint = getProvinceMatchFromTextOnly(campaign)?.name || '';
     const polyProv = findGeoJsonProvinceForPoint(explicitGps[0], explicitGps[1], textHint);
-    if (polyProv) return polyProv;
+    if (polyProv) result = polyProv;
   }
 
   // 2. Fallback to cleaned address / title matching
-  return getProvinceMatchFromTextOnly(campaign);
+  if (!result) {
+    result = getProvinceMatchFromTextOnly(campaign);
+  }
+
+  _campaignProvinceMatchCache.set(campaign, result);
+  return result;
 };
 
 // ── Resolve Campaign Disaster Category, Semantic Color & Theme Metadata ───────
@@ -970,21 +1024,48 @@ const resolveCampaignSubLocation = (camp, focusedProvince = '') => {
   return focusedProvince || 'Disaster Zone';
 };
 
+const _EMPTY_CAMPS = Object.freeze([]);
+const _provinceBucketsCache = new WeakMap();
+const _normalizeProvKey = (p) => {
+  const n = String(p || '').toLowerCase().trim();
+  if (n === 'metro manila' || n === 'metropolitan manila' || n === 'ncr') return 'metropolitan manila';
+  return n;
+};
+
 const getProvinceCampaigns = (provinceName, allCampaigns) => {
-  if (!provinceName || !allCampaigns || !allCampaigns.length) return [];
+  if (!provinceName || !allCampaigns || !allCampaigns.length) return _EMPTY_CAMPS;
   const norm = provinceName.toLowerCase().trim();
-  const normalizeProvName = (p) => {
-    const n = String(p || '').toLowerCase().trim();
-    if (n === 'metro manila' || n === 'metropolitan manila' || n === 'ncr') return 'metropolitan manila';
-    return n;
-  };
-  const targetNorm = normalizeProvName(norm);
-  return allCampaigns.filter(c => {
-    // Canonical GPS-first province match ensures 100% parity between national cluster beacons & focused province pins
-    const canonical = getProvinceMatchForCampaign(c);
-    if (canonical && canonical.name) {
-      return normalizeProvName(canonical.name) === targetNorm;
+  const targetNorm = _normalizeProvKey(norm);
+
+  // Build O(N) bucket index once per campaigns array reference so all 83 province style lookups are O(1)
+  let bucketEntry = _provinceBucketsCache.get(allCampaigns);
+  if (!bucketEntry) {
+    const byProv = new Map();
+    const uncategorized = [];
+    for (let i = 0; i < allCampaigns.length; i++) {
+      const c = allCampaigns[i];
+      const canonical = getProvinceMatchForCampaign(c);
+      if (canonical && canonical.name) {
+        const key = _normalizeProvKey(canonical.name);
+        let list = byProv.get(key);
+        if (!list) {
+          list = [];
+          byProv.set(key, list);
+        }
+        list.push(c);
+      } else {
+        uncategorized.push(c);
+      }
     }
+    bucketEntry = { byProv, uncategorized };
+    _provinceBucketsCache.set(allCampaigns, bucketEntry);
+  }
+
+  const direct = bucketEntry.byProv.get(targetNorm) || _EMPTY_CAMPS;
+  if (bucketEntry.uncategorized.length === 0) return direct;
+
+  const extra = bucketEntry.uncategorized.filter(c => {
+    if (!c) return false;
 
     // Fallback text matching only when neither GPS nor canonical province matched
     const cleanLoc = stripStreetInfrastructure(c.locationRegion || '');
@@ -1060,6 +1141,7 @@ const getProvinceCampaigns = (provinceName, allCampaigns) => {
     if (norm === 'oriental mindoro') return text.includes('oriental mindoro') || text.includes('calapan');
     return text.includes(norm);
   });
+  return extra.length > 0 ? [...direct, ...extra] : direct;
 };
 
 // ── Simulated Mission Generator for Archipelagic Campaign Density Visualization ──
@@ -1968,17 +2050,24 @@ function DisasterRadarHeatmapInner({
         }
       };
 
+      let zoomRafId = null;
+      let lastZoomState = map.getZoom();
       map.on('zoom', () => {
-        const currentZ = map.getZoom();
-        setCurrentZoomLevel(currentZ);
-        syncProvinceZoomStyles();
+        if (zoomRafId) return;
+        zoomRafId = requestAnimationFrame(() => {
+          zoomRafId = null;
+          if (mapRef.current) syncProvinceZoomStyles();
+        });
       });
 
-      // Automatic vector synchronization on motion end (guarantees zero coordinate drift)
+      // Automatic vector synchronization on motion end (avoids rebuilding markers mid-animation)
       map.on('moveend zoomend', () => {
         isMapMovingRef.current = false;
         const currentZ = map.getZoom();
-        setCurrentZoomLevel(currentZ);
+        if (Math.abs(currentZ - lastZoomState) >= 0.05) {
+          lastZoomState = currentZ;
+          setCurrentZoomLevel(currentZ);
+        }
         syncProvinceZoomStyles();
       });
 
