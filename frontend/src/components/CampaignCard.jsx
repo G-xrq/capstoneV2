@@ -13,6 +13,7 @@ import { API_URL } from '../config';
 import LiveCounter from './LiveCounter';
 import { autoCropQrScreenshot } from '../utils/qrCropper';
 import { formatPhoneNumber } from '../utils/formatters';
+import { computeBeneficiaryImpact } from '../utils/beneficiaryImpact';
 import { getWorkspaceStrings } from '../data/workspaceTranslations';
 import './MultiRailProgress.css';
 import { isScopeBlockedNow } from '../utils/maintenanceWindow';
@@ -7763,6 +7764,13 @@ export default function CampaignCard(props) {
         const targetPhpNum = camp.targetAmountPhp || camp.target_amount_php || Math.round(parseFloat(camp.targetAmount || 0) * 170000);
         const currentPhpNum = Math.round(displayCurrentEth * 170000);
         const remainingPhpNum = Math.max(0, targetPhpNum - currentPhpNum);
+        const impactInfo = computeBeneficiaryImpact({
+          rawText: audit.beneficiaries,
+          currentPhp: currentPhpNum,
+          targetPhp: targetPhpNum,
+          verifiedReached: camp.beneficiariesReached || 0,
+          isClosed: !deliveryDateStatus.isAcceptingDonations
+        });
         const targetPhp = targetPhpNum.toLocaleString('en-US', { maximumFractionDigits: 0 });
         const currentPhp = currentPhpNum.toLocaleString('en-US', { maximumFractionDigits: 0 });
         const remainingPhp = remainingPhpNum.toLocaleString('en-US', { maximumFractionDigits: 0 });
@@ -7978,16 +7986,20 @@ export default function CampaignCard(props) {
 
                     {audit.allocations && Array.isArray(audit.allocations) && audit.allocations.length > 0 && (() => {
                       const totalAllocTarget = camp.targetAmountPhp || camp.target_amount_php || (parseFloat(camp.targetAmount || 0) * 170000);
+                      const useAdjustedBudget = Boolean(impactInfo.isUnderfundedClosed && currentPhpNum > 0);
+                      const allocBasePhp = useAdjustedBudget ? currentPhpNum : totalAllocTarget;
                       return (
                         <div className="cdm-block">
                           <div className="cdm-block-head">
                             <h3 className="cdm-block-title">Fund allocation</h3>
-                            <span className="cdm-block-meta">Planned disbursement</span>
+                            <span className="cdm-block-meta">
+                              {useAdjustedBudget ? `Adjusted to ₱${currentPhp} raised` : 'Planned disbursement'}
+                            </span>
                           </div>
                           <div className="cdm-alloc-list">
                             {audit.allocations.map((item, idx) => {
                               const cleanLabel = (item.label || '').replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/gu, '').trim();
-                              const itemPhp = (totalAllocTarget * (item.pct / 100)).toLocaleString('en-US', { maximumFractionDigits: 0 });
+                              const itemPhp = (allocBasePhp * (item.pct / 100)).toLocaleString('en-US', { maximumFractionDigits: 0 });
                               return (
                                 <div key={idx}>
                                   <div className="cdm-alloc-row">
@@ -8004,7 +8016,9 @@ export default function CampaignCard(props) {
                             })}
                           </div>
                           <div className="cdm-policy-note">
-                            {deliveryDateStatus.autoCloseOnGoal ? (
+                            {useAdjustedBudget ? (
+                              <div><strong>Partial funding adjustment:</strong> Fundraising closed at {impactInfo.pctFunded}% of the ₱{targetPhp} target. Allocations and beneficiary reach are pro-rated to the ₱{currentPhp} raised, prioritizing immediate food, water, and medical essentials first.</div>
+                            ) : deliveryDateStatus.autoCloseOnGoal ? (
                               <div><strong>Goal cap enabled:</strong> Fundraising automatically locks once 100% of the target goal is reached.</div>
                             ) : (
                               <div><strong>Surplus reserve:</strong> Funds above 100% roll into extended recovery and community relief until the due date.</div>
@@ -8210,10 +8224,17 @@ export default function CampaignCard(props) {
                     {(audit.beneficiaries || audit.contact) && (
                       <div className="cdm-side-section">
                         <div className="cdm-detail-rows">
-                          {audit.beneficiaries && (
+                          {(audit.beneficiaries || impactInfo.verifiedReached > 0) && (
                             <div className="cdm-detail-row">
-                              <span className="cdm-detail-key">Target impact</span>
-                              <span className="cdm-detail-val">{audit.beneficiaries}</span>
+                              <span className="cdm-detail-key">{impactInfo.label}</span>
+                              <div className="cdm-detail-val-stack">
+                                <span className={`cdm-detail-val${impactInfo.mode === 'verified' ? ' is-verified' : impactInfo.mode === 'adjusted' ? ' is-adjusted' : ''}`}>
+                                  {impactInfo.headline}
+                                </span>
+                                {impactInfo.subtext && (
+                                  <span className="cdm-detail-sub">{impactInfo.subtext}</span>
+                                )}
+                              </div>
                             </div>
                           )}
                           {audit.contact && (

@@ -7275,6 +7275,7 @@ async function loadCampaignsFromDb() {
         COALESCE(c.Disbursed_Amount, 0) as disbursedAmountEth,
         COALESCE(c.Disbursement_Status, 'FUNDRAISING') as disbursementStatus,
         c.Last_Disbursement_At as lastDisbursementAt,
+        COALESCE(cd.beneficiariesReached, 0) as beneficiariesReached,
         COALESCE(dt.totalDonationAmount, 0) as currentAmount
       FROM CAMPAIGN c
       LEFT JOIN (
@@ -7283,6 +7284,11 @@ async function loadCampaignsFromDb() {
         WHERE ${PHP_RAIL_SQL('dt_sub')}
         GROUP BY Campaign_ID
       ) dt ON c.Campaign_ID = dt.Campaign_ID
+      LEFT JOIN (
+        SELECT Campaign_ID, SUM(COALESCE(Beneficiaries_Reached, 0)) as beneficiariesReached
+        FROM CAMPAIGN_DISBURSEMENT
+        GROUP BY Campaign_ID
+      ) cd ON c.Campaign_ID = cd.Campaign_ID
       LEFT JOIN ORGANIZATION o ON c.Org_ID = o.Org_ID
       ORDER BY c.Campaign_ID DESC
     `);
@@ -7442,6 +7448,7 @@ async function loadCampaignsFromDb() {
         disbursedAmountEth: parseFloat(r.disbursedAmountEth || 0),
         disbursementStatus: r.disbursementStatus || 'FUNDRAISING',
         lastDisbursementAt: r.lastDisbursementAt || null,
+        beneficiariesReached: Number(r.beneficiariesReached || 0),
         totalBackers: uniqueDonorCount || (currentEth > 0 ? 1 : 0),
         donorsCount: uniqueDonorCount || (currentEth > 0 ? 1 : 0),
         donationCount: b.totalDonations || (currentEth > 0 ? 1 : 0),
@@ -8031,16 +8038,31 @@ app.get('/api/leaderboard', async (req, res) => {
       ) donStats ON o.Org_ID = donStats.targetOrgId
     `, orgQueryParams);
 
-    // Fetch Milestones count and beneficiaries from genuine CAMPAIGN records
+    // Fetch Milestones count, verified disbursed beneficiaries, and funding ratio from genuine CAMPAIGN records
     const [campRows] = await db.query(`
       SELECT 
-        Campaign_ID as campaignId,
-        Org_ID as orgId,
-        Allocations_Json as allocationsJson,
-        Beneficiaries_Impact as beneficiariesImpact,
-        Is_Active as isActive
-      FROM CAMPAIGN
-      ${timeframe === 'active' ? 'WHERE Is_Active = 1' : ''}
+        c.Campaign_ID as campaignId,
+        c.Org_ID as orgId,
+        c.Allocations_Json as allocationsJson,
+        c.Beneficiaries_Impact as beneficiariesImpact,
+        c.Target_Amount as targetAmount,
+        c.Target_Amount_Php as targetAmountPhp,
+        c.Is_Active as isActive,
+        COALESCE(dt.totalDonationAmount, 0) as currentAmountEth,
+        COALESCE(cd.verifiedBeneficiaries, 0) as verifiedBeneficiaries
+      FROM CAMPAIGN c
+      LEFT JOIN (
+        SELECT Campaign_ID, SUM(Amount) as totalDonationAmount
+        FROM DONATION_TRANSACTION dt_sub
+        WHERE ${PHP_RAIL_SQL('dt_sub')}
+        GROUP BY Campaign_ID
+      ) dt ON c.Campaign_ID = dt.Campaign_ID
+      LEFT JOIN (
+        SELECT Campaign_ID, SUM(COALESCE(Beneficiaries_Reached, 0)) as verifiedBeneficiaries
+        FROM CAMPAIGN_DISBURSEMENT
+        GROUP BY Campaign_ID
+      ) cd ON c.Campaign_ID = cd.Campaign_ID
+      ${timeframe === 'active' ? 'WHERE c.Is_Active = 1' : ''}
     `);
 
     const orgMetrics = {};
@@ -8060,13 +8082,21 @@ app.get('/api/leaderboard', async (req, res) => {
         orgMetrics[c.orgId].activeCampaigns += 1;
       }
 
-      if (c.beneficiariesImpact) {
-        const matches = c.beneficiariesImpact.match(/\d[\d,]*/g);
-        if (matches) {
-          matches.forEach(m => {
-            const n = parseInt(m.replace(/,/g, ''), 10);
-            if (n && n < 1000000) orgMetrics[c.orgId].totalBeneficiariesApprox += n;
-          });
+      // Use actual verified disbursed beneficiaries when recorded; otherwise pro-rate planned target by funds raised
+      const verifiedCount = parseInt(c.verifiedBeneficiaries, 10) || 0;
+      if (verifiedCount > 0) {
+        orgMetrics[c.orgId].totalBeneficiariesApprox += verifiedCount;
+      } else if (c.beneficiariesImpact) {
+        const unitMatch = String(c.beneficiariesImpact).match(/~?(\d[\d,]*)\s*(?:displaced\s+|affected\s+|underserved\s+|local\s+|vulnerable\s+|critical\s+)?(?:families|family|households|household|individuals|people|persons|patients|children|residents|beneficiaries|students|evacuees)/i);
+        const rawNumStr = unitMatch ? unitMatch[1] : (String(c.beneficiariesImpact).trim().match(/^~?(\d[\d,]*)$/)?.[1] || null);
+        const planned = rawNumStr ? parseInt(rawNumStr.replace(/,/g, ''), 10) : 0;
+        const targetPhp = parseFloat(c.targetAmountPhp || 0) > 0
+          ? parseFloat(c.targetAmountPhp)
+          : (parseFloat(c.targetAmount || 0) * 170000);
+        const raisedPhp = Math.round(parseFloat(c.currentAmountEth || 0) * 170000);
+        if (planned > 0 && planned < 1000000 && targetPhp > 0 && raisedPhp > 0) {
+          const fundedRatio = Math.min(1, raisedPhp / targetPhp);
+          orgMetrics[c.orgId].totalBeneficiariesApprox += Math.round(planned * fundedRatio);
         }
       }
     });
@@ -10957,6 +10987,7 @@ app.get('/api/public/organizations/:id', async (req, res) => {
         COALESCE(c.Disbursed_Amount_Php, 0) as disbursedAmountPhp,
         COALESCE(c.Disbursement_Status, 'FUNDRAISING') as disbursementStatus,
         c.Last_Disbursement_At as lastDisbursementAt,
+        COALESCE(cd.beneficiariesReached, 0) as beneficiariesReached,
         COALESCE(c.Gcash_Name, o.Gcash_Name) as gcashName,
         COALESCE(c.Gcash_Number, o.Gcash_Number) as gcashNumber,
         COALESCE(c.Gcash_Qr_Url, o.Gcash_Qr_Url) as gcashQrUrl,
@@ -10985,6 +11016,11 @@ app.get('/api/public/organizations/:id', async (req, res) => {
         WHERE ${PHP_RAIL_SQL('dt_sub')}
         GROUP BY Campaign_ID
       ) dt ON c.Campaign_ID = dt.Campaign_ID
+      LEFT JOIN (
+        SELECT Campaign_ID, SUM(COALESCE(Beneficiaries_Reached, 0)) as beneficiariesReached
+        FROM CAMPAIGN_DISBURSEMENT
+        GROUP BY Campaign_ID
+      ) cd ON c.Campaign_ID = cd.Campaign_ID
       WHERE c.Org_ID = ?
       ORDER BY c.Campaign_ID DESC
     `, [org.id]);

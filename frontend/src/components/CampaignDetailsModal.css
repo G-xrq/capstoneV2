@@ -892,6 +892,42 @@
   color: #f4f4f5;
 }
 
+.cdm-detail-val-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+  min-width: 0;
+}
+
+.cdm-detail-sub {
+  font-size: 0.71rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-muted, #71717a);
+}
+
+[data-theme="dark"] .cdm-detail-sub {
+  color: #a1a1aa;
+}
+
+.cdm-detail-val.is-verified {
+  color: #059669;
+}
+
+[data-theme="dark"] .cdm-detail-val.is-verified {
+  color: #34d399;
+}
+
+.cdm-detail-val.is-adjusted {
+  color: #0284c7;
+}
+
+[data-theme="dark"] .cdm-detail-val.is-adjusted {
+  color: #38bdf8;
+}
+
 /* ══════════════════════════════════════════════════════════════════════════
    DISASTER AFTERMATH EVIDENCE PHOTOS & GALLERY STYLES
    ══════════════════════════════════════════════════════════════════════════ */

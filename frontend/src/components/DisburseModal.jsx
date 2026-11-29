@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { API_URL } from '../config';
 import { useToast } from '../context/ToastContext';
 import { blurFacesInImage, preloadFaceDetector } from '../utils/facePrivacyBlur';
+import { estimateProRatedBeneficiaries } from '../utils/beneficiaryImpact';
 import FaceBlurEditorModal from './FaceBlurEditorModal';
 import './DisburseModal.css';
 
@@ -141,7 +142,9 @@ export default function DisburseModal({ camp, isOpen, onClose, onDisbursed }) {
       setCurrentStep(1);
       setAllocationMode('QUICK');
       setAmountPhp(availablePhp > 0 ? String(availablePhp) : '');
-      setBeneficiariesReached(availablePhp >= 5000 ? '100' : (availablePhp > 0 ? '5' : '1'));
+      const campTargetPhp = Number(camp.targetAmountPhp || camp.target_amount_php || 0) || Math.round(parseFloat(camp.targetAmount || 0) * 170000);
+      const rawBenText = camp.beneficiariesImpact || camp.beneficiaries_impact || camp.beneficiaries || '';
+      setBeneficiariesReached(String(estimateProRatedBeneficiaries(rawBenText, availablePhp, campTargetPhp)));
       setAidCategory('FOOD_WATER');
       setLguPartner('');
       setLocation(camp.locationRegion || camp.location || '');

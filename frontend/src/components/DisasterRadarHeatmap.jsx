@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import PH_PROVINCES_GEOJSON from '../data/philippines_provinces.json';
 import { getWorkspaceStrings } from '../data/workspaceTranslations';
+import { computeBeneficiaryImpact } from '../utils/beneficiaryImpact';
 import './DisasterRadarHeatmap.css';
 
 // ── Philippine Geographical Centroids & Region Lookups (All 82 Official Provinces) ────
@@ -4208,11 +4209,20 @@ function DisasterRadarHeatmapInner({
               ?? (raised > 0 ? 1 : 0);
             const donationsCount = typeof realDonations === 'number' ? realDonations : (parseInt(realDonations, 10) || 0);
 
-            // Real beneficiaries directly from database record
-            const beneficiaries = camp.beneficiariesImpact
+            // Real verified or funding-adjusted beneficiaries from database record
+            const rawBeneficiariesText = camp.beneficiariesImpact
               || camp.beneficiaries_impact
               || camp.beneficiaries
               || 'Displaced Families in Impact Zone';
+            const isCampClosed = camp.isActive === false || camp.isAcceptingDonations === false;
+            const beaconImpact = computeBeneficiaryImpact({
+              rawText: rawBeneficiariesText,
+              currentPhp: raisedPhp,
+              targetPhp,
+              verifiedReached: camp.beneficiariesReached || 0,
+              isClosed: isCampClosed
+            });
+            const beneficiaries = beaconImpact.compactLabel;
 
             const descText = camp.description || 'Emergency disaster response, relief distribution, and rehabilitation operation.';
             const isLongOverview = descText.length > 130;
