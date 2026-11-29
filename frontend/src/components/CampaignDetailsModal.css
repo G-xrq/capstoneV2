@@ -171,6 +171,12 @@
   background: rgba(6, 78, 59, 0.45);
 }
 
+.cdm-glass-pill.is-distribution {
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.36);
+  background: rgba(12, 74, 110, 0.50);
+}
+
 .cdm-glass-pill.is-closed {
   color: #d4d4d8;
 }
@@ -624,6 +630,64 @@
 
 [data-theme="dark"] .cdm-fact-val {
   color: #f4f4f5;
+}
+
+/* Distribution Phase / Concluded Minimal Notice */
+.cdm-closed-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 12px;
+  border-left: 2px solid #0284c7;
+  background: rgba(2, 132, 199, 0.06);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.77rem;
+  line-height: 1.5;
+  color: var(--text-secondary, #3f3f46);
+}
+
+.cdm-closed-notice .material-symbols-outlined {
+  font-size: 16px;
+  color: #0284c7;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.cdm-closed-notice strong {
+  color: var(--text-primary, #09090b);
+  font-weight: 650;
+}
+
+[data-theme="dark"] .cdm-closed-notice {
+  border-left-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.07);
+  color: #d4d4d8;
+}
+
+[data-theme="dark"] .cdm-closed-notice .material-symbols-outlined {
+  color: #38bdf8;
+}
+
+[data-theme="dark"] .cdm-closed-notice strong {
+  color: #f4f4f5;
+}
+
+.cdm-closed-notice.is-concluded {
+  border-left-color: #71717a;
+  background: rgba(113, 113, 122, 0.07);
+}
+
+.cdm-closed-notice.is-concluded .material-symbols-outlined {
+  color: #71717a;
+}
+
+[data-theme="dark"] .cdm-closed-notice.is-concluded {
+  border-left-color: #52525b;
+  background: rgba(82, 82, 91, 0.14);
+}
+
+[data-theme="dark"] .cdm-closed-notice.is-concluded .material-symbols-outlined {
+  color: #a1a1aa;
 }
 
 /* Primary & Secondary Action Stack */

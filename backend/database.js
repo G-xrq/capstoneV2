@@ -346,6 +346,7 @@ function initSqlite() {
         sqliteDb.run(`ALTER TABLE CAMPAIGN ADD COLUMN Bank_Account_Name TEXT`, () => {});
         sqliteDb.run(`ALTER TABLE CAMPAIGN ADD COLUMN Bank_Account_Number TEXT`, () => {});
         sqliteDb.run(`ALTER TABLE CAMPAIGN ADD COLUMN Is_Active INTEGER DEFAULT 1`, () => {});
+        sqliteDb.run(`ALTER TABLE CAMPAIGN ADD COLUMN Auto_Close_On_Goal INTEGER DEFAULT 0`, () => {});
         sqliteDb.run(`ALTER TABLE CAMPAIGN ADD COLUMN Created_At DATETIME`, () => {});
         sqliteDb.run(`ALTER TABLE CAMPAIGN ADD COLUMN Ai_Suggested_Allocations TEXT`, () => {});
         sqliteDb.run(`ALTER TABLE CAMPAIGN ADD COLUMN Ai_Generated_Summary TEXT`, () => {});
@@ -859,6 +860,7 @@ async function initializeDatabase() {
     try { await mysqlPool.query(`ALTER TABLE CAMPAIGN ADD COLUMN Category VARCHAR(100)`); } catch (_) {}
     try { await mysqlPool.query(`ALTER TABLE CAMPAIGN ADD COLUMN Urgency VARCHAR(100)`); } catch (_) {}
     try { await mysqlPool.query(`ALTER TABLE CAMPAIGN ADD COLUMN Target_Date VARCHAR(100)`); } catch (_) {}
+    try { await mysqlPool.query(`ALTER TABLE CAMPAIGN ADD COLUMN Auto_Close_On_Goal TINYINT(1) DEFAULT 0`); } catch (_) {}
     try { await mysqlPool.query(`ALTER TABLE CAMPAIGN ADD COLUMN Document_Url VARCHAR(500)`); } catch (_) {}
     try { await mysqlPool.query(`ALTER TABLE CAMPAIGN MODIFY COLUMN Document_Url LONGTEXT`); } catch (_) {}
     try { await mysqlPool.query(`ALTER TABLE CAMPAIGN ADD COLUMN Gcash_Name VARCHAR(255)`); } catch (_) {}

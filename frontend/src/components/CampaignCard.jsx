@@ -836,60 +836,135 @@ export default function CampaignCard(props) {
     return s;
   }, [camp.targetDate, camp.target_date]);
 
-  // Delivery Date & Campaign Operational Status (Option A: Graceful Distribution Phase)
+  // Canonical Hybrid Campaign Lifecycle (DSWD Solicitation Cutoff + Distribution Phase)
   const deliveryDateStatus = useMemo(() => {
+    const autoCloseOnGoal = Boolean(camp.autoCloseOnGoal || camp.auto_close_on_goal);
+    const targetPhpNum = Math.round(
+      parseFloat(camp.targetAmountPhp || camp.target_amount_php || 0) ||
+      (parseFloat(camp.targetAmount || 0) * 170000)
+    );
+    const currentPhpNum = Math.round(
+      parseFloat(camp.currentAmountPhp || 0) ||
+      (parseFloat(camp.currentAmount || 0) * 170000)
+    );
+
     if (!camp.isActive) {
       return {
         isOverdue: false,
+        isDeadlinePassed: false,
+        isGoalAutoClosed: false,
+        isAcceptingDonations: false,
+        isDistributionLocked: false,
+        autoCloseOnGoal,
         label: 'Concluded',
+        shortLabel: 'Concluded',
         badgeClass: 'badge-closed',
         icon: 'lock',
-        tooltip: 'Relief campaign operations have concluded.'
-      };
-    }
-    const raw = camp.targetDate || camp.target_date;
-    if (!raw || !String(raw).trim()) {
-      return {
-        isOverdue: false,
-        label: 'Active Relief Drive',
-        badgeClass: 'badge-active',
-        icon: 'check_circle',
-        tooltip: 'Active relief drive accepting emergency contributions.'
-      };
-    }
-    const targetDateObj = parseSafeDate(raw);
-    if (!targetDateObj) {
-      return {
-        isOverdue: false,
-        label: 'Active Relief Drive',
-        badgeClass: 'badge-active',
-        icon: 'check_circle',
-        tooltip: 'Active relief drive accepting emergency contributions.'
+        tooltip: 'Relief campaign operations have concluded and new donations are closed.'
       };
     }
 
-    targetDateObj.setHours(23, 59, 59, 999);
-    const now = new Date();
+    let isDeadlinePassed = false;
+    if (typeof camp.isDeadlinePassed === 'boolean') {
+      isDeadlinePassed = camp.isDeadlinePassed;
+    } else {
+      const raw = camp.targetDate || camp.target_date;
+      if (raw && String(raw).trim() && !/active|ongoing|tbd|n\/a/i.test(String(raw))) {
+        const s = String(raw).trim();
+        const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        let deadlineMs = null;
+        if (isoMatch) {
+          deadlineMs = Date.parse(`${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T23:59:59.999+08:00`);
+        } else {
+          const parsed = parseSafeDate(s);
+          if (parsed) {
+            const y = parsed.getFullYear();
+            const m = String(parsed.getMonth() + 1).padStart(2, '0');
+            const d = String(parsed.getDate()).padStart(2, '0');
+            deadlineMs = Date.parse(`${y}-${m}-${d}T23:59:59.999+08:00`);
+          }
+        }
+        if (deadlineMs && !Number.isNaN(deadlineMs) && Date.now() > deadlineMs) {
+          isDeadlinePassed = true;
+        }
+      }
+    }
 
-    if (now > targetDateObj) {
+    const isGoalAutoClosed = typeof camp.isGoalAutoClosed === 'boolean'
+      ? camp.isGoalAutoClosed
+      : Boolean(autoCloseOnGoal && targetPhpNum > 0 && currentPhpNum >= targetPhpNum);
+
+    const isAcceptingDonations = typeof camp.isAcceptingDonations === 'boolean'
+      ? Boolean(camp.isActive && camp.isAcceptingDonations)
+      : Boolean(camp.isActive && !isDeadlinePassed && !isGoalAutoClosed);
+
+    const isDistributionLocked = Boolean(camp.isActive && !isAcceptingDonations);
+
+    if (isDeadlinePassed) {
       return {
         isOverdue: true,
-        label: 'Distribution in Progress',
-        sublabel: 'Ongoing Relief Aid',
+        isDeadlinePassed: true,
+        isGoalAutoClosed,
+        isAcceptingDonations: false,
+        isDistributionLocked: true,
+        autoCloseOnGoal,
+        label: 'Donations Closed · Disbursing',
+        shortLabel: 'Disbursing',
+        sublabel: 'Distribution Phase',
         badgeClass: 'badge-distribution',
         icon: 'local_shipping',
-        tooltip: `Target delivery milestone (${formattedDeliveryDate}) reached! Field teams are actively deploying relief goods. The campaign remains open to receive ongoing emergency donations.`
+        tooltip: `Fundraising deadline (${formattedDeliveryDate || camp.targetDate}) passed. New donations are locked while the organization disburses relief funds and uploads verified proof.`
+      };
+    }
+
+    if (isGoalAutoClosed) {
+      return {
+        isOverdue: true,
+        isDeadlinePassed: false,
+        isGoalAutoClosed: true,
+        isAcceptingDonations: false,
+        isDistributionLocked: true,
+        autoCloseOnGoal,
+        label: 'Goal Reached · Disbursing',
+        shortLabel: 'Disbursing',
+        sublabel: 'Goal Reached',
+        badgeClass: 'badge-distribution',
+        icon: 'verified',
+        tooltip: 'This campaign reached 100% of its target goal and automatically closed to new donations. Relief disbursement and proof uploads remain active.'
       };
     }
 
     return {
       isOverdue: false,
+      isDeadlinePassed: false,
+      isGoalAutoClosed: false,
+      isAcceptingDonations: true,
+      isDistributionLocked: false,
+      autoCloseOnGoal,
       label: 'Active Relief Drive',
+      shortLabel: 'Active',
       badgeClass: 'badge-active',
       icon: 'check_circle',
-      tooltip: `Active disaster relief fundraising towards target delivery on ${formattedDeliveryDate}.`
+      tooltip: formattedDeliveryDate
+        ? `Active disaster relief fundraising towards target delivery on ${formattedDeliveryDate}.`
+        : 'Active relief drive accepting emergency contributions.'
     };
-  }, [camp.isActive, camp.targetDate, camp.target_date, formattedDeliveryDate]);
+  }, [
+    camp.isActive,
+    camp.autoCloseOnGoal,
+    camp.auto_close_on_goal,
+    camp.isDeadlinePassed,
+    camp.isGoalAutoClosed,
+    camp.isAcceptingDonations,
+    camp.targetDate,
+    camp.target_date,
+    camp.targetAmountPhp,
+    camp.target_amount_php,
+    camp.targetAmount,
+    camp.currentAmountPhp,
+    camp.currentAmount,
+    formattedDeliveryDate
+  ]);
 
   // ── Campaign Operational Lifecycle Window (Creation ... Deactivation / Target / Today) ──
   const campaignLifecycle = useMemo(() => {
@@ -1953,8 +2028,8 @@ export default function CampaignCard(props) {
   );
   const isNgoViewer = role === ROLES.ORGANIZATION;
 
-  // Retail donations strictly for Donors / Public (prevents self-donation & circular wash-funding)
-  const canDonate = role !== ROLES.ADMIN && !isOwner && !isNgoViewer && camp.isActive;
+  // Retail donations strictly for Donors / Public while fundraising window is open
+  const canDonate = role !== ROLES.ADMIN && !isOwner && !isNgoViewer && camp.isActive && deliveryDateStatus.isAcceptingDonations;
   // Multi-Rail Breakdown & Segment Calculations (Calculates from history transactions, API railBreakdown, or fallback)
   const breakdown = useMemo(() => {
     // 1. If history is loaded and has records, dynamically compute live telemetry directly from actual ledger transactions
@@ -2340,6 +2415,13 @@ export default function CampaignCard(props) {
 
   /* ── Checkout Modal Logic ─────────────────────── */
   const handleOpenCheckout = () => {
+    if (!deliveryDateStatus.isAcceptingDonations) {
+      showWarning(
+        deliveryDateStatus.tooltip,
+        deliveryDateStatus.isGoalAutoClosed ? 'Funding Goal Reached' : 'Fundraising Window Closed'
+      );
+      return;
+    }
     if (isDonationsMaintenance) {
       showWarning(
         isDonationsPreFreeze
@@ -3500,13 +3582,13 @@ export default function CampaignCard(props) {
               </span>
             )}
 
-            {deliveryDateStatus.isOverdue ? (
-              <span 
+            {deliveryDateStatus.isDistributionLocked ? (
+              <span
                 className="badge badge-distribution"
                 title={deliveryDateStatus.tooltip}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>local_shipping</span>
-                <span>{wt.distributionBadge}</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>{deliveryDateStatus.icon}</span>
+                <span>{deliveryDateStatus.label}</span>
               </span>
             ) : (
               <span className={`badge ${camp.isActive ? 'badge-active' : 'badge-closed'}`} title={deliveryDateStatus.tooltip}>
@@ -4035,6 +4117,29 @@ export default function CampaignCard(props) {
           ) : (
             /* ── Standard Donor Contribution Box & Action Buttons ── */
             <>
+              {(deliveryDateStatus.isDistributionLocked || !camp.isActive) ? (
+                <div className={`camp-distribution-lock-box${!camp.isActive ? ' is-concluded' : ''}`}>
+                  <div className="camp-distribution-lock-head">
+                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                      {!camp.isActive ? 'lock' : deliveryDateStatus.isGoalAutoClosed ? 'verified' : 'local_shipping'}
+                    </span>
+                    <span>
+                      {!camp.isActive
+                        ? 'Campaign Concluded'
+                        : deliveryDateStatus.isGoalAutoClosed
+                          ? 'Goal Reached · Donations Closed'
+                          : 'Fundraising Closed · Disbursing'}
+                    </span>
+                  </div>
+                  <p className="camp-distribution-lock-copy">
+                    {!camp.isActive
+                      ? 'This relief drive has concluded. All audit records and disbursement proofs remain permanently verifiable.'
+                      : deliveryDateStatus.isGoalAutoClosed
+                        ? '100% funding goal reached. New donations are automatically closed while verified relief disbursement continues.'
+                        : `The fundraising due date (${formattedDeliveryDate || camp.targetDate}) has passed. New donations are locked while funds are disbursed with Sepolia proof.`}
+                  </p>
+                </div>
+              ) : (
               <div className="donate-box-card">
                 <div className="donate-box-header">
                   <span className="donate-box-eyebrow">{wt.contribution}</span>
@@ -4112,6 +4217,7 @@ export default function CampaignCard(props) {
                   </p>
                 )}
               </div>
+              )}
 
               <div className="campaign-actions-secondary-btns">
                 <button
@@ -7733,9 +7839,9 @@ export default function CampaignCard(props) {
                           </span>
                         </span>
                       )}
-                      <span className={`cdm-glass-pill ${isCampActive ? 'is-active' : 'is-closed'}`}>
+                      <span className={`cdm-glass-pill ${!isCampActive ? 'is-closed' : deliveryDateStatus.isDistributionLocked ? 'is-distribution' : 'is-active'}`}>
                         <span className="cdm-dot" />
-                        <span>{isCampActive ? 'Active' : 'Concluded'}</span>
+                        <span>{!isCampActive ? 'Concluded' : deliveryDateStatus.isDistributionLocked ? 'Disbursing' : 'Active'}</span>
                       </span>
                     </div>
 
@@ -7898,8 +8004,12 @@ export default function CampaignCard(props) {
                             })}
                           </div>
                           <div className="cdm-policy-note">
-                            <div><strong>Surplus reserve:</strong> Funds above 100% roll into the Calamity Response Reserve Fund for emergency needs.</div>
-                            <div><strong>Partial funding rule:</strong> If a drive closes early, funds prioritize immediate food, water, and medical essentials first.</div>
+                            {deliveryDateStatus.autoCloseOnGoal ? (
+                              <div><strong>Goal cap enabled:</strong> Fundraising automatically locks once 100% of the target goal is reached.</div>
+                            ) : (
+                              <div><strong>Surplus reserve:</strong> Funds above 100% roll into extended recovery and community relief until the due date.</div>
+                            )}
+                            <div><strong>Distribution phase:</strong> New donations lock after the target due date while verified disbursement and proof uploads remain open.</div>
                           </div>
                         </div>
                       );
@@ -7938,6 +8048,15 @@ export default function CampaignCard(props) {
                     </div>
 
                     <div className="cdm-actions">
+                      {isOwner && deliveryDateStatus.isDistributionLocked && (
+                        <div className="cdm-closed-notice">
+                          <span className="material-symbols-outlined">local_shipping</span>
+                          <div>
+                            <strong>{deliveryDateStatus.isGoalAutoClosed ? 'Goal reached — fundraising closed.' : 'Due date passed — fundraising closed.'}</strong>{' '}
+                            Disburse 100% of remaining escrow funds to auto-conclude this drive, or extend the due date in Edit Campaign Details.
+                          </div>
+                        </div>
+                      )}
                       {isOwner ? (
                         <>
                           <button
@@ -7992,6 +8111,24 @@ export default function CampaignCard(props) {
                           <span>Donate to Campaign</span>
                           <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
                         </button>
+                      ) : (!isOwner && (deliveryDateStatus.isDistributionLocked || !isCampActive)) ? (
+                        <div className={`cdm-closed-notice${!isCampActive ? ' is-concluded' : ''}`}>
+                          <span className="material-symbols-outlined">
+                            {!isCampActive ? 'lock' : deliveryDateStatus.isGoalAutoClosed ? 'verified' : 'local_shipping'}
+                          </span>
+                          <div>
+                            <strong>
+                              {!isCampActive
+                                ? 'Campaign concluded.'
+                                : deliveryDateStatus.isGoalAutoClosed
+                                  ? 'Funding goal reached.'
+                                  : 'Fundraising window closed.'}
+                            </strong>{' '}
+                            {!isCampActive
+                              ? 'New donations are closed. All ledger entries and disbursement proofs remain publicly verifiable.'
+                              : 'New donations are locked while the organization completes relief disbursement with Sepolia proof.'}
+                          </div>
+                        </div>
                       ) : null}
 
                       {(camp.disbursementStatus === 'DISBURSED' || camp.disbursementStatus === 'PARTIALLY_DISBURSED' || (camp.disbursedAmountPhp || 0) > 0) && (

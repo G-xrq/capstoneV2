@@ -838,6 +838,7 @@ export default function OrganizationView({
   const [beneficiariesImpact, setBeneficiariesImpact] = useState('');
   const [urgency, setUrgency] = useState('');
   const [targetDate, setTargetDate] = useState('');
+  const [autoCloseOnGoal, setAutoCloseOnGoal] = useState(false);
 
   // Custom Calendar State for Target Relief Delivery Date
   const [deliveryDatePickerOpen, setDeliveryDatePickerOpen] = useState(false);
@@ -2655,6 +2656,7 @@ export default function OrganizationView({
           description: description.trim() || '',
           urgency: urgency,
           target_date: targetDate,
+          auto_close_on_goal: autoCloseOnGoal ? 1 : 0,
           document_url: documentUrl.trim(),
           gcash_name: gcashName.trim(),
           gcash_number: gcashNumber.trim(),
@@ -2732,6 +2734,7 @@ export default function OrganizationView({
       setSelectedBankQrId(null);
       setDescription('');
       setTargetDate('');
+      setAutoCloseOnGoal(false);
       setUrgency('');
       setSelectedTags([]);
       autoDetectedTagsRef.current = [];
@@ -4465,6 +4468,39 @@ export default function OrganizationView({
                           </div>
                           <div className="dc-field-sub">
                             Automatically suggested from due date; click to override anytime.
+                          </div>
+                        </div>
+
+                        {/* Row 3.5: Fundraising Cutoff Policy Toggle (Full Width) */}
+                        <div className="dc-span-full">
+                          <div
+                            className="bbdrts-lifecycle-toggle"
+                            onClick={() => !creating && setAutoCloseOnGoal((prev) => !prev)}
+                            style={creating ? { opacity: 0.6, pointerEvents: 'none' } : undefined}
+                          >
+                            <div className="bbdrts-lifecycle-toggle-text">
+                              <div className="bbdrts-lifecycle-toggle-title">
+                                <span>Auto-close fundraising at 100% goal</span>
+                                <span className="bbdrts-lifecycle-toggle-pill">Optional</span>
+                              </div>
+                              <span className="bbdrts-lifecycle-toggle-desc">
+                                New donations automatically lock after the Target Due Date while relief disbursement stays open. Enable this to also stop donations once 100% funded.
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={autoCloseOnGoal}
+                              aria-label="Auto-close fundraising at 100% goal"
+                              disabled={creating}
+                              className={`bbdrts-switch${autoCloseOnGoal ? ' is-on' : ''}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setAutoCloseOnGoal((prev) => !prev);
+                              }}
+                            >
+                              <span className="bbdrts-switch-thumb" />
+                            </button>
                           </div>
                         </div>
 

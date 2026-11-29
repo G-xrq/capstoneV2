@@ -4487,6 +4487,104 @@ app.post('/api/auth/wallet', authenticateToken, async (req, res) => {
   });
 });
 
+// ── Canonical Campaign Lifecycle Evaluator (Philippine DSWD Solicitation Permit Hybrid Model) ──
+// - New donations lock automatically after Target_Date end-of-day (Asia/Manila +08:00), or at 100% funded if Auto_Close_On_Goal = 1.
+// - Disbursement & proof upload remain open during Distribution Phase until 100% of collected funds are disbursed (auto-concluding the drive).
+function parseCampaignDeadlineManilaMs(rawDate) {
+  if (!rawDate || typeof rawDate !== 'string') return null;
+  const s = rawDate.trim();
+  if (!s || /active|ongoing|tbd|n\/a/i.test(s)) return null;
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const ms = Date.parse(`${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T23:59:59.999+08:00`);
+    return Number.isNaN(ms) ? null : ms;
+  }
+  const parsed = new Date(s);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  const ms = Date.parse(`${y}-${m}-${d}T23:59:59.999+08:00`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function evaluateCampaignLifecycle(campRow, currentPhpOverride = null) {
+  const isActive = !(campRow?.Is_Active === 0 || campRow?.Is_Active === false || campRow?.isActive === 0 || campRow?.isActive === false);
+  const autoCloseOnGoal = Boolean(Number(campRow?.Auto_Close_On_Goal ?? campRow?.autoCloseOnGoal ?? 0));
+  const rawDate = campRow?.Target_Date ?? campRow?.targetDate ?? '';
+  const deadlineMs = parseCampaignDeadlineManilaMs(rawDate);
+  const isDeadlinePassed = Boolean(deadlineMs && Date.now() > deadlineMs);
+
+  const rawTargetPhp = parseFloat(campRow?.Target_Amount_Php ?? campRow?.targetAmountPhp ?? 0);
+  const targetPhp = rawTargetPhp > 0
+    ? Math.round(rawTargetPhp)
+    : Math.round(parseFloat(campRow?.Target_Amount ?? campRow?.targetAmount ?? 0) * 170000);
+  const currentPhp = currentPhpOverride !== null
+    ? Math.round(Number(currentPhpOverride) || 0)
+    : Math.round(parseFloat(campRow?.currentAmountPhp ?? 0) || (parseFloat(campRow?.currentAmount ?? 0) * 170000));
+
+  const isGoalAutoClosed = Boolean(autoCloseOnGoal && targetPhp > 0 && currentPhp >= targetPhp);
+  const isAcceptingDonations = Boolean(isActive && !isDeadlinePassed && !isGoalAutoClosed);
+  const lifecycleStatus = !isActive ? 'CONCLUDED' : (!isAcceptingDonations ? 'DONATIONS_CLOSED' : 'ACTIVE');
+  const closureReason = !isActive
+    ? 'MANUALLY_CONCLUDED'
+    : (isDeadlinePassed ? 'DEADLINE_REACHED' : (isGoalAutoClosed ? 'GOAL_REACHED' : null));
+
+  let blockMessage = '';
+  if (!isActive) {
+    blockMessage = 'This relief campaign has concluded and is no longer accepting donations.';
+  } else if (isDeadlinePassed) {
+    blockMessage = `The fundraising deadline (${rawDate}) for this campaign has passed. New donations are closed while the organization completes relief disbursement.`;
+  } else if (isGoalAutoClosed) {
+    blockMessage = 'This campaign has reached 100% of its funding goal and automatically closed to new donations.';
+  }
+
+  return {
+    isActive,
+    autoCloseOnGoal,
+    isDeadlinePassed,
+    isGoalAutoClosed,
+    isAcceptingDonations,
+    lifecycleStatus,
+    closureReason,
+    blockMessage
+  };
+}
+
+async function assertCampaignAcceptsDonations(campaignId) {
+  const [rows] = await db.query(
+    `SELECT
+       c.Campaign_ID,
+       c.Org_ID,
+       c.Campaign_Title,
+       c.Target_Amount,
+       c.Target_Amount_Php,
+       c.Target_Date,
+       COALESCE(c.Is_Active, 1) as Is_Active,
+       COALESCE(c.Auto_Close_On_Goal, 0) as Auto_Close_On_Goal,
+       COALESCE(dt.totalDonationAmount, 0) as currentAmount
+     FROM CAMPAIGN c
+     LEFT JOIN (
+       SELECT Campaign_ID, SUM(Amount) as totalDonationAmount
+       FROM DONATION_TRANSACTION dt_sub
+       WHERE ${PHP_RAIL_SQL('dt_sub')}
+       GROUP BY Campaign_ID
+     ) dt ON c.Campaign_ID = dt.Campaign_ID
+     WHERE c.Campaign_ID = ?`,
+    [campaignId]
+  );
+  if (!rows || rows.length === 0) {
+    return { ok: false, status: 404, error: 'Campaign not found.' };
+  }
+  const camp = rows[0];
+  const currentPhp = Math.round(parseFloat(camp.currentAmount || 0) * 170000);
+  const lifecycle = evaluateCampaignLifecycle(camp, currentPhp);
+  if (!lifecycle.isAcceptingDonations) {
+    return { ok: false, status: 409, error: lifecycle.blockMessage, lifecycle, campaign: camp };
+  }
+  return { ok: true, lifecycle, campaign: camp };
+}
+
 // ── Web3 Synchronization Routes ─────────────────────────────
 
 app.post('/api/campaigns', authenticateToken, async (req, res) => {
@@ -4520,6 +4618,7 @@ app.post('/api/campaigns', authenticateToken, async (req, res) => {
     category,
     urgency,
     target_date,
+    auto_close_on_goal,
     document_url,
     gcash_name,
     gcash_number,
@@ -4564,6 +4663,7 @@ app.post('/api/campaigns', authenticateToken, async (req, res) => {
         Category,
         Urgency,
         Target_Date,
+        Auto_Close_On_Goal,
         Document_Url,
         Gcash_Name,
         Gcash_Number,
@@ -4577,7 +4677,7 @@ app.post('/api/campaigns', authenticateToken, async (req, res) => {
         Bank_Qr_Url,
         Disaster_Images_Json,
         Created_At
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.user.id,
         title,
@@ -4594,6 +4694,7 @@ app.post('/api/campaigns', authenticateToken, async (req, res) => {
         category || 'FOOD_WATER',
         urgency || 'HIGH',
         target_date || '',
+        auto_close_on_goal ? 1 : 0,
         document_url || '',
         (gcash_name || '').trim() || null,
         (gcash_number || '').trim() || null,
@@ -4659,6 +4760,7 @@ app.put('/api/campaigns/:id', authenticateToken, async (req, res) => {
       contact_info,
       urgency,
       target_date,
+      auto_close_on_goal,
       document_url,
       tags,
       gcash_name,
@@ -4703,6 +4805,7 @@ app.put('/api/campaigns/:id', authenticateToken, async (req, res) => {
       contact_info !== undefined ? contact_info : null,
       urgency !== undefined ? urgency : null,
       target_date !== undefined ? target_date : null,
+      auto_close_on_goal !== undefined ? (auto_close_on_goal ? 1 : 0) : null,
       document_url !== undefined ? document_url : null,
       tags !== undefined ? tags : null,
       gcash_name !== undefined ? gcash_name : null,
@@ -4728,6 +4831,7 @@ app.put('/api/campaigns/:id', authenticateToken, async (req, res) => {
         Contact_Info = COALESCE(?, Contact_Info),
         Urgency = COALESCE(?, Urgency),
         Target_Date = COALESCE(?, Target_Date),
+        Auto_Close_On_Goal = COALESCE(?, Auto_Close_On_Goal),
         Document_Url = COALESCE(?, Document_Url),
         Tags = COALESCE(?, Tags),
         Gcash_Name = COALESCE(?, Gcash_Name),
@@ -4999,9 +5103,13 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
     const disbursementId = disbIns?.insertId || disbIns?.[0]?.insertId || null;
 
     // 3. Update CAMPAIGN table with new disbursement status & cumulative disbursed amount
+    //    If fundraising window is already closed (deadline passed or goal auto-closed) AND 100% of collected funds are now disbursed,
+    //    automatically conclude the campaign (Is_Active = 0) to complete the lifecycle cleanly.
     const newTotalDisbursedPhp = alreadyDisbursedPhp + numericAmountPhp;
     const isFullyDisbursed = newTotalDisbursedPhp >= (currentPhp - 1) && currentPhp > 0;
     const disbursementStatus = isFullyDisbursed ? 'DISBURSED' : 'PARTIALLY_DISBURSED';
+    const postLifecycle = evaluateCampaignLifecycle(camp, currentPhp);
+    const shouldAutoConclude = Boolean(isFullyDisbursed && !postLifecycle.isAcceptingDonations && postLifecycle.isActive);
 
     await db.query(`
       UPDATE CAMPAIGN 
@@ -5009,9 +5117,23 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
         Disbursed_Amount = COALESCE(Disbursed_Amount, 0) + ?,
         Disbursed_Amount_Php = COALESCE(Disbursed_Amount_Php, 0) + ?,
         Disbursement_Status = ?,
-        Last_Disbursement_At = CURRENT_TIMESTAMP
+        Last_Disbursement_At = CURRENT_TIMESTAMP${shouldAutoConclude ? ', Is_Active = 0' : ''}
       WHERE Campaign_ID = ?
     `, [numericAmountEth, numericAmountPhp, disbursementStatus, campaignId]);
+
+    if (shouldAutoConclude) {
+      logActivity({
+        req,
+        activity: `Campaign #${campaignId} automatically concluded after 100% of collected funds were disbursed following fundraising cutoff`,
+        userName: user.name || user.email,
+        userEmail: user.email,
+        role: user.role === 'admin' ? 'ADMIN' : 'NGO',
+        target: `Campaign #${campaignId}`,
+        category: 'CAMPAIGN',
+        status: 'SUCCESS',
+        details: { campaignId, reason: 'AUTO_CONCLUDED_FULL_DISBURSEMENT', totalDisbursedPhp: newTotalDisbursedPhp }
+      }).catch(() => {});
+    }
 
     invalidateCampaignsCache();
 
@@ -5271,6 +5393,7 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
       disbursementId,
       disbursedPhp: numericAmountPhp,
       disbursementStatus,
+      autoConcluded: shouldAutoConclude,
       txHash: cleanReference,
       referenceId: cleanReference,
       onChain: Boolean(relayRes.onChain),
@@ -5279,9 +5402,10 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
       proofDigest,
       notifiedDonorsCount: donorEmails.length,
       emailedDonorsCount,
-      message: donorEmails.length > 0
+      message: (donorEmails.length > 0
         ? `Relief disbursement recorded! ${donorEmails.length} contributing donor${donorEmails.length === 1 ? '' : 's'} notified (${emailedDonorsCount} email${emailedDonorsCount === 1 ? '' : 's'} sent).`
-        : 'Relief disbursement recorded and notarized! Verified proofs are now live on the campaign.'
+        : 'Relief disbursement recorded and notarized! Verified proofs are now live on the campaign.')
+        + (shouldAutoConclude ? ' Campaign automatically concluded after 100% disbursement.' : '')
     });
 
   } catch (err) {
@@ -5503,6 +5627,10 @@ app.post('/api/manual-donations', authenticateToken, async (req, res) => {
   if (!campaign_id || !amount || !receipt_base64) return res.status(400).json({ error: 'Missing required manual donation fields.' });
 
   try {
+    const lifecycleCheck = await assertCampaignAcceptsDonations(campaign_id);
+    if (!lifecycleCheck.ok) {
+      return res.status(lifecycleCheck.status).json({ error: lifecycleCheck.error, lifecycle: lifecycleCheck.lifecycle });
+    }
     const anonymousFlag = is_anonymous ? 1 : 0;
     let finalRef = (reference_number || ref_no || '').trim();
 
@@ -6839,6 +6967,15 @@ app.post('/api/donations/verify-mock-gateway', async (req, res) => {
   const { campaign_id, amount, method, wallet_address, is_anonymous, ref_no, receipt_base64 } = req.body;
   if (!campaign_id || !amount || !method) return res.status(400).json({ error: 'Missing parameters.' });
 
+  try {
+    const lifecycleCheck = await assertCampaignAcceptsDonations(campaign_id);
+    if (!lifecycleCheck.ok) {
+      return res.status(lifecycleCheck.status).json({ error: lifecycleCheck.error, lifecycle: lifecycleCheck.lifecycle });
+    }
+  } catch (lcErr) {
+    return res.status(500).json({ error: 'Failed to verify campaign status: ' + lcErr.message });
+  }
+
   let donorId = null;
   let orgId = null;
   let donorEmail = null;
@@ -7133,6 +7270,7 @@ async function loadCampaignsFromDb() {
         o.Wallet_Address as orgAddress,
         c.Smart_Contract_Address as contractAddress,
         COALESCE(c.Is_Active, 1) as isActive,
+        COALESCE(c.Auto_Close_On_Goal, 0) as autoCloseOnGoal,
         COALESCE(c.Disbursed_Amount_Php, 0) as disbursedAmountPhp,
         COALESCE(c.Disbursed_Amount, 0) as disbursedAmountEth,
         COALESCE(c.Disbursement_Status, 'FUNDRAISING') as disbursementStatus,
@@ -7287,7 +7425,19 @@ async function loadCampaignsFromDb() {
         disasterImages: parsedDisasterImages,
         totalDisasterImages: parsedDisasterImages.length,
         disaster_images_json: JSON.stringify(parsedDisasterImages),
-        isActive: r.isActive === 0 || r.isActive === false ? false : true,
+        ...(() => {
+          const raisedPhpNow = Math.round((currentEth > 0 ? currentEth : 0) * 170000);
+          const lc = evaluateCampaignLifecycle(r, raisedPhpNow);
+          return {
+            isActive: lc.isActive,
+            autoCloseOnGoal: lc.autoCloseOnGoal,
+            isDeadlinePassed: lc.isDeadlinePassed,
+            isGoalAutoClosed: lc.isGoalAutoClosed,
+            isAcceptingDonations: lc.isAcceptingDonations,
+            lifecycleStatus: lc.lifecycleStatus,
+            closureReason: lc.closureReason
+          };
+        })(),
         disbursedAmountPhp: parseFloat(r.disbursedAmountPhp || 0),
         disbursedAmountEth: parseFloat(r.disbursedAmountEth || 0),
         disbursementStatus: r.disbursementStatus || 'FUNDRAISING',
@@ -8172,11 +8322,11 @@ app.post('/api/payments/checkout-session', async (req, res) => {
       return res.status(400).json({ error: 'Valid campaign_id and amount_php (>= ₱1) are required.' });
     }
 
-    const [campRows] = await db.query('SELECT Campaign_ID, Org_ID, Campaign_Title, Is_Active FROM CAMPAIGN WHERE Campaign_ID = ?', [campaignId]);
-    if (!campRows || campRows.length === 0) {
-      return res.status(404).json({ error: 'Campaign not found.' });
+    const lifecycleCheck = await assertCampaignAcceptsDonations(campaignId);
+    if (!lifecycleCheck.ok) {
+      return res.status(lifecycleCheck.status).json({ error: lifecycleCheck.error, lifecycle: lifecycleCheck.lifecycle });
     }
-    const camp = campRows[0];
+    const camp = lifecycleCheck.campaign;
 
     const donorId = authedUser && authedUser.role === 'donor' ? authedUser.id : null;
     let resolvedName = donor_name || (authedUser?.name || '');
@@ -8580,8 +8730,11 @@ app.post('/api/donations/intent', async (req, res) => {
       return res.status(400).json({ error: 'Valid campaign_id and amount_php are required.' });
     }
 
-    const [campRows] = await db.query('SELECT Org_ID, Campaign_Title FROM CAMPAIGN WHERE Campaign_ID = ?', [campaignId]);
-    const orgId = campRows?.[0]?.Org_ID || null;
+    const lifecycleCheck = await assertCampaignAcceptsDonations(campaignId);
+    if (!lifecycleCheck.ok) {
+      return res.status(lifecycleCheck.status).json({ error: lifecycleCheck.error, lifecycle: lifecycleCheck.lifecycle });
+    }
+    const orgId = lifecycleCheck.campaign?.Org_ID || null;
     const donorId = authedUser && authedUser.role === 'donor' ? authedUser.id : null;
     const donorEmail = authedUser?.email || null;
     const donorName = authedUser?.name || null;
@@ -10800,6 +10953,7 @@ app.get('/api/public/organizations/:id', async (req, res) => {
         c.Document_Url as documentUrl,
         c.Smart_Contract_Address as contractAddress,
         COALESCE(c.Is_Active, 1) as isActive,
+        COALESCE(c.Auto_Close_On_Goal, 0) as autoCloseOnGoal,
         COALESCE(c.Disbursed_Amount_Php, 0) as disbursedAmountPhp,
         COALESCE(c.Disbursement_Status, 'FUNDRAISING') as disbursementStatus,
         c.Last_Disbursement_At as lastDisbursementAt,
@@ -10865,7 +11019,19 @@ app.get('/api/public/organizations/:id', async (req, res) => {
       establishedYear: prefs.establishedYear || '1947',
       leadOfficer: prefs.leadOfficer || '',
       boardMembers: boardList,
-      campaigns: campaignRows || [],
+      campaigns: (campaignRows || []).map((c) => {
+        const lc = evaluateCampaignLifecycle(c);
+        return {
+          ...c,
+          isActive: lc.isActive,
+          autoCloseOnGoal: lc.autoCloseOnGoal,
+          isDeadlinePassed: lc.isDeadlinePassed,
+          isGoalAutoClosed: lc.isGoalAutoClosed,
+          isAcceptingDonations: lc.isAcceptingDonations,
+          lifecycleStatus: lc.lifecycleStatus,
+          closureReason: lc.closureReason
+        };
+      }),
       stats: {
         totalCampaigns: campaignRows.length,
         totalRaisedEth: totalRaised.toFixed(4),

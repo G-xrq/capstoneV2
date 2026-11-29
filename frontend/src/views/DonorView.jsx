@@ -2721,6 +2721,25 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
             const remainingPhp = remainingPhpNum.toLocaleString('en-US', { maximumFractionDigits: 0 });
             const pct = progressPct(effectiveCurrent, camp.targetAmount);
             const isCampActive = camp.isActive !== false;
+            const autoCloseOnGoal = Boolean(camp.autoCloseOnGoal || camp.auto_close_on_goal);
+            let isDeadlinePassed = false;
+            if (typeof camp.isDeadlinePassed === 'boolean') {
+              isDeadlinePassed = camp.isDeadlinePassed;
+            } else {
+              const rawD = camp.targetDate || camp.target_date || '';
+              if (rawD && !/active|ongoing|tbd|n\/a/i.test(String(rawD))) {
+                const isoM = String(rawD).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+                const dMs = isoM ? Date.parse(`${isoM[1]}-${isoM[2]}-${isoM[3]}T23:59:59.999+08:00`) : Date.parse(rawD);
+                if (dMs && !Number.isNaN(dMs) && Date.now() > dMs) isDeadlinePassed = true;
+              }
+            }
+            const isGoalAutoClosed = typeof camp.isGoalAutoClosed === 'boolean'
+              ? camp.isGoalAutoClosed
+              : Boolean(autoCloseOnGoal && targetPhpNum > 0 && currentPhpNum >= targetPhpNum);
+            const isAcceptingDonations = typeof camp.isAcceptingDonations === 'boolean'
+              ? Boolean(isCampActive && camp.isAcceptingDonations)
+              : Boolean(isCampActive && !isDeadlinePassed && !isGoalAutoClosed);
+            const isDistributionLocked = Boolean(isCampActive && !isAcceptingDonations);
             const orgMonogram = (orgDisplayName || 'OR').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
 
             let modalDisasterPhotos = camp.disasterImages;
@@ -2792,9 +2811,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                               </span>
                             </span>
                           )}
-                          <span className={`cdm-glass-pill ${isCampActive ? 'is-active' : 'is-closed'}`}>
+                          <span className={`cdm-glass-pill ${!isCampActive ? 'is-closed' : isDistributionLocked ? 'is-distribution' : 'is-active'}`}>
                             <span className="cdm-dot" />
-                            <span>{isCampActive ? 'Active' : 'Concluded'}</span>
+                            <span>{!isCampActive ? 'Concluded' : isDistributionLocked ? 'Disbursing' : 'Active'}</span>
                           </span>
                         </div>
 
@@ -2955,8 +2974,12 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                 })}
                               </div>
                               <div className="cdm-policy-note">
-                                <div><strong>Surplus reserve:</strong> Funds above 100% roll into the Calamity Response Reserve Fund for emergency needs.</div>
-                                <div><strong>Partial funding rule:</strong> If a drive closes early, funds prioritize immediate food, water, and medical essentials first.</div>
+                                {autoCloseOnGoal ? (
+                                  <div><strong>Goal cap enabled:</strong> Fundraising automatically locks once 100% of the target goal is reached.</div>
+                                ) : (
+                                  <div><strong>Surplus reserve:</strong> Funds above 100% roll into extended recovery and community relief until the due date.</div>
+                                )}
+                                <div><strong>Distribution phase:</strong> New donations lock after the target due date while verified disbursement and proof uploads remain open.</div>
                               </div>
                             </div>
                           );
@@ -2990,18 +3013,38 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                         </div>
 
                         <div className="cdm-actions">
-                          <button
-                            type="button"
-                            className="cdm-btn-primary"
-                            onClick={() => {
-                              setSelectedCampaignForProof(null);
-                              setActiveTab('campaigns');
-                              setSearchQuery(camp.title || '');
-                            }}
-                          >
-                            <span>Donate to Campaign</span>
-                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
-                          </button>
+                          {isAcceptingDonations ? (
+                            <button
+                              type="button"
+                              className="cdm-btn-primary"
+                              onClick={() => {
+                                setSelectedCampaignForProof(null);
+                                setActiveTab('campaigns');
+                                setSearchQuery(camp.title || '');
+                              }}
+                            >
+                              <span>Donate to Campaign</span>
+                              <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
+                            </button>
+                          ) : (
+                            <div className={`cdm-closed-notice${!isCampActive ? ' is-concluded' : ''}`}>
+                              <span className="material-symbols-outlined">
+                                {!isCampActive ? 'lock' : isGoalAutoClosed ? 'verified' : 'local_shipping'}
+                              </span>
+                              <div>
+                                <strong>
+                                  {!isCampActive
+                                    ? 'Campaign concluded.'
+                                    : isGoalAutoClosed
+                                      ? 'Funding goal reached.'
+                                      : 'Fundraising window closed.'}
+                                </strong>{' '}
+                                {!isCampActive
+                                  ? 'New donations are closed. All ledger records remain publicly verifiable.'
+                                  : 'New donations are locked while the organization completes relief disbursement with Sepolia proof.'}
+                              </div>
+                            </div>
+                          )}
                         </div>
 
                         <div className="cdm-side-section">
