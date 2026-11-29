@@ -57,6 +57,7 @@ export default function OrgDisputesPanel({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [zoomImage, setZoomImage] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -159,29 +160,66 @@ export default function OrgDisputesPanel({
     }
   };
 
-  const openCount = disputes.filter((d) => d.status === 'OPEN' || d.status === 'UNDER_REVIEW').length;
+  const openDisputes = disputes.filter((d) => d.status === 'OPEN' || d.status === 'UNDER_REVIEW');
+  const closedDisputes = disputes.filter((d) => d.status === 'RESOLVED' || d.status === 'DISMISSED');
+  const openCount = openDisputes.length;
+  const closedCount = closedDisputes.length;
+  const isSettled = openCount === 0;
+  const visibleDisputes = isSettled
+    ? (showHistory ? disputes : [])
+    : (showHistory ? disputes : openDisputes);
 
   return (
-    <div className="odp-section">
+    <div className={`odp-section${isSettled ? ' is-settled' : ''}`}>
       <div className="odp-head">
         <div className="odp-title-row">
-          <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#ef4444' }}>gavel</span>
+          <span
+            className="material-symbols-outlined"
+            style={{ fontSize: '19px', color: isSettled ? '#10b981' : '#ef4444' }}
+          >
+            {isSettled ? 'verified_user' : 'gavel'}
+          </span>
           <div>
             <h3 className="odp-title">
-              Donor Audit Disputes ({openCount} Active · {disputes.length} Total)
+              {isSettled
+                ? `Audit Dispute History · 0 Active · ${closedCount} Settled`
+                : `Donor Audit Disputes (${openCount} Active · ${disputes.length} Total)`}
             </h3>
-            <p className="odp-sub">
-              Submit your incoming GCash, Maya, or Bank transaction history screenshot so Administrators can verify the exact received amount.
-            </p>
+            {!isSettled && (
+              <p className="odp-sub">
+                Submit your incoming GCash, Maya, or Bank transaction history screenshot so Administrators can verify the exact received amount.
+              </p>
+            )}
           </div>
         </div>
+
+        {closedCount > 0 && (
+          <button
+            type="button"
+            className={`odp-toggle-btn${showHistory ? ' is-open' : ''}`}
+            onClick={() => setShowHistory((prev) => !prev)}
+            aria-expanded={showHistory}
+          >
+            <span>
+              {showHistory
+                ? 'Hide History'
+                : isSettled
+                  ? `View History (${closedCount})`
+                  : `Show ${closedCount} Settled`}
+            </span>
+            <span className="material-symbols-outlined odp-toggle-caret">expand_more</span>
+          </button>
+        )}
       </div>
 
+      {visibleDisputes.length > 0 && (
       <div className="odp-list">
-        {disputes.map((dp) => {
+        {visibleDisputes.map((dp) => {
           const isClosed = dp.status === 'RESOLVED' || dp.status === 'DISMISSED';
+          const isAdj = Boolean(Number(dp.adjustmentApplied || 0));
           const hasResponded = Boolean(dp.ngoResponse || Number(dp.hasNgoEvidence));
           const varNum = Number(dp.variancePhp || 0);
+          const adjDelta = Number(dp.adjustmentDeltaPhp || 0);
           return (
             <div key={dp.id} className="odp-item">
               <div className="odp-item-main">
@@ -195,14 +233,15 @@ export default function OrgDisputesPanel({
                       {ORG_VERDICT_META[dp.adminVerdict].label}
                     </span>
                   )}
-                  {Boolean(Number(dp.adjustmentApplied || 0)) && (
+                  {isAdj ? (
                     <span className="fdm-verdict-pill is-adjusted">
-                      Ledger Adjusted → ₱{Number(dp.adjustedPhp || 0).toLocaleString()}
+                      Reconciled: ₱{Number(dp.creditedPhp || 0).toLocaleString()} → ₱{Number(dp.adjustedPhp || 0).toLocaleString()} ({adjDelta >= 0 ? '+' : '-'}₱{Math.abs(adjDelta).toLocaleString()})
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: '0.76rem', fontWeight: 700, color: varNum < 0 ? '#ef4444' : '#f59e0b' }}>
+                      Declared ₱{Number(dp.declaredPhp || 0).toLocaleString()} → Credited ₱{Number(dp.creditedPhp || 0).toLocaleString()} ({varNum < 0 ? '-' : '+'}₱{Math.abs(varNum).toLocaleString()})
                     </span>
                   )}
-                  <span style={{ fontSize: '0.76rem', fontWeight: 700, color: varNum < 0 ? '#ef4444' : '#f59e0b' }}>
-                    Declared ₱{Number(dp.declaredPhp || 0).toLocaleString()} → Credited ₱{Number(dp.creditedPhp || 0).toLocaleString()} ({varNum < 0 ? '-' : '+'}₱{Math.abs(varNum).toLocaleString()})
-                  </span>
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                   <strong>{dp.campaignTitle}</strong> · Donor: {dp.donorName || 'Verified Donor'}
@@ -232,6 +271,7 @@ export default function OrgDisputesPanel({
           );
         })}
       </div>
+      )}
 
       {/* NGO Counter-Proof Modal */}
       {activeDispute &&
@@ -245,15 +285,21 @@ export default function OrgDisputesPanel({
             <div className="fdm-modal is-wide" role="dialog" aria-modal="true" aria-labelledby="odp-modal-title">
               <div className="fdm-header">
                 <div className="fdm-title-wrap">
-                  <div className="fdm-icon-box warn">
-                    <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>gavel</span>
+                  <div className={`fdm-icon-box ${(activeDispute.status === 'RESOLVED' || activeDispute.status === 'DISMISSED') ? 'ok' : 'warn'}`}>
+                    <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                      {(activeDispute.status === 'RESOLVED' || activeDispute.status === 'DISMISSED') ? 'task_alt' : 'gavel'}
+                    </span>
                   </div>
                   <div>
                     <h3 id="odp-modal-title" className="fdm-title">
-                      Dispute Response · #{activeDispute.ticketCode}
+                      {(activeDispute.status === 'RESOLVED' || activeDispute.status === 'DISMISSED')
+                        ? `Audit Ruling Record · #${activeDispute.ticketCode}`
+                        : `Dispute Response · #${activeDispute.ticketCode}`}
                     </h3>
                     <p className="fdm-sub">
-                      Provide your incoming GCash/Maya/Bank history screenshot for Ref {activeDispute.referenceNumber || 'N/A'} to assist Admin verification.
+                      {(activeDispute.status === 'RESOLVED' || activeDispute.status === 'DISMISSED')
+                        ? `Final governance adjudication and ledger record for Ref ${activeDispute.referenceNumber || 'N/A'}.`
+                        : `Provide your incoming GCash/Maya/Bank history screenshot for Ref ${activeDispute.referenceNumber || 'N/A'} to assist Admin verification.`}
                     </p>
                   </div>
                 </div>
@@ -269,22 +315,39 @@ export default function OrgDisputesPanel({
 
               <form onSubmit={handleSubmitCounterProof} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1, minHeight: 0 }}>
                 <div className="fdm-body">
-                  <div className="fdm-summary-grid">
-                    <div className="fdm-stat">
-                      <div className="fdm-stat-lbl">Donor Declared</div>
-                      <div className="fdm-stat-val">₱{Number(activeDispute.declaredPhp || 0).toLocaleString()}</div>
-                    </div>
-                    <div className="fdm-stat">
-                      <div className="fdm-stat-lbl">Your Credited Amount</div>
-                      <div className="fdm-stat-val">₱{Number(activeDispute.creditedPhp || 0).toLocaleString()}</div>
-                    </div>
-                    <div className="fdm-stat">
-                      <div className="fdm-stat-lbl">Variance</div>
-                      <div className={`fdm-stat-val ${Number(activeDispute.variancePhp || 0) < 0 ? 'danger' : 'warn'}`}>
-                        {Number(activeDispute.variancePhp || 0) < 0 ? '-' : '+'}₱{Math.abs(Number(activeDispute.variancePhp || 0)).toLocaleString()}
+                  {(() => {
+                    const isAdj = Boolean(Number(activeDispute.adjustmentApplied || 0) || evidenceData?.adjustmentApplied);
+                    const finalCredPhp = isAdj
+                      ? Number(activeDispute.adjustedPhp ?? evidenceData?.adjustedPhp ?? activeDispute.creditedPhp ?? 0)
+                      : Number(activeDispute.creditedPhp || 0);
+                    const adjDelta = Number(activeDispute.adjustmentDeltaPhp ?? evidenceData?.adjustmentDeltaPhp ?? 0);
+                    return (
+                      <div className="fdm-summary-grid">
+                        <div className="fdm-stat">
+                          <div className="fdm-stat-lbl">Donor Declared</div>
+                          <div className="fdm-stat-val">₱{Number(activeDispute.declaredPhp || 0).toLocaleString()}</div>
+                        </div>
+                        <div className="fdm-stat">
+                          <div className="fdm-stat-lbl">{isAdj ? 'Final Credited (Adjusted)' : 'Your Credited Amount'}</div>
+                          <div className="fdm-stat-val" style={isAdj ? { color: '#10b981' } : undefined}>
+                            ₱{finalCredPhp.toLocaleString()}
+                          </div>
+                        </div>
+                        <div className="fdm-stat">
+                          <div className="fdm-stat-lbl">{isAdj ? 'Ledger Adjustment' : 'Variance'}</div>
+                          {isAdj ? (
+                            <div className="fdm-stat-val" style={{ color: '#10b981' }}>
+                              {adjDelta >= 0 ? '+' : '-'}₱{Math.abs(adjDelta).toLocaleString()} Reconciled
+                            </div>
+                          ) : (
+                            <div className={`fdm-stat-val ${Number(activeDispute.variancePhp || 0) < 0 ? 'danger' : 'warn'}`}>
+                              {Number(activeDispute.variancePhp || 0) < 0 ? '-' : '+'}₱{Math.abs(Number(activeDispute.variancePhp || 0)).toLocaleString()}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   <div className="fdm-evidence-grid">
                     {/* Left: Donor Claim & Original Slip */}

@@ -752,6 +752,47 @@
   border-color: #fecaca;
 }
 
+.odp-section.is-settled {
+  border-color: var(--border, #27272a);
+  background: var(--bg-card, rgba(255, 255, 255, 0.02));
+  padding: 12px 16px;
+}
+
+[data-theme="light"] .odp-section.is-settled {
+  border-color: #e4e4e7;
+  background: #fafafa;
+}
+
+.odp-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.odp-toggle-btn:hover {
+  background: var(--bg-input);
+  color: var(--text-primary);
+}
+
+.odp-toggle-caret {
+  font-size: 16px !important;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.odp-toggle-btn.is-open .odp-toggle-caret {
+  transform: rotate(180deg);
+}
+
 .odp-head {
   display: flex;
   align-items: center;
