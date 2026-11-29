@@ -2638,6 +2638,30 @@ export default function OrganizationView({
           .join(', ');
 
         const finalLocationRegion = locationRegion.trim() || constructedAddress || '';
+        let resolvedGpsCoordinates = gpsCoordinates.trim();
+        if (!resolvedGpsCoordinates && (city.trim() || province.trim() || finalLocationRegion)) {
+          try {
+            const gParams = new URLSearchParams();
+            if (street.trim()) gParams.set('street', street.trim());
+            if (barangay.trim()) gParams.set('barangay', barangay.trim());
+            if (city.trim()) gParams.set('city', city.trim());
+            if (province.trim()) gParams.set('state', province.trim());
+            if (landmark.trim()) gParams.set('landmark', landmark.trim());
+            gParams.set('country', country.trim() || 'Philippines');
+            if (finalLocationRegion) gParams.set('q', finalLocationRegion.replace(/\(Landmark:[^)]*\)/gi, '').trim());
+            const gRes = await fetch(`${apiUrl}/api/geocode/search?${gParams.toString()}`);
+            if (gRes.ok) {
+              const gList = await gRes.json();
+              if (Array.isArray(gList) && gList.length > 0 && gList[0].lat && gList[0].lon) {
+                const glat = parseFloat(gList[0].lat);
+                const glng = parseFloat(gList[0].lon);
+                if (!isNaN(glat) && !isNaN(glng)) {
+                  resolvedGpsCoordinates = `${glat.toFixed(6)}° N, ${glng.toFixed(6)}° E`;
+                }
+              }
+            }
+          } catch (_) {}
+        }
 
         const payload = {
           title: title.trim(),
@@ -2649,7 +2673,7 @@ export default function OrganizationView({
           category: category,
           tags: selectedTags.join(', '),
           location_region: finalLocationRegion,
-          gps_coordinates: gpsCoordinates.trim() || '',
+          gps_coordinates: resolvedGpsCoordinates || '',
           beneficiaries_impact: beneficiariesImpact.trim() || '',
           allocations_json: allocations,
           contact_info: contactInfo.trim() || `${currentUser?.username || 'ngo'}@bbdrts.org`,
@@ -5342,7 +5366,7 @@ export default function OrganizationView({
                                 whiteSpace: 'nowrap'
                               }}>
                                 <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>my_location</span>
-                                <span>GPS: {gpsCoordinates || '10.1327° N, 124.8385° E'}</span>
+                                <span>{gpsCoordinates ? `GPS: ${gpsCoordinates}` : 'GPS: Click map or Find Location to pin'}</span>
                               </div>
                             </div>
                           </div>
@@ -5459,6 +5483,8 @@ export default function OrganizationView({
                           orgAddress: walletAddress || currentUser?.wallet_address || '',
                           locationRegion: resolvedLoc,
                           location_region: resolvedLoc,
+                          gpsCoordinates: gpsCoordinates || '',
+                          gps_coordinates: gpsCoordinates || '',
                           urgency: urgency || 'STABLE (CHARITABLE AID)',
                           targetDate: targetDate || '',
                           target_date: targetDate || '',

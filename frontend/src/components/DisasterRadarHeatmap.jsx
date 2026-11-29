@@ -390,19 +390,38 @@ function computeInteriorLandCentroid(feat) {
   return bestPt;
 }
 
-function minDistSqToRing(lng, lat, ring) {
+function distSqToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return (px - ax) * (px - ax) + (py - ay) * (py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  const projX = ax + t * dx;
+  const projY = ay + t * dy;
+  return (px - projX) * (px - projX) + (py - projY) * (py - projY);
+}
+
+function minDistSqToRingSegments(lng, lat, ring) {
   let minD = Infinity;
-  for (let i = 0; i < ring.length; i++) {
-    const dx = ring[i][0] - lng;
-    const dy = ring[i][1] - lat;
-    const d = dx * dx + dy * dy;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const d = distSqToSegment(lng, lat, ring[j][0], ring[j][1], ring[i][0], ring[i][1]);
     if (d < minD) minD = d;
   }
   return minD;
 }
 
-// Find the exact Philippine GeoJSON province containing (or within coastal snapping tolerance of) a GPS point
-function findGeoJsonProvinceForPoint(lat, lng) {
+function getFeatureByProvinceName(name) {
+  if (!name || !PH_PROVINCES_GEOJSON?.features) return null;
+  const target = String(name).toLowerCase().trim();
+  return PH_PROVINCES_GEOJSON.features.find((f) => {
+    const n = String(f.properties?.name || '').toLowerCase().trim();
+    const alt = String(f.properties?.alt_name || '').toLowerCase().trim();
+    return n === target || alt === target || (target === 'metro manila' && n === 'metropolitan manila');
+  }) || null;
+}
+
+// Find the exact Philippine GeoJSON province containing (or within coastal segment tolerance of) a GPS point
+function findGeoJsonProvinceForPoint(lat, lng, hintProvName = '') {
   if (!PH_PROVINCES_GEOJSON?.features || isNaN(lat) || isNaN(lng)) return null;
   for (const feat of PH_PROVINCES_GEOJSON.features) {
     if (pointInGeoFeature(lng, lat, feat)) {
@@ -410,9 +429,28 @@ function findGeoJsonProvinceForPoint(lat, lng) {
       if (name) return PROVINCE_CENTROIDS[name.toLowerCase().trim()] || { name, region: feat.properties?.region || 'Philippines Disaster Zone', lat, lng };
     }
   }
-  // Coastal tolerance fallback (~12km / 0.11 deg) for shoreline towns whose pins sit just outside simplified GeoJSON borders
+  // Coastal tolerance fallback (~12km / 0.11 deg) using true point-to-segment distance.
+  // If the campaign's address names a province within coastal tolerance (e.g., strait towns like Tacloban/Biliran), honor it.
+  const MAX_COASTAL_SQ = 0.11 * 0.11;
+  if (hintProvName) {
+    const hintFeat = getFeatureByProvinceName(hintProvName);
+    if (hintFeat?.geometry) {
+      const g = hintFeat.geometry;
+      const rings = g.type === 'Polygon' ? [g.coordinates[0]] : (g.type === 'MultiPolygon' ? g.coordinates.map((p) => p[0]) : []);
+      let hintMin = Infinity;
+      for (const r of rings) {
+        const d = minDistSqToRingSegments(lng, lat, r);
+        if (d < hintMin) hintMin = d;
+      }
+      if (hintMin <= MAX_COASTAL_SQ) {
+        const key = hintFeat.properties.name.toLowerCase().trim();
+        return PROVINCE_CENTROIDS[key] || { name: hintFeat.properties.name, region: hintFeat.properties?.region || 'Philippines Disaster Zone', lat, lng };
+      }
+    }
+  }
+
   let closestFeat = null;
-  let closestDistSq = 0.11 * 0.11;
+  let closestDistSq = MAX_COASTAL_SQ;
   for (const feat of PH_PROVINCES_GEOJSON.features) {
     const g = feat.geometry;
     const rings = g?.type === 'Polygon'
@@ -421,7 +459,7 @@ function findGeoJsonProvinceForPoint(lat, lng) {
         ? g.coordinates.map((p) => p[0])
         : [];
     for (const r of rings) {
-      const d = minDistSqToRing(lng, lat, r);
+      const d = minDistSqToRingSegments(lng, lat, r);
       if (d < closestDistSq) {
         closestDistSq = d;
         closestFeat = feat;
@@ -651,10 +689,11 @@ function getProvinceMatchFromTextOnly(campaign) {
 }
 
 export const getProvinceMatchForCampaign = (campaign) => {
-  // 1. Authoritative GPS Point-in-Polygon match first (never fooled by "Leyte-Biliran Road", "Rizal St", etc.)
+  // 1. Authoritative GPS Point-in-Polygon match first (with text hint only for coastal strait tie-breaking)
   const explicitGps = parseExplicitCampaignGps(campaign);
   if (explicitGps) {
-    const polyProv = findGeoJsonProvinceForPoint(explicitGps[0], explicitGps[1]);
+    const textHint = getProvinceMatchFromTextOnly(campaign)?.name || '';
+    const polyProv = findGeoJsonProvinceForPoint(explicitGps[0], explicitGps[1], textHint);
     if (polyProv) return polyProv;
   }
 
@@ -1200,13 +1239,11 @@ function aggregateClustersByScreenDistance(clusterList, currentZoom, map) {
     if (size && (size.x <= 0 || size.y <= 0)) return clusterList;
   } catch (_) { }
 
-  // At zoom >= 8.5, provincial nodes have plenty of screen room
-  if (currentZoom >= 8.5) return clusterList;
+  // At zoom >= 7.5, provincial nodes have plenty of screen room — never merge distinct provinces
+  if (currentZoom >= 7.5) return clusterList;
 
-  // Collision threshold in screen pixels:
-  // At national scale (zoom <= 6.8), 56px threshold groups adjacent provinces into clean regional hubs
-  // At intermediate zoom (7 - 8.4), 36px threshold
-  const thresholdPx = currentZoom <= 6.8 ? 56 : 36;
+  // Only aggregate when two markers would physically collide on screen
+  const thresholdPx = currentZoom <= 6.2 ? 30 : 20;
 
   const results = [];
   const processed = new Set();
@@ -1623,20 +1660,47 @@ function DisasterRadarHeatmapInner({
       cluster.totalTarget += parseFloat(c.targetAmount || 0);
     });
 
-    // Ensure cluster beacon lat/lng is locked to the province centroid
+    // Anchor each province cluster beacon to its campaigns' ACTUAL deployed GPS coordinates
+    // (never forcibly displacing a pinned city 30-60 km away to an empty geometric province centroid).
     return Array.from(map.values()).map(cl => {
       const provKey = cl.name.toLowerCase().trim();
+      const campCoords = cl.campaigns.map((camp) => ({
+        coords: resolveCampaignCoords(camp),
+        hasExplicit: Boolean(parseExplicitCampaignGps(camp))
+      }));
+      const explicitList = campCoords.filter((item) => item.hasExplicit);
+      const sourceList = explicitList.length > 0 ? explicitList : campCoords;
+
       let lat = cl.lat;
       let lng = cl.lng;
 
-      if (PROVINCE_CENTROIDS[provKey]) {
+      if (sourceList.length === 1) {
+        lat = sourceList[0].coords[0];
+        lng = sourceList[0].coords[1];
+      } else if (sourceList.length > 1) {
+        const meanLat = sourceList.reduce((s, item) => s + item.coords[0], 0) / sourceList.length;
+        const meanLng = sourceList.reduce((s, item) => s + item.coords[1], 0) / sourceList.length;
+        const provFeat = getFeatureByProvinceName(cl.name);
+        if (!provFeat || pointInGeoFeature(meanLng, meanLat, provFeat)) {
+          lat = meanLat;
+          lng = meanLng;
+        } else {
+          // If multi-island average lands in sea water, snap to the real campaign pin closest to the mean
+          let nearest = sourceList[0].coords;
+          let bestDist = Infinity;
+          for (const item of sourceList) {
+            const d = (item.coords[0] - meanLat) ** 2 + (item.coords[1] - meanLng) ** 2;
+            if (d < bestDist) {
+              bestDist = d;
+              nearest = item.coords;
+            }
+          }
+          lat = nearest[0];
+          lng = nearest[1];
+        }
+      } else if (PROVINCE_CENTROIDS[provKey]) {
         lat = PROVINCE_CENTROIDS[provKey].lat;
         lng = PROVINCE_CENTROIDS[provKey].lng;
-      } else if (cl.campaigns.length > 1) {
-        const sumLat = cl.campaigns.reduce((sum, camp) => sum + resolveCampaignCoords(camp)[0], 0);
-        const sumLng = cl.campaigns.reduce((sum, camp) => sum + resolveCampaignCoords(camp)[1], 0);
-        lat = sumLat / cl.campaigns.length;
-        lng = sumLng / cl.campaigns.length;
       }
 
       return {

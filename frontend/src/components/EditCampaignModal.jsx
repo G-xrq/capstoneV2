@@ -1133,7 +1133,7 @@ export default function EditCampaignModal({ camp, isOpen, onClose, onSaved }) {
                       </div>
                       <div className="bbdrts-gps-badge">
                         <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>my_location</span>
-                        <span>GPS: {gpsCoordinates || '10.1327° N, 124.8385° E'}</span>
+                        <span>{gpsCoordinates ? `GPS: ${gpsCoordinates}` : 'GPS: Click map or Find Location to pin'}</span>
                       </div>
                     </div>
 

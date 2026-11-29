@@ -328,8 +328,8 @@ export default function LocationMapPicker({
 
   const performReverseGeocode = async (lat, lng) => {
     const seq = ++reverseSeqRef.current;
-    const latFormatted = lat.toFixed(4);
-    const lngFormatted = lng.toFixed(4);
+    const latFormatted = lat.toFixed(6);
+    const lngFormatted = lng.toFixed(6);
     const newGps = `${latFormatted}° N, ${lngFormatted}° E`;
 
     if (onChangeGpsRef.current) onChangeGpsRef.current(newGps);
@@ -533,8 +533,8 @@ export default function LocationMapPicker({
     setGeocoding(true);
 
     const applyResult = (lat, lon, top) => {
-      const latFormatted = lat.toFixed(4);
-      const lngFormatted = lon.toFixed(4);
+      const latFormatted = lat.toFixed(6);
+      const lngFormatted = lon.toFixed(6);
       const newGps = `${latFormatted}° N, ${lngFormatted}° E`;
 
       // Smart zoom based on result specificity
@@ -645,8 +645,8 @@ export default function LocationMapPicker({
           mapRef.current.setView([lat, lng], 16);
           markerRef.current.unbindPopup();
         }
-        const latFormatted = lat.toFixed(4);
-        const lngFormatted = lng.toFixed(4);
+        const latFormatted = lat.toFixed(6);
+        const lngFormatted = lng.toFixed(6);
         const newGps = `${latFormatted}° N, ${lngFormatted}° E`;
         if (onChangeGps) onChangeGps(newGps);
 
