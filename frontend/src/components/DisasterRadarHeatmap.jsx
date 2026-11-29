@@ -1473,6 +1473,8 @@ function DisasterRadarHeatmapInner({
   };
   const [activeDossierPhotoIdx, setActiveDossierPhotoIdx] = useState(0);
   const selectedBeaconRef = useRef(null);
+  const selectedBeaconCoordsRef = useRef(null);
+  const userPannedBeaconRef = useRef(false);
   const preBeaconViewRef = useRef(null);
   const pinCoordsByCampIdRef = useRef(new Map());
 
@@ -1496,6 +1498,7 @@ function DisasterRadarHeatmapInner({
   currentThemeRef.current = currentTheme;
   const campaignsRef = useRef(activeCampaigns);
   campaignsRef.current = activeCampaigns;
+  selectedBeaconCoordsRef.current = selectedBeaconCoords;
   const isMapMovingRef = useRef(false);
   const hoveredProvinceLayersRef = useRef(new Set());
 
@@ -1607,6 +1610,8 @@ function DisasterRadarHeatmapInner({
 
     const campId = String(camp.id || camp.title);
     selectedBeaconRef.current = campId;
+    selectedBeaconCoordsRef.current = coords;
+    userPannedBeaconRef.current = false;
     setSelectedBeaconCampaign(camp);
     setSelectedBeaconCoords(coords);
     setIsOverviewExpanded(false);
@@ -1616,7 +1621,7 @@ function DisasterRadarHeatmapInner({
     setIsCommandHudCollapsed(true);
     setIsDossierOpen(false);
 
-    const targetZoom = 13.5;
+    const targetZoom = 14;
     const offsetCenter = computeOffsetCenter(coords[0], coords[1], targetZoom, map);
 
     isMapMovingRef.current = true;
@@ -1634,6 +1639,8 @@ function DisasterRadarHeatmapInner({
     setSelectedBeaconCampaign(null);
     setSelectedBeaconCoords(null);
     selectedBeaconRef.current = null;
+    selectedBeaconCoordsRef.current = null;
+    userPannedBeaconRef.current = false;
     setIsOverviewExpanded(false);
     updatePinIsolationStyles(null);
 
@@ -1893,6 +1900,37 @@ function DisasterRadarHeatmapInner({
           [22.5, 132.0]
         ],
         maxBoundsViscosity: 0.75
+      });
+
+      // Keep selected beacon locked to its exact spot on screen whenever zooming in/out
+      const origZoomIn = map.zoomIn.bind(map);
+      const origZoomOut = map.zoomOut.bind(map);
+      const zoomLockedOnBeacon = (delta, options) => {
+        const locked = selectedBeaconCoordsRef.current;
+        if (!locked || !Array.isArray(locked) || locked.length < 2) return false;
+        const baseZ = typeof map._animateToZoom === 'number' ? map._animateToZoom : map.getZoom();
+        const nextZ = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), Math.round(baseZ + delta)));
+        if (nextZ === map.getZoom() && nextZ === baseZ) return true;
+        if (userPannedBeaconRef.current) {
+          map.setZoomAround(L.latLng(locked[0], locked[1]), nextZ, options || { animate: true });
+        } else {
+          const nextCenter = computeOffsetCenter(locked[0], locked[1], nextZ, map);
+          map.setView(nextCenter, nextZ, { animate: true, duration: 0.25 });
+        }
+        return true;
+      };
+      map.zoomIn = (delta = map.options.zoomDelta || 1, options) => {
+        if (zoomLockedOnBeacon(delta, options)) return map;
+        return origZoomIn(delta, options);
+      };
+      map.zoomOut = (delta = map.options.zoomDelta || 1, options) => {
+        if (zoomLockedOnBeacon(-delta, options)) return map;
+        return origZoomOut(delta, options);
+      };
+      map.on('dragstart', () => {
+        if (selectedBeaconCoordsRef.current) {
+          userPannedBeaconRef.current = true;
+        }
       });
 
       L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -3659,18 +3697,22 @@ function DisasterRadarHeatmapInner({
     }
   }, [isFullscreen]);
 
-  // Allow page scrolling over embedded map; zoom only on Ctrl/Cmd + scroll (or trackpad pinch) when not fullscreen
+  // Allow page scrolling over embedded map; zoom on Ctrl/Cmd + scroll when embedded,
+  // and keep fullscreen scroll-wheel zoom locked to the selected beacon when in focus mode.
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || isFullscreen) return undefined;
+    if (!el) return undefined;
     let lastWheelZoomTs = 0;
     const handleWheel = (e) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
+      const hasLockedBeacon = Boolean(selectedBeaconCoordsRef.current);
+      if (!isFullscreen && !(e.ctrlKey || e.metaKey)) return;
+      if (isFullscreen && !hasLockedBeacon) return;
       const map = mapRef.current;
       if (!map) return;
       e.preventDefault();
+      e.stopPropagation();
       const now = Date.now();
-      if (now - lastWheelZoomTs < 120) return;
+      if (now - lastWheelZoomTs < 140) return;
       lastWheelZoomTs = now;
       if (e.deltaY < 0) {
         map.zoomIn();
@@ -3678,8 +3720,8 @@ function DisasterRadarHeatmapInner({
         map.zoomOut();
       }
     };
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => el.removeEventListener('wheel', handleWheel);
+    el.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+    return () => el.removeEventListener('wheel', handleWheel, { capture: true });
   }, [isFullscreen]);
 
   // Manage Escape and Arrow keys to navigate/exit lightbox preview or beacon focus mode
