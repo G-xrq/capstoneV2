@@ -3854,7 +3854,7 @@ export default function CampaignCard(props) {
                     title={`${totalDonations} verified ${totalDonations === 1 ? 'donation' : 'donations'} from ${totalBackers} unique ${totalBackers === 1 ? 'donor' : 'donors'} — Click to view payment breakdown`}
                   >
                     <span className="material-symbols-outlined">volunteer_activism</span>
-                    <span><strong>{totalDonations}</strong> {totalDonations === 1 ? 'donation' : 'donations'}</span>
+                    <span><strong>{totalDonations}</strong> {totalDonations === 1 ? wt.donationWord : wt.donationsWord}</span>
                   </span>
 
                   {shortBeneficiaries && (
@@ -3872,7 +3872,7 @@ export default function CampaignCard(props) {
                       <span className="campaign-meta-dot">·</span>
                       <span className="campaign-meta-pill" title={`Target Relief Delivery Milestone: ${formattedDeliveryDate}`}>
                         <span className="material-symbols-outlined">event</span>
-                        <span>Due {formattedDeliveryDate}</span>
+                        <span>{wt.duePrefix} {formattedDeliveryDate}</span>
                       </span>
                     </>
                   )}
@@ -3992,7 +3992,7 @@ export default function CampaignCard(props) {
                     ? `Disbursement Paused (${disbursementsFreezeSecs || 60}s)`
                     : isDisbursementsMaintenance
                       ? 'Disbursement (Maintenance)'
-                      : 'Disburse & Upload Relief Proof'}
+                      : wt.disburseUploadProof}
                 </span>
               </button>
 
@@ -4012,7 +4012,7 @@ export default function CampaignCard(props) {
                   }}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>verified</span>
-                  <span>View Relief Proof (₱{(camp.disbursedAmountPhp || 0).toLocaleString()})</span>
+                  <span>{wt.viewReliefProof} (₱{(camp.disbursedAmountPhp || 0).toLocaleString()})</span>
                 </button>
               )}
 
@@ -4023,7 +4023,7 @@ export default function CampaignCard(props) {
                 title="Update ground relief operations and campaign details"
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>edit_square</span>
-                <span>Edit Campaign</span>
+                <span>{wt.editCampaign}</span>
               </button>
 
               <div className="campaign-owner-action-row">
@@ -4034,7 +4034,7 @@ export default function CampaignCard(props) {
                   title="View relief details, GPS audit & map"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>map</span>
-                  <span>Details & Map</span>
+                  <span>{wt.detailsMap}</span>
                 </button>
 
                 <button
@@ -4044,7 +4044,7 @@ export default function CampaignCard(props) {
                   title="Inspect public blockchain ledger & donation history"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
-                  <span>Public Ledger</span>
+                  <span>{interfaceMode === 'simplified' ? wt.publicProof : wt.publicLedger}</span>
                 </button>
               </div>
 
@@ -4057,12 +4057,12 @@ export default function CampaignCard(props) {
                   title="Close campaign from accepting further donations"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>block</span>
-                  <span>{deactivating ? 'Closing Operation…' : 'Deactivate Campaign'}</span>
+                  <span>{deactivating ? wt.closingOperation : wt.deactivateCampaign}</span>
                 </button>
               ) : (
                 <div className="campaign-closed-tag">
                   <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>lock</span>
-                  <span>Operation Concluded</span>
+                  <span>{wt.operationConcluded}</span>
                 </div>
               )}
             </div>
@@ -4090,7 +4090,7 @@ export default function CampaignCard(props) {
                     }}
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>verified</span>
-                    <span>View Relief Proof (₱{(camp.disbursedAmountPhp || 0).toLocaleString()})</span>
+                    <span>{wt.viewReliefProof} (₱{(camp.disbursedAmountPhp || 0).toLocaleString()})</span>
                   </button>
                 )}
 
@@ -4103,17 +4103,15 @@ export default function CampaignCard(props) {
                   <span>{wt.detailsMap}</span>
                 </button>
 
-                {interfaceMode !== 'simplified' && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm btn-full"
-                    onClick={toggleLedger}
-                    title="Open public blockchain ledger modal"
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
-                    <span>{wt.publicLedger}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm btn-full"
+                  onClick={toggleLedger}
+                  title="Open public blockchain ledger modal"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
+                  <span>{interfaceMode === 'simplified' ? wt.publicProof : wt.publicLedger}</span>
+                </button>
               </div>
             </div>
           ) : (
@@ -4127,18 +4125,18 @@ export default function CampaignCard(props) {
                     </span>
                     <span>
                       {!camp.isActive
-                        ? 'Campaign Concluded'
+                        ? wt.campaignConcludedBadge
                         : deliveryDateStatus.isGoalAutoClosed
-                          ? 'Goal Reached · Donations Closed'
-                          : 'Fundraising Closed · Disbursing'}
+                          ? wt.goalReachedBadge
+                          : wt.fundraisingClosedBadge}
                     </span>
                   </div>
                   <p className="camp-distribution-lock-copy">
                     {!camp.isActive
-                      ? 'This relief drive has concluded. All audit records and disbursement proofs remain permanently verifiable.'
+                      ? wt.concludedLockDesc
                       : deliveryDateStatus.isGoalAutoClosed
-                        ? '100% funding goal reached. New donations are automatically closed while verified relief disbursement continues.'
-                        : `The fundraising due date (${formattedDeliveryDate || camp.targetDate}) has passed. New donations are locked while funds are disbursed with Sepolia proof.`}
+                        ? wt.goalAutoClosedDesc
+                        : wt.dueDateLockedPrefix}
                   </p>
                 </div>
               ) : (
@@ -4230,12 +4228,10 @@ export default function CampaignCard(props) {
                   <span>{wt.detailsMap}</span>
                 </button>
 
-                {interfaceMode !== 'simplified' && (
-                  <button className="btn btn-outline btn-sm btn-full" onClick={toggleLedger} title="Open public blockchain ledger modal">
-                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
-                    <span>{wt.publicLedger}</span>
-                  </button>
-                )}
+                <button className="btn btn-outline btn-sm btn-full" onClick={toggleLedger} title="Open public blockchain ledger modal">
+                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
+                  <span>{interfaceMode === 'simplified' ? wt.publicProof : wt.publicLedger}</span>
+                </button>
               </div>
 
               {(camp.disbursementStatus === 'DISBURSED' || camp.disbursementStatus === 'PARTIALLY_DISBURSED' || (camp.disbursedAmountPhp || 0) > 0) && (
@@ -4256,7 +4252,7 @@ export default function CampaignCard(props) {
                   }}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>verified</span>
-                  <span>View Relief Proof (₱{(camp.disbursedAmountPhp || 0).toLocaleString()})</span>
+                  <span>{wt.viewReliefProof} (₱{(camp.disbursedAmountPhp || 0).toLocaleString()})</span>
                 </button>
               )}
             </>

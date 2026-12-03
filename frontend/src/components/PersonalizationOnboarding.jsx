@@ -2,160 +2,47 @@ import React, { useState, useMemo, useEffect } from 'react';
 import VercelIcon from './VercelIcon';
 import BbdrtsLogo from './BbdrtsLogo';
 import SidebarToggleIcon from './SidebarToggleIcon';
+import { getWorkspaceStrings } from '../data/workspaceTranslations';
 import './PersonalizationOnboarding.css';
 
 /**
  * BBDRTS — Post-Signup Workspace Setup & Personalization Wizard
- * Synchronizes dashboard layout, theme, language, typography, and accessibility preferences.
+ * Synchronizes dashboard layout, theme, language, typography, and accessibility preferences
+ * with a faithful, real-time side-by-side Live Preview powered by the shared translation dictionary.
  */
 
-// Localized translation strings for Live Preview synchronization
-const previewTranslations = {
-  en: {
-    dashboardTitle: 'Dashboard Overview',
-    dashboardSub: 'Real-time relief contributions, verified digital receipts, and humanitarian impact tracking.',
-    verifiedDonor: 'Verified Donor',
-    walletStatus: 'Gasless Sepolia Audit',
-    sepoliaNet: 'Sepolia Testnet',
-    lifetimeGiving: 'LIFETIME GIVING',
-    newContributor: 'New Contributor',
-    browseCamp: 'Browse Campaigns',
-    donationReceipts: 'Donation Receipts',
-    reliefRadar: 'Relief Radar',
-    publicLedger: 'Public Ledger',
-    totalDonated: 'TOTAL DONATED',
-    onChainVerified: 'PHP · On-chain verified',
-    reliefCamp: 'RELIEF CAMPAIGNS',
-    criticalPriority: '16 critical priority',
-    familiesReached: 'FAMILIES REACHED',
-    awaitingPledge: 'Awaiting first relief pledge',
-    honorRoll: 'HONOR ROLL STANDING',
-    pledgeFirst: 'Pledge first donation',
-    activeAppeals: 'Active Disaster Relief Appeals',
-    viewAllCamp: 'View all 17 campaigns →',
-    donate: 'Donate',
-    detailsMap: 'Details & Map',
-    donateRelief: 'Donate Relief',
-    // Simplified specific
-    welcomeUser: 'Welcome',
-    simplifiedSub: 'Ready to send your first relief aid? Explore verified Philippine disaster appeals with 100% transparency.',
-    startGiving: 'Start Giving Relief',
-    active15: '15 Active Relief Appeals',
-    active15Sub: 'Open for public aid across the Philippines',
-    direct100: '100% Direct to Ground Relief',
-    direct100Sub: 'Zero platform cuts · Verified on public ledger',
-    simplifiedBanner: 'Simplified Mode Active: Essential overview for new donors. Advanced audit telemetry and empty zero-metrics are hidden.',
-    // Sidebar
-    navOverview: 'Dashboard Overview',
-    navExplore: 'Explore Campaigns',
-    navRadar: 'Relief Radar',
-    navContrib: 'My Contributions',
-    navSettings: 'Profile & Settings',
-    navTutorial: 'Guided Tutorial',
-    donorPortal: 'DONOR PORTAL',
-    // Privacy
-    anonymousDonor: 'Anonymous Donor',
-    anonymousContributor: 'Anonymous Contributor',
-    privacyShielded: 'Privacy Shielded',
-    privacyMaskedSub: 'Identity masked on public blockchain ledger',
+const FALLBACK_SAMPLE_CAMPAIGNS = [
+  {
+    id: 'sample-1',
+    title: 'Typhoon Emergency Relief & Shelter — Tacloban',
+    location: 'Tacloban City, Leyte',
+    org: 'ReliefLink PH',
+    raisedPhp: 425000,
+    targetPhp: 500000,
+    pct: 85,
+    critical: true
   },
-  fil: {
-    dashboardTitle: 'Pangkalahatang-ideya ng Dashboard',
-    dashboardSub: 'Real-time na tulong, beripikadong digital resibo, at pagsubaybay sa humanitarian impact.',
-    verifiedDonor: 'Beripikadong Donor',
-    walletStatus: 'Gasless Sepolia Audit',
-    sepoliaNet: 'Sepolia Testnet',
-    lifetimeGiving: 'KABUUANG NAIBIGAY',
-    newContributor: 'Bagong Tagapag-ambag',
-    browseCamp: 'Maghanap ng Kampanya',
-    donationReceipts: 'Mga Resibo ng Donasyon',
-    reliefRadar: 'Relief Radar',
-    publicLedger: 'Pampublikong Ledger',
-    totalDonated: 'KABUUANG NAIDONASYON',
-    onChainVerified: 'PHP · Beripikado sa blockchain',
-    reliefCamp: 'MGA KAMPANYA NG RELIEF',
-    criticalPriority: '16 kritikal na prayoridad',
-    familiesReached: 'MGA PAMILYANG NATULUNGAN',
-    awaitingPledge: 'Naghihintay ng unang donasyon',
-    honorRoll: 'ANTAS NG KARANGALAN',
-    pledgeFirst: 'Ilaan ang unang donasyon',
-    activeAppeals: 'Mga Aktibong Apela para sa Disaster Relief',
-    viewAllCamp: 'Tingnan ang lahat ng 17 kampanya →',
-    donate: 'Mag-donate',
-    detailsMap: 'Detalye at Mapa',
-    donateRelief: 'Mag-donate ng Tulong',
-    // Simplified specific
-    welcomeUser: 'Maligayang pagdating',
-    simplifiedSub: 'Handa nang magbigay ng unang tulong? Tuklasin ang mga beripikadong operasyon ng disaster relief sa Pilipinas.',
-    startGiving: 'Simulan ang Pagbibigay',
-    active15: '15 Aktibong Apela ng Relief',
-    active15Sub: 'Bukas para sa tulong sa buong Pilipinas',
-    direct100: '100% Direktang Tulong sa Lapag',
-    direct100Sub: 'Walang kaltas ang plataporma · Beripikado sa blockchain',
-    simplifiedBanner: 'Aktibo ang Simplified Mode: Naka-focus para sa mga bagong donor. Nakatago ang advanced na audit telemetry.',
-    // Sidebar
-    navOverview: 'Pangkalahatang-ideya',
-    navExplore: 'Tuklasin ang Kampanya',
-    navRadar: 'Relief Radar',
-    navContrib: 'Aking Mga Donasyon',
-    navSettings: 'Profile at Setting',
-    navTutorial: 'Gabay sa Paggamit',
-    donorPortal: 'PORTAL NG DONOR',
-    // Privacy
-    anonymousDonor: 'Hindi Kilalang Donor',
-    anonymousContributor: 'Hindi Kilalang Tagapag-ambag',
-    privacyShielded: 'Naka-protektang Pagkakakilanlan',
-    privacyMaskedSub: 'Nakatago ang pangalan sa pampublikong blockchain ledger',
+  {
+    id: 'sample-2',
+    title: 'Cebu Flash Flood Recovery & Clean Water Drive',
+    location: 'Cebu City',
+    org: 'Philippine Red Cross',
+    raisedPhp: 184000,
+    targetPhp: 300000,
+    pct: 61,
+    critical: false
   },
-  ceb: {
-    dashboardTitle: 'Kinatibuk-ang Pagtan-aw sa Dashboard',
-    dashboardSub: 'Tinuod-nga-panahon nga donasyon, beripikado nga resibo, ug pagsubay sa humanitarian nga tabang.',
-    verifiedDonor: 'Beripikadong Maghahatag',
-    walletStatus: 'Gasless Sepolia Audit',
-    sepoliaNet: 'Sepolia Testnet',
-    lifetimeGiving: 'TIBUOK NGA NAHATAG',
-    newContributor: 'Bag-ong Mag-aambag',
-    browseCamp: 'Pangitaa ang Kampanya',
-    donationReceipts: 'Mga Resibo sa Donasyon',
-    reliefRadar: 'Relief Radar',
-    publicLedger: 'Publikong Ledger',
-    totalDonated: 'TIBUOK NGA NADONAR',
-    onChainVerified: 'PHP · Beripikado sa blockchain',
-    reliefCamp: 'MGA KAMPANYA SA RELIEF',
-    criticalPriority: '16 ka kritikal nga prayoridad',
-    familiesReached: 'MGA PAMILYA NGA NATABANGAN',
-    awaitingPledge: 'Naghulat sa unang donasyon',
-    honorRoll: 'LEBEL SA PAGPASIDUNGOG',
-    pledgeFirst: 'Ihatag ang unang donasyon',
-    activeAppeals: 'Mga Aktibong Panawagan alang sa Hinabang',
-    viewAllCamp: 'Tan-awa ang tanang 17 ka kampanya →',
-    donate: 'Donar',
-    detailsMap: 'Detalye ug Mapa',
-    donateRelief: 'Donar og Hinabang',
-    // Simplified specific
-    welcomeUser: 'Maayong pag-abot',
-    simplifiedSub: 'Andam na mupadala og unang hinabang? Susiha ang mga beripikado nga mga kampanya sa Pilipinas.',
-    startGiving: 'Sugdi ang Paghatag',
-    active15: '15 ka Aktibong Panawagan',
-    active15Sub: 'Bukas alang sa tabang sa tibuok Pilipinas',
-    direct100: '100% Direkta sa Yuta nga Hinabang',
-    direct100Sub: 'Walang kaltas ang plataporma · Beripikado sa blockchain',
-    simplifiedBanner: 'Aktibo ang Simplified Mode: Gipasimple alang sa mga bag-ong maghahatag. Gitago ang advanced nga audit telemetry.',
-    // Sidebar
-    navOverview: 'Kinatibuk-ang Pagtan-aw',
-    navExplore: 'Susiha ang Kampanya',
-    navRadar: 'Relief Radar',
-    navContrib: 'Akong mga Donasyon',
-    navSettings: 'Profile ug Setting',
-    navTutorial: 'Giya sa Paggamit',
-    donorPortal: 'PORTAL SA MAGHAHATAG',
-    // Privacy
-    anonymousDonor: 'Wala Mailhing Maghahatag',
-    anonymousContributor: 'Wala Mailhing Mag-aambag',
-    privacyShielded: 'Giprotektahan nga Pagkailhanan',
-    privacyMaskedSub: 'Gitago ang ngalan sa publikong blockchain ledger',
+  {
+    id: 'sample-3',
+    title: 'Cagayan de Oro Family Food Packs & Medical Aid',
+    location: 'Misamis Oriental',
+    org: 'Bayanihan Relief PH',
+    raisedPhp: 96500,
+    targetPhp: 200000,
+    pct: 48,
+    critical: false
   }
-};
+];
 
 export default function PersonalizationOnboarding({
   isOpen = true,
@@ -166,16 +53,15 @@ export default function PersonalizationOnboarding({
   initialMode = 'standard',
   campaigns = []
 }) {
-  // Step tracker:
+  // Steps:
   // 0 = Welcome
-  // 1 = Interface Mode Selection (Step 1 of 6)
-  // 2 = Preview Theme (Step 2 of 6)
-  // 3 = Preferred Platform Language (Step 3 of 6)
-  // 4 = Interface Text Size (Step 4 of 6)
-  // 5 = Visual & Cognitive Controls (Step 5 of 6)
-  // 6 = Giving Privacy & Calamity Alerts (Step 6 of 6)
+  // 1 = Interface Mode (Standard vs Simplified)
+  // 2 = Display Theme (Dark / Light / System)
+  // 3 = Platform Language (EN / FIL / CEB)
+  // 4 = Typography Scale (Compact / Standard / Large)
+  // 5 = Comfort & Data Controls (Reduced Motion / High Contrast / Data Saver)
   // 6 = Review Preferences
-  // 7 = Complete
+  // 7 = Setup Complete
   const buildInitialPrefs = () => {
     let saved = {};
     try {
@@ -186,9 +72,18 @@ export default function PersonalizationOnboarding({
     } catch (_) {}
 
     const rawTextSize = saved?.textSize || 'comfortable';
-    const mappedTextSize = rawTextSize === 'compact' ? 'compact' : (rawTextSize === 'large' || rawTextSize === 'extra-large') ? 'large' : 'comfortable';
+    const mappedTextSize =
+      rawTextSize === 'compact'
+        ? 'compact'
+        : rawTextSize === 'large' || rawTextSize === 'extra-large'
+          ? 'large'
+          : 'comfortable';
     const rawThemePref = saved?.themePreference || initialTheme;
-    const mappedTheme = ['light', 'dark', 'system'].includes(rawThemePref) ? rawThemePref : (initialTheme === 'light' ? 'light' : 'dark');
+    const mappedTheme = ['light', 'dark', 'system'].includes(rawThemePref)
+      ? rawThemePref
+      : initialTheme === 'light'
+        ? 'light'
+        : 'dark';
     const rawMode = saved?.experienceMode || initialMode;
     const rawLang = saved?.language;
 
@@ -204,7 +99,7 @@ export default function PersonalizationOnboarding({
   };
 
   const [step, setStep] = useState(0);
-  const [slideDirection, setSlideDirection] = useState('next'); // 'next' | 'prev'
+  const [slideDirection, setSlideDirection] = useState('next');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [prefs, setPrefs] = useState(buildInitialPrefs);
@@ -235,7 +130,6 @@ export default function PersonalizationOnboarding({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [isOpen, step, saving, onClose]);
 
-  // Dynamic active campaigns count and critical priority count
   const rawCampaigns = useMemo(() => {
     if (Array.isArray(campaigns) && campaigns.length > 0) return campaigns;
     try {
@@ -248,37 +142,61 @@ export default function PersonalizationOnboarding({
     return [];
   }, [campaigns]);
 
-  const activeCampaignsList = useMemo(() => {
-    return rawCampaigns.filter(c => c.isActive !== false && !c.isClosed);
-  }, [rawCampaigns]);
+  const activeCampaignsList = useMemo(
+    () => rawCampaigns.filter((c) => c.isActive !== false && !c.isClosed),
+    [rawCampaigns]
+  );
 
   const activeCampaignsCount = useMemo(() => {
     if (rawCampaigns.length === 0) return 15;
     return activeCampaignsList.length;
   }, [rawCampaigns, activeCampaignsList]);
 
-  const criticalUrgencyCount = useMemo(() => {
-    if (rawCampaigns.length === 0) return 3;
-    const count = activeCampaignsList.filter(c => {
-      if (c.isActive === false || c.isClosed) return false;
-      const u = (c.audit?.urgency || c.urgency || '').toUpperCase();
-      return u === 'CRITICAL' || u.includes('CRITICAL');
-    }).length;
-    return Math.min(count, activeCampaignsCount);
-  }, [rawCampaigns, activeCampaignsList, activeCampaignsCount]);
+  // Real sample cards for the Live Preview (campaign titles remain untranslated by design)
+  const previewSamples = useMemo(() => {
+    const source = activeCampaignsList.length > 0 ? activeCampaignsList : rawCampaigns;
+    if (!source || source.length === 0) return FALLBACK_SAMPLE_CAMPAIGNS;
+
+    return source.slice(0, 3).map((camp, idx) => {
+      const targetPhp = Number(
+        camp.targetAmountPhp ||
+          camp.target_amount_php ||
+          Math.round((parseFloat(camp.targetAmount) || 0) * 170000) ||
+          FALLBACK_SAMPLE_CAMPAIGNS[idx]?.targetPhp ||
+          250000
+      );
+      const raisedPhp = Number(
+        camp.currentAmountPhp ||
+          Math.round((parseFloat(camp.currentAmount) || 0) * 170000) ||
+          0
+      );
+      const pct = targetPhp > 0 ? Math.min(100, Math.round((raisedPhp / targetPhp) * 100)) : 0;
+      const urgency = String(camp.audit?.urgency || camp.urgency || '').toUpperCase();
+      return {
+        id: camp.id || `camp-${idx}`,
+        title: camp.title || FALLBACK_SAMPLE_CAMPAIGNS[idx]?.title || 'Disaster Relief Drive',
+        location: camp.location || camp.province || 'Philippines',
+        org: camp.orgName || camp.organization_name || 'Verified NGO',
+        raisedPhp,
+        targetPhp,
+        pct,
+        critical: urgency.includes('CRITICAL') || urgency.includes('URGENT'),
+        imageUrl: camp.coverImage || camp.cover_image || (Array.isArray(camp.images) && camp.images[0]) || ''
+      };
+    });
+  }, [activeCampaignsList, rawCampaigns]);
 
   if (!isOpen) return null;
 
-  // Language display map
   const languageLabels = {
-    en: { name: 'English (Philippines)', sub: 'Default operational interface & official audit terminology' },
-    fil: { name: 'Filipino / Tagalog', sub: 'Localized disaster terminology & community relief guidelines' },
-    ceb: { name: 'Bisaya / Cebuano', sub: 'Optimized for Visayas & Mindanao disaster response zones' }
+    en: { name: 'English (Philippines)', short: 'EN' },
+    fil: { name: 'Filipino / Tagalog', short: 'FIL' },
+    ceb: { name: 'Cebuano / Bisaya', short: 'CEB' }
   };
 
   const themeLabelMap = {
-    dark: 'Dark Theme',
-    light: 'Light Theme',
+    dark: 'Dark',
+    light: 'Light',
     system: 'System Sync'
   };
 
@@ -292,12 +210,12 @@ export default function PersonalizationOnboarding({
 
   const handleNext = () => {
     setSlideDirection('next');
-    setStep(s => Math.min(7, s + 1));
+    setStep((s) => Math.min(7, s + 1));
   };
 
   const handleBack = () => {
     setSlideDirection('prev');
-    setStep(s => Math.max(0, s - 1));
+    setStep((s) => Math.max(0, s - 1));
   };
 
   const handleFinish = async () => {
@@ -331,31 +249,65 @@ export default function PersonalizationOnboarding({
     prefs.highContrast && 'High Contrast',
     prefs.lowBandwidthMode && 'Data Saver'
   ].filter(Boolean);
-  const emailHandle = (user?.email || '').split('@')[0];
-  const displayName = (isOrgUser
-    ? (user?.org_name || user?.organization_name || user?.name || user?.display_name)
-    : (user?.display_name || user?.name || user?.username || user?.Username)) || emailHandle || (isOrgUser ? 'Relief Organization' : 'Valued Supporter');
-  const userInitials = displayName
-    .split(' ')
-    .filter(Boolean)
-    .map(n => n[0])
-    .join('')
-    .substring(0, 2)
-    .toUpperCase() || 'BB';
 
-  // Reusable Live Preview Renderer (Dynamic synchronization across ALL steps)
+  const emailHandle = (user?.email || '').split('@')[0];
+  const displayName =
+    (isOrgUser
+      ? user?.org_name || user?.organization_name || user?.name || user?.display_name
+      : user?.display_name || user?.name || user?.username || user?.Username) ||
+    emailHandle ||
+    (isOrgUser ? 'Relief Organization' : 'Valued Supporter');
+
+  const userInitials =
+    displayName
+      .split(' ')
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join('')
+      .substring(0, 2)
+      .toUpperCase() || 'BB';
+
+  // Faithful, real-time Live Preview synced 1:1 with workspaceTranslations.js and Simplified Mode
   const renderLivePreview = () => {
-    const currentLang = prefs.language || 'en';
-    const t = previewTranslations[currentLang] || previewTranslations.en;
-    const prefersDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-    const isLight = prefs.themePreference === 'light' || (prefs.themePreference === 'system' && !prefersDark);
+    const wt = getWorkspaceStrings(prefs.language || 'en');
+    const isSimplified = prefs.experienceMode === 'simplified';
+    const prefersDark =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+    const isLight =
+      prefs.themePreference === 'light' || (prefs.themePreference === 'system' && !prefersDark);
+
+    const leadCamp = previewSamples[0] || FALLBACK_SAMPLE_CAMPAIGNS[0];
+    const secondaryCamps = previewSamples.slice(1, 3);
+
+    const sidebarItems = isOrgUser
+      ? [
+          { icon: 'dashboard', label: wt.dashboardOverview, active: true },
+          { icon: 'campaign', label: wt.myCampaigns },
+          { icon: 'rocket_launch', label: wt.deployCampaign },
+          { icon: 'receipt_long', label: wt.donationLedger },
+          { icon: 'radar', label: wt.reliefRadar },
+          { icon: 'public', label: wt.allOrgCampaigns },
+          { icon: 'settings', label: wt.profileSettings }
+        ]
+      : [
+          { icon: 'dashboard', label: wt.dashboardOverview, active: true },
+          { icon: 'explore', label: wt.exploreCampaigns },
+          { icon: 'radar', label: wt.reliefRadar },
+          { icon: 'receipt_long', label: wt.myContributions },
+          { icon: 'settings', label: wt.profileSettings }
+        ];
 
     return (
       <div
-        className={`onboarding-preview-window ${isLight ? 'light' : 'dark'} scale-${prefs.textSize} ${prefs.reducedMotion ? 'reduced-motion' : ''} ${prefs.highContrast ? 'high-contrast' : ''}`}
+        className={`onboarding-preview-window ${isLight ? 'light' : 'dark'} scale-${prefs.textSize} ${
+          isSimplified ? 'mode-simplified' : 'mode-standard'
+        } ${prefs.reducedMotion ? 'reduced-motion' : ''} ${
+          prefs.highContrast ? 'high-contrast' : ''
+        } ${prefs.lowBandwidthMode ? 'low-bandwidth' : ''}`}
         data-theme={isLight ? 'light' : 'dark'}
+        data-interface-mode={prefs.experienceMode}
       >
-        {/* Mac/Browser Frame Window Chrome */}
+        {/* Clean Browser Chrome + Active Settings Strip */}
         <div className="onboarding-window-chrome">
           <div className="onboarding-traffic-dots">
             <span className="onboarding-traffic-dot red" />
@@ -363,50 +315,59 @@ export default function PersonalizationOnboarding({
             <span className="onboarding-traffic-dot green" />
           </div>
 
-          <div className="onboarding-address-bar">
-            <span className="material-symbols-outlined" style={{ fontSize: '12px', color: '#10b981' }}>lock</span>
-            <span className="onboarding-address-url">https://bbdrts-frontend.vercel.app/</span>
+          <div className="onboarding-preview-status-pills">
+            <span className="onboarding-preview-pill is-mode">
+              {isSimplified ? wt.modeSimplified : wt.modeStandard}
+            </span>
+            <span className="onboarding-preview-pill">
+              {themeLabelMap[prefs.themePreference] || 'Dark'}
+            </span>
+            <span className="onboarding-preview-pill">
+              {languageLabels[prefs.language]?.short || 'EN'}
+            </span>
+            <span className="onboarding-preview-pill">
+              {textSizeLabelMap[prefs.textSize] || 'Standard'}
+            </span>
+            {prefs.highContrast && <span className="onboarding-preview-pill is-accent">2px Contrast</span>}
+            {prefs.lowBandwidthMode && <span className="onboarding-preview-pill is-amber">Data Saver</span>}
+            {prefs.reducedMotion && <span className="onboarding-preview-pill">Calm Motion</span>}
           </div>
 
           <div className="onboarding-live-badge">
             <span className="onboarding-live-dot" />
-            <span>LIVE PREVIEW</span>
+            <span>LIVE</span>
           </div>
         </div>
 
-        {/* Viewport: Authentic Desktop Canvas Scaled to Fit */}
+        {/* Viewport: Authentic Scaled Desktop Canvas */}
         <div className="preview-desktop-viewport">
           <div className="preview-desktop-canvas">
-            {/* 1. Header (EXACT MATCH TO BBDRTS INSTITUTIONAL SCREEN) */}
+            {/* 1. Header */}
             <header className="preview-bbdrts-header">
               <div className="preview-header-left">
                 <div className="preview-brand-link">
                   <BbdrtsLogo size={24} />
                   <div className="preview-brand-text">
                     <span className="preview-brand-wordmark">BBDRTS</span>
-                    <span className="preview-brand-tagline">Blockchain-Based Donation &amp; Relief Transparency System</span>
+                    <span className="preview-brand-tagline">
+                      Blockchain-Based Donation &amp; Relief Transparency System
+                    </span>
                   </div>
                 </div>
               </div>
 
               <div className="preview-header-right">
-                <div className="preview-live-pill" title="Live System">
+                <div className="preview-live-pill">
                   <span className="preview-live-beacon" />
-                  <span>Live</span>
+                  <span>{wt.liveStatus}</span>
                 </div>
 
-                <span className="material-symbols-outlined preview-icon-btn" title="Audit Telemetry">wifi_tethering</span>
-
-                <span
-                  className="material-symbols-outlined preview-icon-btn"
-                  onClick={() => setPrefs(p => ({ ...p, themePreference: p.themePreference === 'light' ? 'dark' : 'light' }))}
-                  title="Toggle preview theme"
-                  style={{ cursor: 'pointer' }}
-                >
+                <span className="material-symbols-outlined preview-icon-btn">wifi_tethering</span>
+                <span className="material-symbols-outlined preview-icon-btn">
                   {isLight ? 'dark_mode' : 'light_mode'}
                 </span>
 
-                <div className="preview-notif-wrap" title="Notifications">
+                <div className="preview-notif-wrap">
                   <span className="material-symbols-outlined preview-icon-btn">notifications</span>
                   <span className="preview-notif-badge">1</span>
                 </div>
@@ -416,345 +377,406 @@ export default function PersonalizationOnboarding({
                     <span className="preview-avatar-initials">{userInitials}</span>
                   </div>
                   <span className="preview-profile-name">{displayName}</span>
-                  <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#71717a' }}>expand_more</span>
+                  <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#71717a' }}>
+                    expand_more
+                  </span>
                 </div>
               </div>
             </header>
 
-            {/* 2. Main Body: Sidebar + Main Content */}
+            {/* 2. Body: Full Sidebar (ALL functions preserved in Simplified Mode!) + Main Content */}
             <div className="preview-app-body">
-              {/* Left Sidebar */}
               <aside className="preview-app-sidebar">
                 <div className="preview-sidebar-header-strip">
                   <div className="preview-sidebar-brand-group">
-                    <span className="material-symbols-outlined ref-portal-icon" style={{ fontSize: '18px', color: isLight ? '#09090b' : '#ededed' }}>volunteer_activism</span>
-                    <span className="preview-sidebar-portal-title">{isOrgUser ? 'NGO PORTAL' : t.donorPortal}</span>
+                    <span
+                      className="material-symbols-outlined ref-portal-icon"
+                      style={{ fontSize: '18px', color: isLight ? '#09090b' : '#ededed' }}
+                    >
+                      {isOrgUser ? 'corporate_fare' : 'volunteer_activism'}
+                    </span>
+                    <span className="preview-sidebar-portal-title">
+                      {isOrgUser ? wt.orgPortal : wt.donorPortal}
+                    </span>
                   </div>
-                  <div className="preview-sidebar-collapse-toggle" title="Collapse Sidebar">
+                  <div className="preview-sidebar-collapse-toggle">
                     <SidebarToggleIcon />
                   </div>
                 </div>
 
                 <div className="preview-sidebar-menu">
-                  <div className="preview-nav-item active">
-                    <span className="material-symbols-outlined">dashboard</span>
-                    <span>{t.navOverview}</span>
-                  </div>
-                  <div className="preview-nav-item">
-                    <span className="material-symbols-outlined">explore</span>
-                    <span>{t.navExplore}</span>
-                  </div>
-                  {prefs.experienceMode === 'standard' && (
-                    <>
-                      <div className="preview-nav-item">
-                        <span className="material-symbols-outlined">radar</span>
-                        <span>{t.navRadar}</span>
-                      </div>
-                      <div className="preview-nav-item">
-                        <span className="material-symbols-outlined">receipt_long</span>
-                        <span>{t.navContrib}</span>
-                      </div>
-                    </>
-                  )}
-                  <div className="preview-nav-item">
-                    <span className="material-symbols-outlined">settings</span>
-                    <span>{t.navSettings}</span>
-                  </div>
+                  {sidebarItems.map((item) => (
+                    <div
+                      key={item.icon}
+                      className={`preview-nav-item ${item.active ? 'active' : ''}`}
+                    >
+                      <span className="material-symbols-outlined">{item.icon}</span>
+                      <span>{item.label}</span>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="preview-sidebar-footer">
                   <div className="preview-nav-item">
                     <span className="material-symbols-outlined">help</span>
-                    <span>{t.navTutorial}</span>
+                    <span>{wt.guidedTutorial}</span>
                   </div>
                 </div>
               </aside>
 
               {/* Main Content Area */}
               <main className="preview-app-main">
-            {/* Page Header */}
-            <div className="preview-page-header">
-              <h2 className="preview-page-title">
-                <span className="material-symbols-outlined preview-page-icon">space_dashboard</span>
-                <span>{t.dashboardTitle}</span>
-              </h2>
-              <p className="preview-page-sub">{t.dashboardSub}</p>
-            </div>
-
-            {/* ── 1. Borderless Vercel Geist Editorial Hero + Matte Isometric Mesh (1:1 1252px Desktop Scale) ── */}
-            <div className="prv-geist-hero">
-              <div className="prv-geist-mesh" aria-hidden="true" />
-
-              <div className="prv-geist-hero-inner">
-                <div className="prv-geist-hero-top">
-                  <div className="prv-geist-identity">
-                    <div className="prv-geist-avatar">
-                      <span>{userInitials}</span>
-                    </div>
-                    <div className="prv-geist-meta">
-                      <div className="prv-geist-name-row">
-                        <h3 className="prv-geist-name">{displayName}</h3>
-                        <span
-                          className="material-symbols-outlined prv-geist-verified"
-                          title={isOrgUser ? 'Verified NGO' : t.verifiedDonor}
-                        >
-                          verified
-                        </span>
-                      </div>
-                      <p className="prv-geist-sub">
-                        {prefs.experienceMode === 'standard'
-                          ? `${t.walletStatus} · ${t.sepoliaNet}`
-                          : t.simplifiedSub}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="prv-geist-actions">
-                    {prefs.experienceMode === 'standard' ? (
-                      <>
-                        <button type="button" className="prv-geist-btn primary">
-                          <span>{t.browseCamp}</span>
-                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
-                        </button>
-                        <button type="button" className="prv-geist-btn">
-                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>map</span>
-                          <span>{t.reliefRadar}</span>
-                        </button>
-                        <span className="prv-geist-ghost">
-                          <span>{t.publicLedger}</span>
-                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>north_east</span>
-                        </span>
-                      </>
-                    ) : (
-                      <button type="button" className="prv-geist-btn primary">
-                        <span>{t.startGiving}</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
-                      </button>
+                {/* Page Header */}
+                <div className="preview-page-header">
+                  <div className="preview-page-title-row">
+                    <h2 className="preview-page-title">
+                      <span className="material-symbols-outlined preview-page-icon">space_dashboard</span>
+                      <span>{isOrgUser ? wt.orgOverviewTitle : wt.donorOverviewTitle}</span>
+                    </h2>
+                    {isSimplified && (
+                      <span className="prv-simplified-pill">
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>auto_awesome</span>
+                        <span>{wt.modeSimplified}</span>
+                      </span>
                     )}
                   </div>
+                  <p className="preview-page-sub">
+                    {isOrgUser
+                      ? isSimplified
+                        ? wt.orgOverviewSubSimple
+                        : wt.orgOverviewSub
+                      : isSimplified
+                        ? wt.donorOverviewSubSimple
+                        : wt.donorOverviewSub}
+                  </p>
                 </div>
 
-                {/* Bare Hairline Stat Strip with Left Icons + Tier Medallion */}
-                <div className={`prv-geist-stats ${prefs.experienceMode === 'simplified' ? 'cols-3' : 'cols-4'}`}>
-                  <div className="prv-geist-stat">
-                    <span className="prv-geist-stat-icon">
-                      <span className="material-symbols-outlined">payments</span>
-                    </span>
-                    <div className="prv-geist-stat-text">
-                      <span className="prv-geist-stat-val">₱0</span>
-                      <span className="prv-geist-stat-lbl">{t.totalDonated}</span>
-                    </div>
-                  </div>
-
-                  <div className="prv-geist-stat">
-                    <span className="prv-geist-stat-icon">
-                      <span className="material-symbols-outlined">campaign</span>
-                    </span>
-                    <div className="prv-geist-stat-text">
-                      <span className="prv-geist-stat-val">{activeCampaignsCount}</span>
-                      <span className="prv-geist-stat-lbl">{t.reliefCamp}</span>
-                    </div>
-                  </div>
-
-                  <div className="prv-geist-stat">
-                    <span className="prv-geist-stat-icon">
-                      <span className="material-symbols-outlined">groups</span>
-                    </span>
-                    <div className="prv-geist-stat-text">
-                      <span className="prv-geist-stat-val">0</span>
-                      <span className="prv-geist-stat-lbl">{t.familiesReached}</span>
-                    </div>
-                  </div>
-
-                  {prefs.experienceMode === 'standard' && (
-                    <div className="prv-geist-stat">
-                      <span className="prv-geist-stat-icon is-badge">
-                        <span className="material-symbols-outlined" style={{ color: '#c084fc' }}>workspace_premium</span>
-                      </span>
-                      <div className="prv-geist-stat-text">
-                        <span className="prv-geist-stat-val is-tier">
-                          <span>{t.newContributor}</span>
-                          <span className="material-symbols-outlined" style={{ fontSize: '14px', opacity: 0.55 }}>north_east</span>
-                        </span>
-                        <span className="prv-geist-stat-lbl">{t.pledgeFirst}</span>
+                {/* Editorial Hero */}
+                <div className="prv-geist-hero">
+                  <div className="prv-geist-mesh" aria-hidden="true" />
+                  <div className="prv-geist-hero-inner">
+                    <div className="prv-geist-hero-top">
+                      <div className="prv-geist-identity">
+                        <div className="prv-geist-avatar">
+                          <span>{userInitials}</span>
+                        </div>
+                        <div className="prv-geist-meta">
+                          <div className="prv-geist-name-row">
+                            <h3 className="prv-geist-name">{displayName}</h3>
+                            <span className="material-symbols-outlined prv-geist-verified">
+                              verified
+                            </span>
+                          </div>
+                          <p className="prv-geist-sub">
+                            {isOrgUser
+                              ? isSimplified
+                                ? wt.orgHeroSubSimple
+                                : wt.orgHeroSub
+                              : isSimplified
+                                ? wt.donorHeroSubSimple
+                                : wt.donorHeroSub}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
 
-            {/* ── 2. Asymmetric Bento Split (1+2 Featured Campaigns + Recent Contributions Ledger & Milestone — Skeleton Data) ── */}
-            <div className="prv-geist-split">
-              {/* Left Column: Featured Campaigns (1 Spotlight + 2 Compact Cards) */}
-              <div className="prv-geist-col">
-                <div className="prv-geist-sec-bar">
-                  <div className="prv-geist-sec-left">
-                    <span className="prv-geist-sec-title">{t.activeAppeals}</span>
-                    <span className="preview-skeleton-bar is-tag" style={{ width: '26px', height: '18px', borderRadius: '999px' }} />
-                  </div>
-                  <span className="prv-geist-sec-link">
-                    <span>{t.viewAllCamp.replace(/\s*\(\d+\)/, '')}</span>
-                  </span>
-                </div>
-
-                {/* Lead Spotlight Card (#1) */}
-                <div className="prv-geist-spotlight">
-                  <div className="prv-geist-spot-media" />
-                  <div className="prv-geist-spot-body">
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <span className="preview-skeleton-bar is-tag" style={{ width: '86px', height: '18px', borderRadius: '999px' }} />
-                      <span className="preview-skeleton-bar is-line" style={{ width: '78%', height: '9px', borderRadius: '4px' }} />
-                      <div className="preview-skeleton-bar is-title" style={{ width: '64%', height: '16px', borderRadius: '4px' }} />
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <div className="preview-skeleton-bar is-track" style={{ width: '100%', height: '5px', borderRadius: '999px' }} />
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span className="preview-skeleton-bar is-line" style={{ width: '38%', height: '9px', borderRadius: '4px' }} />
-                        <span className="preview-skeleton-bar is-line" style={{ width: '14%', height: '9px', borderRadius: '4px' }} />
-                      </div>
-                    </div>
-                    <div className="prv-geist-spot-foot">
-                      <span className="preview-skeleton-bar is-line" style={{ width: '40%', height: '9px', borderRadius: '4px' }} />
-                      <div className="prv-geist-row-btns">
-                        {prefs.experienceMode === 'standard' && (
-                          <span className="prv-geist-icon-sm">
-                            <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>map</span>
+                      {/* ALL actions kept intact in both Standard and Simplified — Simplified makes buttons clearer & friendlier */}
+                      <div className="prv-geist-actions">
+                        <button type="button" className={`prv-geist-btn primary ${isSimplified ? 'is-friendly' : ''}`}>
+                          <span>
+                            {isOrgUser
+                              ? wt.deployCampaign
+                              : isSimplified
+                                ? wt.donateRelief
+                                : wt.browseCampaigns}
                           </span>
-                        )}
-                        <button type="button" className="prv-geist-donate-sm">
-                          <span>{prefs.experienceMode === 'standard' ? t.donate : t.donateRelief}</span>
-                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
                         </button>
+
+                        <button type="button" className="prv-geist-btn">
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                            {isOrgUser ? 'analytics' : 'map'}
+                          </span>
+                          <span>{isOrgUser ? wt.analyticsLabel : wt.exploreMap}</span>
+                        </button>
+
+                        <span className={isSimplified ? 'prv-geist-btn' : 'prv-geist-ghost'}>
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>receipt_long</span>
+                          <span>{isSimplified ? wt.publicProof : wt.publicLedger}</span>
+                          {!isSimplified && (
+                            <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>north_east</span>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Full 4-Stat Strip kept in BOTH modes (Simplified uses plain-language labels & higher clarity) */}
+                    <div className="prv-geist-stats cols-4">
+                      <div className="prv-geist-stat">
+                        <span className="prv-geist-stat-icon">
+                          <span className="material-symbols-outlined">payments</span>
+                        </span>
+                        <div className="prv-geist-stat-text">
+                          <span className="prv-geist-stat-val">₱12,500</span>
+                          <span className="prv-geist-stat-lbl">
+                            {isOrgUser ? wt.kpiTotalMobilized : wt.metricTotalContributed}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="prv-geist-stat">
+                        <span className="prv-geist-stat-icon">
+                          <span className="material-symbols-outlined">campaign</span>
+                        </span>
+                        <div className="prv-geist-stat-text">
+                          <span className="prv-geist-stat-val">{activeCampaignsCount}</span>
+                          <span className="prv-geist-stat-lbl">
+                            {isOrgUser ? wt.kpiReliefCampaigns : wt.metricLiveAppeals}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="prv-geist-stat">
+                        <span className="prv-geist-stat-icon">
+                          <span className="material-symbols-outlined">groups</span>
+                        </span>
+                        <div className="prv-geist-stat-text">
+                          <span className="prv-geist-stat-val">~18</span>
+                          <span className="prv-geist-stat-lbl">
+                            {isOrgUser
+                              ? wt.kpiDonationsReceived
+                              : isSimplified
+                                ? wt.metricFamiliesReachedSimple
+                                : wt.metricFamiliesReached}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="prv-geist-stat">
+                        <span className="prv-geist-stat-icon">
+                          <span className="material-symbols-outlined">verified</span>
+                        </span>
+                        <div className="prv-geist-stat-text">
+                          <span className="prv-geist-stat-val">
+                            {isOrgUser ? wt.kpiAccredited : '4'}
+                          </span>
+                          <span className="prv-geist-stat-lbl">
+                            {isOrgUser
+                              ? wt.kpiSecStanding
+                              : isSimplified
+                                ? wt.metricVerifiedRecordsSimple
+                                : wt.metricVerifiedRecords}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Secondary 2-Col Compact Cards (#2 & #3) */}
-                <div className="prv-geist-mini-grid">
-                  {[0, 1].map((idx) => (
-                    <div className="prv-geist-mini-card" key={idx}>
-                      <div className="prv-geist-mini-media">
-                        <span className="preview-skeleton-bar is-tag" style={{ width: idx === 0 ? '82px' : '90px', height: '17px', borderRadius: '999px' }} />
+                {/* 2-Column Workspace Split with Real Sample Cards (Campaign titles stay untranslated!) */}
+                <div className="prv-geist-split">
+                  {/* Left: Featured Campaigns */}
+                  <div className="prv-geist-col">
+                    <div className="prv-geist-sec-bar">
+                      <div className="prv-geist-sec-left">
+                        <span className="prv-geist-sec-title">
+                          {isOrgUser ? wt.deployedOperations : wt.activeAppeals}
+                        </span>
+                        <span className="prv-geist-count-pill">{activeCampaignsCount}</span>
                       </div>
-                      <div className="prv-geist-mini-body">
-                        <div className="preview-skeleton-bar is-title" style={{ width: idx === 0 ? '84%' : '78%', height: '13px', borderRadius: '4px' }} />
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                          <div className="preview-skeleton-bar is-track" style={{ width: '100%', height: '5px', borderRadius: '999px' }} />
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span className="preview-skeleton-bar is-line" style={{ width: '44%', height: '8px', borderRadius: '4px' }} />
-                            <span className="preview-skeleton-bar is-line" style={{ width: '16%', height: '8px', borderRadius: '4px' }} />
+                      <span className="prv-geist-sec-link">
+                        <span>{isOrgUser ? wt.manageAll : wt.viewAll} →</span>
+                      </span>
+                    </div>
+
+                    {/* Lead Spotlight Card */}
+                    <div className="prv-geist-spotlight">
+                      <div
+                        className="prv-geist-spot-media"
+                        style={
+                          !prefs.lowBandwidthMode && leadCamp.imageUrl
+                            ? { backgroundImage: `url(${leadCamp.imageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+                            : undefined
+                        }
+                      >
+                        {prefs.lowBandwidthMode ? (
+                          <div className="prv-datasaver-box">
+                            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>signal_cellular_alt</span>
+                            <span className="prv-datasaver-title">{wt.dataSaverTitle}</span>
+                            <span className="prv-datasaver-btn">{wt.loadPhoto}</span>
+                          </div>
+                        ) : (
+                          !leadCamp.imageUrl && (
+                            <div className="prv-media-fallback">
+                              <span className="material-symbols-outlined">landscape</span>
+                            </div>
+                          )
+                        )}
+                      </div>
+
+                      <div className="prv-geist-spot-body">
+                        <div className="prv-spot-meta-row">
+                          <span className="prv-geist-cat-chip">{wt.causeDR}</span>
+                          {leadCamp.critical && (
+                            <span className="prv-geist-cat-chip is-urgent">{wt.criticalBadge}</span>
+                          )}
+                          <span className="prv-loc-text">{leadCamp.location}</span>
+                        </div>
+
+                        {/* Campaign Title — intentionally untranslated */}
+                        <div className="prv-camp-title">{leadCamp.title}</div>
+
+                        <div className="prv-prog-group">
+                          <div className="prv-geist-prog-track">
+                            <div className="prv-geist-prog-fill" style={{ width: `${leadCamp.pct}%` }} />
+                          </div>
+                          <div className="prv-prog-labels">
+                            <span>
+                              <strong>₱{leadCamp.raisedPhp.toLocaleString('en-US')}</strong>{' '}
+                              <span className="prv-muted">/ ₱{leadCamp.targetPhp.toLocaleString('en-US')}</span>
+                            </span>
+                            <span className="prv-geist-pct">{leadCamp.pct}% {wt.funded}</span>
                           </div>
                         </div>
+
                         <div className="prv-geist-spot-foot">
-                          <span className="preview-skeleton-bar is-line" style={{ width: '44%', height: '8px', borderRadius: '4px' }} />
+                          <span className="prv-org-name">{leadCamp.org}</span>
                           <div className="prv-geist-row-btns">
-                            {prefs.experienceMode === 'standard' && (
-                              <span className="prv-geist-icon-sm">
-                                <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>map</span>
+                            <span className={isSimplified ? 'prv-geist-labeled-btn' : 'prv-geist-icon-sm'}>
+                              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
+                                {isOrgUser ? 'receipt_long' : 'map'}
                               </span>
-                            )}
-                            <button type="button" className="prv-geist-donate-sm">
-                              <span>{prefs.experienceMode === 'standard' ? t.donate : t.donateRelief}</span>
-                              <span className="material-symbols-outlined" style={{ fontSize: '12px' }}>arrow_forward</span>
+                              {isSimplified && <span>{isOrgUser ? wt.openLedger : wt.detailsMap}</span>}
+                            </span>
+                            <button type="button" className={`prv-geist-donate-sm ${isSimplified ? 'is-friendly' : ''}`}>
+                              <span>{isOrgUser ? wt.manage : isSimplified ? wt.donateRelief : wt.donate}</span>
+                              <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
                             </button>
                           </div>
                         </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* Right Column: Recent Contributions Ledger + Recognition Circle Card (All Skeleton Data) */}
-              <div className="prv-geist-col">
-                <div className="prv-geist-sec-bar">
-                  <div className="prv-geist-sec-left">
-                    <span className="prv-geist-sec-title">{t.navContrib}</span>
-                    <span className="preview-skeleton-bar is-tag" style={{ width: '26px', height: '18px', borderRadius: '999px' }} />
-                  </div>
-                  <span className="prv-geist-sec-link">
-                    <span>{t.donationReceipts} →</span>
-                  </span>
-                </div>
-
-                <div className="prv-geist-ledger">
-                  {[62, 68, 86, 80, 64].map((w, rIdx) => (
-                    <div className="prv-geist-ledger-row" key={rIdx}>
-                      <div className="prv-geist-ledger-left">
-                        <span className="preview-skeleton-bar is-tag" style={{ width: '46px', height: '22px', borderRadius: '6px', flexShrink: 0 }} />
-                        <div className="prv-geist-ledger-lines">
-                          <span className="preview-skeleton-bar is-title" style={{ width: `${w}%`, height: '11px', borderRadius: '3px' }} />
-                          <span className="prv-geist-onchain">
-                            <span className="prv-geist-dot" />
-                            <span className="preview-skeleton-bar is-line" style={{ width: '92px', height: '8px', borderRadius: '3px' }} />
-                          </span>
+                    {/* Secondary 2-Col Cards */}
+                    <div className="prv-geist-mini-grid">
+                      {secondaryCamps.map((camp) => (
+                        <div className="prv-geist-mini-card" key={camp.id}>
+                          <div
+                            className="prv-geist-mini-media"
+                            style={
+                              !prefs.lowBandwidthMode && camp.imageUrl
+                                ? { backgroundImage: `url(${camp.imageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+                                : undefined
+                            }
+                          >
+                            {prefs.lowBandwidthMode ? (
+                              <span className="prv-datasaver-pill">{wt.loadPhoto}</span>
+                            ) : (
+                              <span className="prv-geist-mini-chip">{wt.causeDR}</span>
+                            )}
+                          </div>
+                          <div className="prv-geist-mini-body">
+                            <div className="prv-mini-camp-title">{camp.title}</div>
+                            <div className="prv-prog-group">
+                              <div className="prv-geist-prog-track">
+                                <div className="prv-geist-prog-fill" style={{ width: `${camp.pct}%` }} />
+                              </div>
+                              <div className="prv-prog-labels">
+                                <span><strong>₱{camp.raisedPhp.toLocaleString('en-US')}</strong></span>
+                                <span className="prv-geist-pct">{camp.pct}%</span>
+                              </div>
+                            </div>
+                            <div className="prv-geist-spot-foot">
+                              <span className="prv-loc-text">{camp.location}</span>
+                              <div className="prv-geist-row-btns">
+                                <span className={isSimplified ? 'prv-geist-labeled-btn' : 'prv-geist-icon-sm'}>
+                                  <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
+                                    {isOrgUser ? 'receipt_long' : 'map'}
+                                  </span>
+                                  {isSimplified && <span>{wt.detailsMap}</span>}
+                                </span>
+                                <button type="button" className={`prv-geist-donate-sm ${isSimplified ? 'is-friendly' : ''}`}>
+                                  <span>{isOrgUser ? wt.manage : wt.donate}</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                      <span className="preview-skeleton-bar is-title" style={{ width: '54px', height: '12px', borderRadius: '4px', flexShrink: 0 }} />
+                      ))}
                     </div>
-                  ))}
-                  <div className="prv-geist-ledger-foot">
-                    <span className="preview-skeleton-bar is-line" style={{ width: '138px', height: '9px', borderRadius: '4px' }} />
-                    <span>→</span>
+                  </div>
+
+                  {/* Right: Recent Activity Ledger */}
+                  <div className="prv-geist-col">
+                    <div className="prv-geist-sec-bar">
+                      <div className="prv-geist-sec-left">
+                        <span className="prv-geist-sec-title">
+                          {isOrgUser ? wt.recentInboundAid : wt.recentContributions}
+                        </span>
+                        <span className="prv-geist-count-pill">4</span>
+                      </div>
+                      <span className="prv-geist-sec-link">
+                        <span>{isOrgUser ? wt.openLedger : wt.viewReceipts} →</span>
+                      </span>
+                    </div>
+
+                    <div className="prv-geist-ledger">
+                      {[
+                        { rail: 'GCASH', title: leadCamp.title, amount: '+₱5,000', hash: '0x94a1…3c8f' },
+                        { rail: 'MAYA', title: secondaryCamps[0]?.title || FALLBACK_SAMPLE_CAMPAIGNS[1].title, amount: '+₱3,500', hash: '0x7b2e…81d0' },
+                        { rail: 'BANK', title: secondaryCamps[1]?.title || FALLBACK_SAMPLE_CAMPAIGNS[2].title, amount: '+₱2,500', hash: '0x4f0c…a912' },
+                        { rail: 'GCASH', title: leadCamp.title, amount: '+₱1,500', hash: '0x2d8a…5e44' }
+                      ].map((row, idx) => (
+                        <div className="prv-geist-ledger-row" key={idx}>
+                          <div className="prv-geist-ledger-left">
+                            <span className="prv-geist-rail-pill">{row.rail}</span>
+                            <div className="prv-geist-ledger-lines">
+                              <div className="prv-ledger-title">{row.title}</div>
+                              <span className="prv-geist-onchain">
+                                <span className="prv-geist-dot" />
+                                <span>{isSimplified ? wt.verifiedStatus : wt.onChainStatus}</span>
+                                {!isSimplified && <span className="prv-geist-hash">· {row.hash}</span>}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="prv-geist-amt">{row.amount}</span>
+                        </div>
+                      ))}
+                      <div className="prv-geist-ledger-foot">
+                        <span>
+                          {wt.viewAllReceiptsPrefix} 4{' '}
+                          {isSimplified ? wt.verifiedReceiptsSuffix : wt.notarizedReceiptsSuffix}
+                        </span>
+                        <span>→</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
-
-                {prefs.experienceMode === 'standard' && (
-                  <div className="prv-geist-milestone">
-                    <div className="prv-geist-milestone-top">
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                        <span className="prv-geist-milestone-lbl">Recognition Circle</span>
-                        <span className="preview-skeleton-bar is-title" style={{ width: '112px', height: '13px', borderRadius: '4px' }} />
-                      </div>
-                      <span className="prv-geist-milestone-cta">15 Circles ↗</span>
-                    </div>
-                    <div className="preview-skeleton-bar is-track" style={{ width: '100%', height: '5px', borderRadius: '999px', marginTop: '12px' }} />
-                    <div className="prv-geist-milestone-foot">
-                      <span className="preview-skeleton-bar is-line" style={{ width: '86px', height: '8px', borderRadius: '3px' }} />
-                      <span className="preview-skeleton-bar is-line" style={{ width: '74px', height: '8px', borderRadius: '3px' }} />
-                    </div>
-                  </div>
-                )}
-              </div>
+              </main>
             </div>
-
-          </main>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
-);
+    );
   };
 
   return (
     <div className="onboarding-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
       <div className={`onboarding-card ${step >= 1 && step <= 6 ? 'is-side-by-side' : ''}`}>
-        
-        {/* ── Top Header & Progress Track ── */}
+        {/* Top Header */}
         <header className="onboarding-header">
           <div className="onboarding-header-brand">
-            <div className="onboarding-brand-badge"><img src="/logo.png" alt="BBDRTS" style={{ width: '18px', height: '18px', objectFit: 'contain' }} /></div>
+            <div className="onboarding-brand-badge">
+              <img src="/logo.png" alt="BBDRTS" style={{ width: '18px', height: '18px', objectFit: 'contain' }} />
+            </div>
             <span className="onboarding-brand-title">BBDRTS Workspace Setup</span>
           </div>
 
           <div className="onboarding-header-actions">
             {step > 0 && step <= 5 && (
-              <span className="onboarding-step-pill">
-                STEP {step} OF 5
-              </span>
+              <span className="onboarding-step-pill">STEP {step} OF 5</span>
             )}
-            {step === 6 && (
-              <span className="onboarding-step-pill">
-                REVIEW &amp; CONFIRM
-              </span>
-            )}
-            {step === 7 && (
-              <span className="onboarding-step-pill is-complete">
-                SETUP COMPLETE
-              </span>
-            )}
+            {step === 6 && <span className="onboarding-step-pill">REVIEW &amp; CONFIRM</span>}
+            {step === 7 && <span className="onboarding-step-pill is-complete">SETUP COMPLETE</span>}
             {step < 7 && (
               <button
                 type="button"
@@ -768,15 +790,21 @@ export default function PersonalizationOnboarding({
           </div>
         </header>
 
-        {/* ── Segmented Step Progress Bar (1:1 Step Alignment, 5 Steps) ── */}
+        {/* Segmented Progress Bar */}
         {step > 0 && step <= 6 && (
-          <div className="onboarding-segmented-track" role="progressbar" aria-valuenow={step} aria-valuemin={1} aria-valuemax={5}>
-            {[1, 2, 3, 4, 5].map(s => {
+          <div
+            className="onboarding-segmented-track"
+            role="progressbar"
+            aria-valuenow={step}
+            aria-valuemin={1}
+            aria-valuemax={5}
+          >
+            {[1, 2, 3, 4, 5].map((s) => {
               const isFilled = s < step || step === 6;
               const isActive = s === step && step <= 5;
               return (
-                <div 
-                  key={s} 
+                <div
+                  key={s}
                   className={`onboarding-segment-step ${isFilled ? 'is-filled' : ''} ${isActive ? 'is-active' : ''}`}
                   title={`Step ${s} of 5`}
                 />
@@ -785,10 +813,9 @@ export default function PersonalizationOnboarding({
           </div>
         )}
 
-        {/* ── Dynamic Content Body ── */}
+        {/* Dynamic Body */}
         <main className="onboarding-body">
-
-          {/* ════ SCREEN 0: WELCOME SCREEN ════ */}
+          {/* SCREEN 0: WELCOME */}
           {step === 0 && (
             <div className="onboarding-welcome-view">
               <div className="onboarding-welcome-emblem">
@@ -800,38 +827,37 @@ export default function PersonalizationOnboarding({
                   {isPreviewMode ? 'Interactive Preview' : 'Account Verified · Welcome'}
                 </span>
               </div>
-              <h2 className="onboarding-section-title" id="onboarding-title" style={{ fontSize: '1.72rem', marginBottom: '10px' }}>
+              <h2 className="onboarding-section-title" id="onboarding-title" style={{ fontSize: '1.7rem', marginBottom: '10px' }}>
                 Personalize your workspace, {displayName}
               </h2>
               <p className="onboarding-welcome-desc">
                 {isPreviewMode
                   ? 'Preview how your BBDRTS relief dashboard adapts in real time—every option here can be customized once signed in.'
-                  : 'Set your preferred layout, theme, language, and reading comfort in under a minute. Choices apply only to your dashboard.'}
+                  : 'Set your preferred layout clarity, theme, language, and reading comfort in under a minute. Choices apply directly to your dashboard.'}
               </p>
 
-              {/* Symmetrical 3-Column Feature Bento */}
               <div className="onboarding-welcome-features">
                 <div className="onboarding-welcome-feature">
                   <div className="onboarding-welcome-feature-head">
                     <span className="onboarding-welcome-feature-icon">
                       <VercelIcon name="view_compact" size={15} color="#10b981" />
                     </span>
-                    <strong className="onboarding-welcome-feature-title">Layout Focus</strong>
+                    <strong className="onboarding-welcome-feature-title">Standard &amp; Simplified</strong>
                   </div>
                   <p className="onboarding-welcome-feature-desc">
-                    Switch between full operational metrics and a clean essentials-only workspace.
+                    Keep 100% of platform features while choosing full telemetry or a calmer, plain-language layout.
                   </p>
                 </div>
 
                 <div className="onboarding-welcome-feature">
                   <div className="onboarding-welcome-feature-head">
                     <span className="onboarding-welcome-feature-icon">
-                      <VercelIcon name="visibility" size={15} color="#10b981" />
+                      <VercelIcon name="translate" size={15} color="#10b981" />
                     </span>
                     <strong className="onboarding-welcome-feature-title">Theme &amp; Language</strong>
                   </div>
                   <p className="onboarding-welcome-feature-desc">
-                    Pick Dark, Light, or System themes in English (PH), Tagalog, or Bisaya / Cebuano.
+                    Choose Dark, Light, or System themes in English (PH), Filipino / Tagalog, or Bisaya / Cebuano.
                   </p>
                 </div>
 
@@ -843,7 +869,7 @@ export default function PersonalizationOnboarding({
                     <strong className="onboarding-welcome-feature-title">Comfort &amp; Data Saver</strong>
                   </div>
                   <p className="onboarding-welcome-feature-desc">
-                    Adjust text scaling, 2px high contrast, reduced motion, and zero-tile offline maps.
+                    Adjust text scaling, 2px high-contrast borders, reduced motion, and low-bandwidth media controls.
                   </p>
                 </div>
               </div>
@@ -859,664 +885,491 @@ export default function PersonalizationOnboarding({
                   <VercelIcon name="arrow_forward" size={16} />
                 </button>
                 <span className="onboarding-cta-note">
-                  {isPreviewMode ? 'Live sandbox · Does not affect signed-in users' : 'Takes under 1 minute · Editable anytime in Account Settings'}
+                  {isPreviewMode ? 'Live sandbox · Does not affect signed-in users' : 'Takes under 1 minute · Editable anytime in Profile & Settings'}
                 </span>
               </div>
             </div>
           )}
 
-          {/* ════ STEPS 1 TO 6: SHARED PERSISTENT LAYOUT WITH ANIMATED CHOICES ════ */}
+          {/* STEPS 1 TO 6: CLEAN SIDE-BY-SIDE LAYOUT WITH LIVE PREVIEW */}
           {step >= 1 && step <= 6 && (
             <div className="onboarding-step-view">
-              {/* Dynamic Header Meta for Active Step with Key & Slide Animation */}
               <div className="onboarding-section-meta">
                 <div key={`meta-${step}`} className={`onboarding-meta-inner anim-${slideDirection}`}>
-
-                {step === 1 && (
-                  <>
-                    <span className="onboarding-section-tag">
-                      <VercelIcon name="tune" size={13} color="#10b981" />
-                      Interface Mode
-                    </span>
-                    <h2 className="onboarding-section-title" id="onboarding-title">
-                      Choose your interface layout
-                    </h2>
-                    <p className="onboarding-section-desc">
-                      Pick how much telemetry and navigation density appears across your workspace. You can switch anytime in Settings.
-                    </p>
-                  </>
-                )}
-
-                {step === 2 && (
-                  <>
-                    <span className="onboarding-section-tag">
-                      <VercelIcon name="visibility" size={13} color="#10b981" />
-                      Display Theme
-                    </span>
-                    <h2 className="onboarding-section-title" id="onboarding-title">
-                      Select your display theme
-                    </h2>
-                    <p className="onboarding-section-desc">
-                      Choose how the BBDRTS workspace appears across daytime operations and low-light environments.
-                    </p>
-                  </>
-                )}
-
-                {step === 3 && (
-                  <>
-                    <span className="onboarding-section-tag">
-                      <VercelIcon name="translate" size={13} color="#10b981" />
-                      Platform Language
-                    </span>
-                    <h2 className="onboarding-section-title" id="onboarding-title">
-                      Choose your platform language
-                    </h2>
-                    <p className="onboarding-section-desc">
-                      Adapts campaign dossiers, receipt terminology, and disaster alerts to your preferred dialect.
-                    </p>
-                  </>
-                )}
-
-                {step === 4 && (
-                  <>
-                    <span className="onboarding-section-tag">
-                      <VercelIcon name="text_fields" size={13} color="#10b981" />
-                      Typography Scale
-                    </span>
-                    <h2 className="onboarding-section-title" id="onboarding-title">
-                      Adjust interface text size
-                    </h2>
-                    <p className="onboarding-section-desc">
-                      Set your baseline text scale for comfortable reading across campaign feeds and audit ledgers.
-                    </p>
-                  </>
-                )}
-
-                {step === 5 && (
-                  <>
-                    <span className="onboarding-section-tag">
-                      <VercelIcon name="shield" size={13} color="#10b981" />
-                      Comfort &amp; Accessibility
-                    </span>
-                    <h2 className="onboarding-section-title" id="onboarding-title">
-                      Fine-tune visual &amp; data controls
-                    </h2>
-                    <p className="onboarding-section-desc">
-                      Configure optional controls for reduced motion, high-contrast borders, and low-bandwidth relief maps.
-                    </p>
-                  </>
-                )}
-
-                {step === 6 && (
-                  <>
-                    <span className="onboarding-section-tag">
-                      <VercelIcon name="fact_check" size={14} color="#10b981" />
-                      Review &amp; Finalize Personalization
-                    </span>
-                    <h2 className="onboarding-section-title" id="onboarding-title">
-                      Review your personalized workspace
-                    </h2>
-                    <p className="onboarding-section-desc">
-                      Here is how BBDRTS will adapt to your preferences. You can jump back to edit any setting or proceed to launch.
-                    </p>
-                  </>
-                )}
-                </div>
-              </div>
-
-              <div className="onboarding-side-by-side">
-                <div className="onboarding-left-panel">
-                  <div key={`panel-${step}`} className={`onboarding-panel-inner anim-${slideDirection}`}>
-
                   {step === 1 && (
                     <>
-                      {/* Option 1: Standard Mode */}
-                  <div
-                    className={`onboarding-card-select ${prefs.experienceMode === 'standard' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, experienceMode: 'standard' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, experienceMode: 'standard' })))}
-                    role="radio"
-                    aria-checked={prefs.experienceMode === 'standard'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>dashboard</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>Standard Mode</h4>
-                        <span className="onboarding-card-badge">DEFAULT</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.experienceMode === 'standard' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Full operational telemetry, 4-metric financials, and complete blockchain audit navigation.
-                    </p>
-                  </div>
-
-                  {/* Option 2: Simplified Mode */}
-                  <div
-                    className={`onboarding-card-select ${prefs.experienceMode === 'simplified' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, experienceMode: 'simplified' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, experienceMode: 'simplified' })))}
-                    role="radio"
-                    aria-checked={prefs.experienceMode === 'simplified'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>volunteer_activism</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>Simplified Mode</h4>
-                        <span className="onboarding-card-badge neutral">SIMPLIFIED</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.experienceMode === 'simplified' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Focused giving interface highlighting direct relief campaigns, one-click donations, and essential aid summaries.
-                    </p>
-                  </div>
-
-                  {/* Scannable Mode Highlights */}
-                  <div className="onboarding-mode-diff-box is-compact">
-                    <div className="onboarding-diff-header">
-                      <span>Included in {prefs.experienceMode === 'standard' ? 'Standard Mode' : 'Simplified Mode'}</span>
-                    </div>
-                    <ul className="onboarding-diff-checklist">
-                      {(prefs.experienceMode === 'standard'
-                        ? [
-                            '4-metric financial & impact telemetry strip',
-                            'Dual Donate + Details & Map campaign actions',
-                            'Full 5-section sidebar with audit ledger & radar'
-                          ]
-                        : [
-                            'Single prominent Donate Relief action per card',
-                            'Streamlined hero & 2-pill verification strip',
-                            'Focused 3-section essentials sidebar'
-                          ]
-                      ).map((item) => (
-                        <li key={item}>
-                          <span className="material-symbols-outlined onboarding-diff-check">check</span>
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                      <span className="onboarding-section-tag">
+                        <VercelIcon name="tune" size={13} color="#10b981" />
+                        Interface Mode
+                      </span>
+                      <h2 className="onboarding-section-title" id="onboarding-title">
+                        Choose your interface clarity
+                      </h2>
+                      <p className="onboarding-section-desc">
+                        Both modes keep every BBDRTS feature available—Simplified simply uses clearer labels, labeled buttons, and roomier spacing.
+                      </p>
                     </>
                   )}
 
                   {step === 2 && (
                     <>
-                      {/* Option 1: Dark Theme */}
-                  <div
-                    className={`onboarding-card-select ${prefs.themePreference === 'dark' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, themePreference: 'dark' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, themePreference: 'dark' })))}
-                    role="radio"
-                    aria-checked={prefs.themePreference === 'dark'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>dark_mode</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>Dark Theme</h4>
-                        <span className="onboarding-card-badge">RECOMMENDED</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.themePreference === 'dark' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Deep zinc surfaces, high-contrast night readability, and energy-efficient for OLED screens.
-                    </p>
-                  </div>
-
-                  {/* Option 2: Light Theme */}
-                  <div
-                    className={`onboarding-card-select ${prefs.themePreference === 'light' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, themePreference: 'light' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, themePreference: 'light' })))}
-                    role="radio"
-                    aria-checked={prefs.themePreference === 'light'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>light_mode</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>Light Theme</h4>
-                        <span className="onboarding-card-badge neutral">LIGHT</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.themePreference === 'light' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Clean high-contrast bright interface optimized for daytime viewing and well-lit workspaces.
-                    </p>
-                  </div>
-
-                  {/* Option 3: System Sync */}
-                  <div
-                    className={`onboarding-card-select ${prefs.themePreference === 'system' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, themePreference: 'system' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, themePreference: 'system' })))}
-                    role="radio"
-                    aria-checked={prefs.themePreference === 'system'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>desktop_windows</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>System Preference</h4>
-                        <span className="onboarding-card-badge neutral">AUTOMATIC</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.themePreference === 'system' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Automatically synchronizes with your device operating system schedule and daylight cycles.
-                    </p>
-                  </div>
-
-                  {/* Theme Tip Callout */}
-                  <div className="onboarding-mode-diff-box">
-                    <div className="onboarding-diff-header">
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#10b981' }}>palette</span>
-                      <span>Theme Persistence:</span>
-                    </div>
-                    <ul className="onboarding-diff-list">
-                      <li><strong>Instant Toggle:</strong> You can toggle themes anytime using the sun/moon icon in the dashboard topbar.</li>
-                      <li><strong>Low Eye-Strain:</strong> Dark surfaces reduce glare during emergency night monitoring operations.</li>
-                    </ul>
-                  </div>
+                      <span className="onboarding-section-tag">
+                        <VercelIcon name="visibility" size={13} color="#10b981" />
+                        Display Theme
+                      </span>
+                      <h2 className="onboarding-section-title" id="onboarding-title">
+                        Select your display theme
+                      </h2>
+                      <p className="onboarding-section-desc">
+                        Pick Dark, Light, or automatic System sync. You can also toggle anytime from the top header.
+                      </p>
                     </>
                   )}
 
                   {step === 3 && (
                     <>
-                      {/* Option 1: English (Philippines) */}
-                  <div
-                    className={`onboarding-card-select ${prefs.language === 'en' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, language: 'en' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, language: 'en' })))}
-                    role="radio"
-                    aria-checked={prefs.language === 'en'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>language</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>English (Philippines)</h4>
-                        <span className="onboarding-card-badge">DEFAULT</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.language === 'en' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Standard Philippine relief terminology, receipt descriptions, and ledger navigation.
-                    </p>
-                  </div>
-
-                  {/* Option 2: Filipino / Tagalog */}
-                  <div
-                    className={`onboarding-card-select ${prefs.language === 'fil' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, language: 'fil' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, language: 'fil' })))}
-                    role="radio"
-                    aria-checked={prefs.language === 'fil'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>translate</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>Filipino / Tagalog</h4>
-                        <span className="onboarding-card-badge neutral">TAGALOG</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.language === 'fil' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Localized disaster terms, community guidelines, and regional relief announcements.
-                    </p>
-                  </div>
-
-                  {/* Option 3: Cebuano / Bisaya */}
-                  <div
-                    className={`onboarding-card-select ${prefs.language === 'ceb' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, language: 'ceb' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, language: 'ceb' })))}
-                    role="radio"
-                    aria-checked={prefs.language === 'ceb'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>g_translate</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>Cebuano / Bisaya</h4>
-                        <span className="onboarding-card-badge neutral">BISAYA</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.language === 'ceb' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Optimized for Visayas and Mindanao emergency responder communications and field teams.
-                    </p>
-                  </div>
-
-                  {/* Live Localization Callout */}
-                  <div className="onboarding-mode-diff-box">
-                    <div className="onboarding-diff-header">
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#10b981' }}>public</span>
-                      <span>Live Translation Active:</span>
-                    </div>
-                    <ul className="onboarding-diff-list">
-                      <li><strong>Real-Time Preview:</strong> Notice how the live dashboard on the right translates all headers and buttons immediately.</li>
-                      <li><strong>Official Audit Intact:</strong> Smart contract transaction hashes remain universally auditable across languages.</li>
-                    </ul>
-                  </div>
+                      <span className="onboarding-section-tag">
+                        <VercelIcon name="translate" size={13} color="#10b981" />
+                        Platform Language
+                      </span>
+                      <h2 className="onboarding-section-title" id="onboarding-title">
+                        Choose your platform language
+                      </h2>
+                      <p className="onboarding-section-desc">
+                        Translates navigation, metrics, buttons, and status labels across your workspace. Campaign titles remain in their original language.
+                      </p>
                     </>
                   )}
 
                   {step === 4 && (
                     <>
-                      {/* Option 1: Compact */}
-                  <div
-                    className={`onboarding-card-select ${prefs.textSize === 'compact' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, textSize: 'compact' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, textSize: 'compact' })))}
-                    role="radio"
-                    aria-checked={prefs.textSize === 'compact'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>format_size</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>Compact (14.5px)</h4>
-                        <span className="onboarding-card-badge neutral">COMPACT</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.textSize === 'compact' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Smaller font scale allowing more campaign cards and blockchain ledger rows to fit on screen.
-                    </p>
-                  </div>
-
-                  {/* Option 2: Comfortable */}
-                  <div
-                    className={`onboarding-card-select ${prefs.textSize === 'comfortable' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, textSize: 'comfortable' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, textSize: 'comfortable' })))}
-                    role="radio"
-                    aria-checked={prefs.textSize === 'comfortable'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>text_fields</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>Standard (16px)</h4>
-                        <span className="onboarding-card-badge">RECOMMENDED</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.textSize === 'comfortable' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Balanced typography scale recommended for all desktop displays, laptops, and mobile screens.
-                    </p>
-                  </div>
-
-                  {/* Option 3: Large & Legible */}
-                  <div
-                    className={`onboarding-card-select ${prefs.textSize === 'large' ? 'is-selected' : ''}`}
-                    onClick={() => setPrefs(prev => ({ ...prev, textSize: 'large' }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(prev => ({ ...prev, textSize: 'large' })))}
-                    role="radio"
-                    aria-checked={prefs.textSize === 'large'}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-card-top">
-                      <div className="onboarding-card-header-left">
-                        <div className="onboarding-card-icon-wrap" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>zoom_in</span>
-                        </div>
-                        <h4 className="onboarding-card-title" style={{ margin: 0, fontSize: '0.86rem' }}>Large &amp; Legible (17.5px)</h4>
-                        <span className="onboarding-card-badge neutral">LARGE</span>
-                      </div>
-                      <div className="onboarding-radio-dot">
-                        {prefs.textSize === 'large' && <div className="onboarding-radio-inner-dot" />}
-                      </div>
-                    </div>
-                    <p className="onboarding-card-desc" style={{ margin: 0, fontSize: '0.74rem', lineHeight: 1.35 }}>
-                      Enhanced vision comfort with larger headers, high-legibility numerals, and generous line-heights.
-                    </p>
-                  </div>
-
-                  {/* Text Size Callout */}
-                  <div className="onboarding-mode-diff-box">
-                    <div className="onboarding-diff-header">
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#10b981' }}>format_size</span>
-                      <span>Responsive Typography:</span>
-                    </div>
-                    <ul className="onboarding-diff-list">
-                      <li><strong>Proportional Scaling:</strong> Font sizes scale harmoniously across all cards without breaking button alignment.</li>
-                      <li><strong>WCAG Compliant:</strong> Maintains minimum recommended contrast ratios across all size steps.</li>
-                    </ul>
-                  </div>
+                      <span className="onboarding-section-tag">
+                        <VercelIcon name="text_fields" size={13} color="#10b981" />
+                        Typography Scale
+                      </span>
+                      <h2 className="onboarding-section-title" id="onboarding-title">
+                        Adjust interface text size
+                      </h2>
+                      <p className="onboarding-section-desc">
+                        Choose your comfortable baseline reading scale across dashboard cards, tables, and dialogs.
+                      </p>
                     </>
                   )}
 
                   {step === 5 && (
                     <>
-                      {/* Reduced Motion Toggle */}
-                  <div
-                    className="onboarding-toggle-card"
-                    onClick={() => setPrefs(p => ({ ...p, reducedMotion: !p.reducedMotion }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(p => ({ ...p, reducedMotion: !p.reducedMotion })))}
-                    role="switch"
-                    aria-checked={prefs.reducedMotion}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-toggle-info">
-                      <div className="onboarding-toggle-icon">
-                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>motion_photos_off</span>
-                      </div>
-                      <div>
-                        <h5 className="onboarding-toggle-title" style={{ fontSize: '0.86rem', margin: '0 0 3px' }}>Reduced Motion</h5>
-                        <p className="onboarding-toggle-desc" style={{ fontSize: '0.74rem', margin: 0, lineHeight: 1.35 }}>
-                          Halts skeleton shimmer sweeps, radar pulses, and hover transitions for motion sensitivity.
-                        </p>
-                      </div>
-                    </div>
-                    <div className={`onboarding-switch ${prefs.reducedMotion ? 'is-on' : ''}`}>
-                      <div className="onboarding-switch-knob" />
-                    </div>
-                  </div>
-
-                  {/* High Contrast Toggle */}
-                  <div
-                    className="onboarding-toggle-card"
-                    onClick={() => setPrefs(p => ({ ...p, highContrast: !p.highContrast }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(p => ({ ...p, highContrast: !p.highContrast })))}
-                    role="switch"
-                    aria-checked={prefs.highContrast}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-toggle-info">
-                      <div className="onboarding-toggle-icon">
-                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>contrast</span>
-                      </div>
-                      <div>
-                        <h5 className="onboarding-toggle-title" style={{ fontSize: '0.86rem', margin: '0 0 3px' }}>High Contrast</h5>
-                        <p className="onboarding-toggle-desc" style={{ fontSize: '0.74rem', margin: 0, lineHeight: 1.35 }}>
-                          Enforces 2px solid contrast borders and pure black/white distinction for low-vision clarity.
-                        </p>
-                      </div>
-                    </div>
-                    <div className={`onboarding-switch ${prefs.highContrast ? 'is-on' : ''}`}>
-                      <div className="onboarding-switch-knob" />
-                    </div>
-                  </div>
-
-                  {/* Data Saver Toggle */}
-                  <div
-                    className="onboarding-toggle-card"
-                    onClick={() => setPrefs(p => ({ ...p, lowBandwidthMode: !p.lowBandwidthMode }))}
-                    onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs(p => ({ ...p, lowBandwidthMode: !p.lowBandwidthMode })))}
-                    role="switch"
-                    aria-checked={prefs.lowBandwidthMode}
-                    tabIndex={0}
-                    style={{ padding: '12px 14px' }}
-                  >
-                    <div className="onboarding-toggle-info">
-                      <div className="onboarding-toggle-icon">
-                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>signal_cellular_alt</span>
-                      </div>
-                      <div>
-                        <h5 className="onboarding-toggle-title" style={{ fontSize: '0.86rem', margin: '0 0 3px' }}>Data Saver</h5>
-                        <p className="onboarding-toggle-desc" style={{ fontSize: '0.74rem', margin: 0, lineHeight: 1.35 }}>
-                          Compresses satellite radar imagery, defers media downloads, and prioritizes essential text telemetry for low-connectivity calamity zones.
-                        </p>
-                      </div>
-                    </div>
-                    <div className={`onboarding-switch ${prefs.lowBandwidthMode ? 'is-on' : ''}`}>
-                      <div className="onboarding-switch-knob" />
-                    </div>
-                  </div>
-
-                  {/* Accessibility Standards Callout */}
-                  <div className="onboarding-mode-diff-box">
-                    <div className="onboarding-diff-header">
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#10b981' }}>accessibility_new</span>
-                      <span>Accessibility Guarantee:</span>
-                    </div>
-                    <ul className="onboarding-diff-list">
-                      <li><strong>WCAG 2.1 AA Compliant:</strong> Built to meet international digital accessibility guidelines.</li>
-                      <li><strong>Keyboard Navigable:</strong> All selections and modal actions are fully operable via Tab and Enter keys.</li>
-                    </ul>
-                  </div>
+                      <span className="onboarding-section-tag">
+                        <VercelIcon name="shield" size={13} color="#10b981" />
+                        Comfort &amp; Data Controls
+                      </span>
+                      <h2 className="onboarding-section-title" id="onboarding-title">
+                        Fine-tune accessibility &amp; bandwidth
+                      </h2>
+                      <p className="onboarding-section-desc">
+                        Toggle reduced motion, 2px high-contrast borders, or Data Saver mode for low-signal disaster areas.
+                      </p>
                     </>
                   )}
 
                   {step === 6 && (
                     <>
-                      {/* Summary Cards with Jump Links */}
-                  <div className="onboarding-summary-list">
-                    <div className="onboarding-summary-item">
-                      <div className="onboarding-summary-left">
-                        <span className="onboarding-summary-key">Interface Mode</span>
-                        <span className="onboarding-summary-val">
-                          {prefs.experienceMode === 'standard' ? 'Standard (Full Telemetry & Dual Actions)' : 'Simplified (Direct Giving & Essential Metrics)'}
-                        </span>
-                      </div>
-                      <button type="button" className="onboarding-summary-edit-btn" onClick={() => { setSlideDirection('prev'); setStep(1); }}>
-                        Edit
-                      </button>
-                    </div>
-
-                    <div className="onboarding-summary-item">
-                      <div className="onboarding-summary-left">
-                        <span className="onboarding-summary-key">Display Theme</span>
-                        <span className="onboarding-summary-val">
-                          {themeLabelMap[prefs.themePreference] || 'Dark Theme'}
-                        </span>
-                      </div>
-                      <button type="button" className="onboarding-summary-edit-btn" onClick={() => { setSlideDirection('prev'); setStep(2); }}>
-                        Edit
-                      </button>
-                    </div>
-
-                    <div className="onboarding-summary-item">
-                      <div className="onboarding-summary-left">
-                        <span className="onboarding-summary-key">Platform Language</span>
-                        <span className="onboarding-summary-val">
-                          {languageLabels[prefs.language]?.name}
-                        </span>
-                      </div>
-                      <button type="button" className="onboarding-summary-edit-btn" onClick={() => { setSlideDirection('prev'); setStep(3); }}>
-                        Edit
-                      </button>
-                    </div>
-
-                    <div className="onboarding-summary-item">
-                      <div className="onboarding-summary-left">
-                        <span className="onboarding-summary-key">Typography Scale</span>
-                        <span className="onboarding-summary-val">
-                          {textSizeLabelMap[prefs.textSize] || 'Standard'} Scale
-                        </span>
-                      </div>
-                      <button type="button" className="onboarding-summary-edit-btn" onClick={() => { setSlideDirection('prev'); setStep(4); }}>
-                        Edit
-                      </button>
-                    </div>
-
-                    <div className="onboarding-summary-item">
-                      <div className="onboarding-summary-left">
-                        <span className="onboarding-summary-key">Comfort Controls</span>
-                        <span className="onboarding-summary-val">
-                          {prefs.reducedMotion ? 'Reduced Motion' : 'Standard Motion'} · {prefs.highContrast ? 'High Contrast' : 'Standard Contrast'} · {prefs.lowBandwidthMode ? 'Field Data Saver' : 'Full Bandwidth'}
-                        </span>
-                      </div>
-                      <button type="button" className="onboarding-summary-edit-btn" onClick={() => { setSlideDirection('prev'); setStep(5); }}>
-                        Edit
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="onboarding-mode-diff-box">
-                    <div className="onboarding-diff-header">
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#10b981' }}>verified</span>
-                      <span>Setup Completed:</span>
-                    </div>
-                    <p style={{ fontSize: '0.75rem', color: '#a1a1aa', margin: 0, lineHeight: 1.4 }}>
-                      Click "Confirm &amp; Finalize" below to apply these preferences and open your live relief dashboard.
-                    </p>
-                  </div>
+                      <span className="onboarding-section-tag">
+                        <VercelIcon name="fact_check" size={13} color="#10b981" />
+                        Review &amp; Confirm
+                      </span>
+                      <h2 className="onboarding-section-title" id="onboarding-title">
+                        Review your workspace setup
+                      </h2>
+                      <p className="onboarding-section-desc">
+                        Verify your live preview on the right, jump back to edit any option, or confirm to apply immediately.
+                      </p>
                     </>
                   )}
+                </div>
+              </div>
+
+              <div className="onboarding-side-by-side">
+                {/* Left Column: Clean Option Cards */}
+                <div className="onboarding-left-panel">
+                  <div key={`panel-${step}`} className={`onboarding-panel-inner anim-${slideDirection}`}>
+                    {step === 1 && (
+                      <>
+                        <div
+                          className={`onboarding-card-select ${prefs.experienceMode === 'standard' ? 'is-selected' : ''}`}
+                          onClick={() => setPrefs((prev) => ({ ...prev, experienceMode: 'standard' }))}
+                          onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs((prev) => ({ ...prev, experienceMode: 'standard' })))}
+                          role="radio"
+                          aria-checked={prefs.experienceMode === 'standard'}
+                          tabIndex={0}
+                        >
+                          <div className="onboarding-card-top">
+                            <div className="onboarding-card-header-left">
+                              <div className="onboarding-card-icon-wrap">
+                                <span className="material-symbols-outlined">dashboard</span>
+                              </div>
+                              <h4 className="onboarding-card-title">Standard Mode</h4>
+                              <span className="onboarding-card-badge">DEFAULT</span>
+                            </div>
+                            <div className="onboarding-radio-dot">
+                              {prefs.experienceMode === 'standard' && <div className="onboarding-radio-inner-dot" />}
+                            </div>
+                          </div>
+                          <p className="onboarding-card-desc">
+                            Full operational density, technical audit hashes, compact icon actions, and 3-column campaign grids.
+                          </p>
+                        </div>
+
+                        <div
+                          className={`onboarding-card-select ${prefs.experienceMode === 'simplified' ? 'is-selected' : ''}`}
+                          onClick={() => setPrefs((prev) => ({ ...prev, experienceMode: 'simplified' }))}
+                          onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs((prev) => ({ ...prev, experienceMode: 'simplified' })))}
+                          role="radio"
+                          aria-checked={prefs.experienceMode === 'simplified'}
+                          tabIndex={0}
+                        >
+                          <div className="onboarding-card-top">
+                            <div className="onboarding-card-header-left">
+                              <div className="onboarding-card-icon-wrap">
+                                <span className="material-symbols-outlined">volunteer_activism</span>
+                              </div>
+                              <h4 className="onboarding-card-title">Simplified Mode</h4>
+                              <span className="onboarding-card-badge neutral">USER-FRIENDLY</span>
+                            </div>
+                            <div className="onboarding-radio-dot">
+                              {prefs.experienceMode === 'simplified' && <div className="onboarding-radio-inner-dot" />}
+                            </div>
+                          </div>
+                          <p className="onboarding-card-desc">
+                            Keeps every tool &amp; tab intact, with plain-language labels, clearly labeled buttons, and roomier spacing.
+                          </p>
+                        </div>
+
+                        <div className="onboarding-mode-diff-box is-compact">
+                          <div className="onboarding-diff-header">
+                            <span>What changes in {prefs.experienceMode === 'standard' ? 'Standard Mode' : 'Simplified Mode'}</span>
+                          </div>
+                          <ul className="onboarding-diff-checklist">
+                            {(prefs.experienceMode === 'standard'
+                              ? [
+                                  'Compact multi-column layout & technical audit hashes',
+                                  'Compact icon shortcuts on featured campaign rows',
+                                  'All navigation tabs, radar, and ledger tools visible'
+                                ]
+                              : [
+                                  'All features kept—zero hidden tabs or removed actions',
+                                  'Plain-language labels & full text on action buttons',
+                                  'Roomier 2-column cards & calmer visual hierarchy'
+                                ]
+                            ).map((item) => (
+                              <li key={item}>
+                                <span className="material-symbols-outlined onboarding-diff-check">check</span>
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </>
+                    )}
+
+                    {step === 2 && (
+                      <>
+                        {[
+                          {
+                            id: 'dark',
+                            icon: 'dark_mode',
+                            title: 'Dark Theme',
+                            badge: 'RECOMMENDED',
+                            badgeClass: '',
+                            desc: 'Deep obsidian surfaces with crisp contrast for low-glare reading.'
+                          },
+                          {
+                            id: 'light',
+                            icon: 'light_mode',
+                            title: 'Light Theme',
+                            badge: 'DAYTIME',
+                            badgeClass: 'neutral',
+                            desc: 'Clean bright canvas optimized for sunlit and office environments.'
+                          },
+                          {
+                            id: 'system',
+                            icon: 'desktop_windows',
+                            title: 'System Preference',
+                            badge: 'AUTOMATIC',
+                            badgeClass: 'neutral',
+                            desc: 'Automatically follows your Windows or macOS appearance setting.'
+                          }
+                        ].map((opt) => (
+                          <div
+                            key={opt.id}
+                            className={`onboarding-card-select ${prefs.themePreference === opt.id ? 'is-selected' : ''}`}
+                            onClick={() => setPrefs((prev) => ({ ...prev, themePreference: opt.id }))}
+                            onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs((prev) => ({ ...prev, themePreference: opt.id })))}
+                            role="radio"
+                            aria-checked={prefs.themePreference === opt.id}
+                            tabIndex={0}
+                          >
+                            <div className="onboarding-card-top">
+                              <div className="onboarding-card-header-left">
+                                <div className="onboarding-card-icon-wrap">
+                                  <span className="material-symbols-outlined">{opt.icon}</span>
+                                </div>
+                                <h4 className="onboarding-card-title">{opt.title}</h4>
+                                <span className={`onboarding-card-badge ${opt.badgeClass}`}>{opt.badge}</span>
+                              </div>
+                              <div className="onboarding-radio-dot">
+                                {prefs.themePreference === opt.id && <div className="onboarding-radio-inner-dot" />}
+                              </div>
+                            </div>
+                            <p className="onboarding-card-desc">{opt.desc}</p>
+                          </div>
+                        ))}
+                      </>
+                    )}
+
+                    {step === 3 && (
+                      <>
+                        {[
+                          {
+                            id: 'en',
+                            icon: 'language',
+                            title: 'English (Philippines)',
+                            badge: 'DEFAULT',
+                            badgeClass: '',
+                            desc: 'Standard Philippine relief navigation, metrics, and receipt labels.'
+                          },
+                          {
+                            id: 'fil',
+                            icon: 'translate',
+                            title: 'Filipino / Tagalog',
+                            badge: 'TAGALOG',
+                            badgeClass: 'neutral',
+                            desc: 'Localized Tagalog dashboard labels, filters, buttons, and guidance.'
+                          },
+                          {
+                            id: 'ceb',
+                            icon: 'g_translate',
+                            title: 'Cebuano / Bisaya',
+                            badge: 'BISAYA',
+                            badgeClass: 'neutral',
+                            desc: 'Localized Bisaya dashboard labels for Visayas and Mindanao users.'
+                          }
+                        ].map((opt) => (
+                          <div
+                            key={opt.id}
+                            className={`onboarding-card-select ${prefs.language === opt.id ? 'is-selected' : ''}`}
+                            onClick={() => setPrefs((prev) => ({ ...prev, language: opt.id }))}
+                            onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs((prev) => ({ ...prev, language: opt.id })))}
+                            role="radio"
+                            aria-checked={prefs.language === opt.id}
+                            tabIndex={0}
+                          >
+                            <div className="onboarding-card-top">
+                              <div className="onboarding-card-header-left">
+                                <div className="onboarding-card-icon-wrap">
+                                  <span className="material-symbols-outlined">{opt.icon}</span>
+                                </div>
+                                <h4 className="onboarding-card-title">{opt.title}</h4>
+                                <span className={`onboarding-card-badge ${opt.badgeClass}`}>{opt.badge}</span>
+                              </div>
+                              <div className="onboarding-radio-dot">
+                                {prefs.language === opt.id && <div className="onboarding-radio-inner-dot" />}
+                              </div>
+                            </div>
+                            <p className="onboarding-card-desc">{opt.desc}</p>
+                          </div>
+                        ))}
+                        <div className="onboarding-inline-note">
+                          <span className="material-symbols-outlined">info</span>
+                          <span>Campaign titles, NGO names, and blockchain hashes stay in their original text.</span>
+                        </div>
+                      </>
+                    )}
+
+                    {step === 4 && (
+                      <>
+                        {[
+                          {
+                            id: 'compact',
+                            icon: 'format_size',
+                            title: 'Compact (14.5px)',
+                            badge: 'COMPACT',
+                            badgeClass: 'neutral',
+                            desc: 'Fits more campaign rows and ledger entries on screen at once.'
+                          },
+                          {
+                            id: 'comfortable',
+                            icon: 'text_fields',
+                            title: 'Standard (16px)',
+                            badge: 'RECOMMENDED',
+                            badgeClass: '',
+                            desc: 'Balanced default reading scale across desktops, laptops, and tablets.'
+                          },
+                          {
+                            id: 'large',
+                            icon: 'zoom_in',
+                            title: 'Large & Legible (17.5px)',
+                            badge: 'LARGE',
+                            badgeClass: 'neutral',
+                            desc: 'Larger headings, prominent numbers, and easier everyday readability.'
+                          }
+                        ].map((opt) => (
+                          <div
+                            key={opt.id}
+                            className={`onboarding-card-select ${prefs.textSize === opt.id ? 'is-selected' : ''}`}
+                            onClick={() => setPrefs((prev) => ({ ...prev, textSize: opt.id }))}
+                            onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs((prev) => ({ ...prev, textSize: opt.id })))}
+                            role="radio"
+                            aria-checked={prefs.textSize === opt.id}
+                            tabIndex={0}
+                          >
+                            <div className="onboarding-card-top">
+                              <div className="onboarding-card-header-left">
+                                <div className="onboarding-card-icon-wrap">
+                                  <span className="material-symbols-outlined">{opt.icon}</span>
+                                </div>
+                                <h4 className="onboarding-card-title">{opt.title}</h4>
+                                <span className={`onboarding-card-badge ${opt.badgeClass}`}>{opt.badge}</span>
+                              </div>
+                              <div className="onboarding-radio-dot">
+                                {prefs.textSize === opt.id && <div className="onboarding-radio-inner-dot" />}
+                              </div>
+                            </div>
+                            <p className="onboarding-card-desc">{opt.desc}</p>
+                          </div>
+                        ))}
+                      </>
+                    )}
+
+                    {step === 5 && (
+                      <>
+                        <div
+                          className="onboarding-toggle-card"
+                          onClick={() => setPrefs((p) => ({ ...p, reducedMotion: !p.reducedMotion }))}
+                          onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs((p) => ({ ...p, reducedMotion: !p.reducedMotion })))}
+                          role="switch"
+                          aria-checked={prefs.reducedMotion}
+                          tabIndex={0}
+                        >
+                          <div className="onboarding-toggle-info">
+                            <div className="onboarding-toggle-icon">
+                              <span className="material-symbols-outlined">motion_photos_off</span>
+                            </div>
+                            <div>
+                              <h5 className="onboarding-toggle-title">Reduced Motion</h5>
+                              <p className="onboarding-toggle-desc">
+                                Minimizes hover transitions, map zoom motion, and pulsing beacons.
+                              </p>
+                            </div>
+                          </div>
+                          <div className={`onboarding-switch ${prefs.reducedMotion ? 'is-on' : ''}`}>
+                            <div className="onboarding-switch-knob" />
+                          </div>
+                        </div>
+
+                        <div
+                          className="onboarding-toggle-card"
+                          onClick={() => setPrefs((p) => ({ ...p, highContrast: !p.highContrast }))}
+                          onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs((p) => ({ ...p, highContrast: !p.highContrast })))}
+                          role="switch"
+                          aria-checked={prefs.highContrast}
+                          tabIndex={0}
+                        >
+                          <div className="onboarding-toggle-info">
+                            <div className="onboarding-toggle-icon">
+                              <span className="material-symbols-outlined">contrast</span>
+                            </div>
+                            <div>
+                              <h5 className="onboarding-toggle-title">High Contrast</h5>
+                              <p className="onboarding-toggle-desc">
+                                Enforces crisp 2px borders and high-contrast edges across cards and panels.
+                              </p>
+                            </div>
+                          </div>
+                          <div className={`onboarding-switch ${prefs.highContrast ? 'is-on' : ''}`}>
+                            <div className="onboarding-switch-knob" />
+                          </div>
+                        </div>
+
+                        <div
+                          className="onboarding-toggle-card"
+                          onClick={() => setPrefs((p) => ({ ...p, lowBandwidthMode: !p.lowBandwidthMode }))}
+                          onKeyDown={(e) => handleOptionKeyDown(e, () => setPrefs((p) => ({ ...p, lowBandwidthMode: !p.lowBandwidthMode })))}
+                          role="switch"
+                          aria-checked={prefs.lowBandwidthMode}
+                          tabIndex={0}
+                        >
+                          <div className="onboarding-toggle-info">
+                            <div className="onboarding-toggle-icon">
+                              <span className="material-symbols-outlined">signal_cellular_alt</span>
+                            </div>
+                            <div>
+                              <h5 className="onboarding-toggle-title">Data Saver</h5>
+                              <p className="onboarding-toggle-desc">
+                                Defers campaign photos until tapped and switches Relief Radar to lightweight vector mode.
+                              </p>
+                            </div>
+                          </div>
+                          <div className={`onboarding-switch ${prefs.lowBandwidthMode ? 'is-on' : ''}`}>
+                            <div className="onboarding-switch-knob" />
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {step === 6 && (
+                      <div className="onboarding-summary-list">
+                        {[
+                          {
+                            key: 'Interface Mode',
+                            val: prefs.experienceMode === 'standard'
+                              ? 'Standard (Full Telemetry)'
+                              : 'Simplified (All Features · User-Friendly)',
+                            target: 1
+                          },
+                          {
+                            key: 'Display Theme',
+                            val: themeLabelMap[prefs.themePreference] || 'Dark',
+                            target: 2
+                          },
+                          {
+                            key: 'Platform Language',
+                            val: languageLabels[prefs.language]?.name || 'English (Philippines)',
+                            target: 3
+                          },
+                          {
+                            key: 'Typography Scale',
+                            val: `${textSizeLabelMap[prefs.textSize] || 'Standard'} Scale`,
+                            target: 4
+                          },
+                          {
+                            key: 'Comfort & Data',
+                            val: activeComfortControls.length > 0 ? activeComfortControls.join(' · ') : 'Default',
+                            target: 5
+                          }
+                        ].map((row) => (
+                          <div className="onboarding-summary-item" key={row.key}>
+                            <div className="onboarding-summary-stack">
+                              <span className="onboarding-summary-key">{row.key}</span>
+                              <span className="onboarding-summary-val">{row.val}</span>
+                            </div>
+                            <button
+                              type="button"
+                              className="onboarding-summary-edit-btn"
+                              onClick={() => {
+                                setSlideDirection('prev');
+                                setStep(row.target);
+                              }}
+                            >
+                              Edit
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Right Panel: Mounted ONCE, completely static, zero animation */}
+                {/* Right Column: Live Interactive Preview */}
                 <div className="onboarding-right-panel">
                   {renderLivePreview()}
                 </div>
@@ -1524,7 +1377,7 @@ export default function PersonalizationOnboarding({
             </div>
           )}
 
-          {/* ════ SCREEN 7: COMPLETION SCREEN ════ */}
+          {/* SCREEN 7: COMPLETION */}
           {step === 7 && (
             <div className="onboarding-complete-view">
               <div className="onboarding-complete-ring">
@@ -1536,11 +1389,10 @@ export default function PersonalizationOnboarding({
               </h2>
               <p className="onboarding-complete-sub">
                 {isPreviewMode
-                  ? 'Your setup preview is complete. You can jump back to review any step or close this preview.'
-                  : 'Your workspace preferences are configured and saved. You can update any option anytime under Account Settings.'}
+                  ? 'Your setup preview is complete. Jump back to adjust any option or close this preview.'
+                  : 'Your workspace preferences are ready to apply. You can change any of these anytime under Profile & Settings.'}
               </p>
 
-              {/* Structured Summary Card */}
               <div className="onboarding-complete-summary">
                 <div className="onboarding-complete-summary-grid">
                   <div className="onboarding-complete-cell">
@@ -1559,7 +1411,7 @@ export default function PersonalizationOnboarding({
                       <span>Theme</span>
                     </span>
                     <span className="onboarding-complete-cell-val">
-                      {themeLabelMap[prefs.themePreference] || 'Dark Theme'}
+                      {themeLabelMap[prefs.themePreference] || 'Dark'}
                     </span>
                   </div>
 
@@ -1586,11 +1438,17 @@ export default function PersonalizationOnboarding({
 
                 <div className="onboarding-complete-comfort-bar">
                   <span className="onboarding-complete-cell-label">
-                    <VercelIcon name="shield" size={13} color={activeComfortControls.length > 0 ? '#f59e0b' : '#10b981'} />
+                    <VercelIcon
+                      name="shield"
+                      size={13}
+                      color={activeComfortControls.length > 0 ? '#f59e0b' : '#10b981'}
+                    />
                     <span>Comfort &amp; Data</span>
                   </span>
                   <span className="onboarding-complete-cell-val" style={{ fontSize: '0.8rem' }}>
-                    {activeComfortControls.length > 0 ? activeComfortControls.join(' · ') : 'Default motion, contrast & full media'}
+                    {activeComfortControls.length > 0
+                      ? activeComfortControls.join(' · ')
+                      : 'Default motion, contrast & full media'}
                   </span>
                 </div>
               </div>
@@ -1605,7 +1463,10 @@ export default function PersonalizationOnboarding({
                 <button
                   type="button"
                   className="onboarding-btn onboarding-btn-secondary"
-                  onClick={() => { setSlideDirection('prev'); setStep(6); }}
+                  onClick={() => {
+                    setSlideDirection('prev');
+                    setStep(6);
+                  }}
                   disabled={saving}
                   style={{ padding: '11px 18px' }}
                 >
@@ -1623,24 +1484,23 @@ export default function PersonalizationOnboarding({
                   <span>
                     {saving
                       ? 'Saving Preferences...'
-                      : (isPreviewMode ? 'Done Previewing' : (isOrgUser ? 'Open NGO Dashboard' : 'Open Donor Dashboard'))}
+                      : isPreviewMode
+                        ? 'Done Previewing'
+                        : isOrgUser
+                          ? 'Open NGO Dashboard'
+                          : 'Open Donor Dashboard'}
                   </span>
                   <VercelIcon name="arrow_forward" size={16} />
                 </button>
               </div>
             </div>
           )}
-
         </main>
 
-        {/* ── Footer Navigation Bar (Steps 1 to 6) ── */}
+        {/* Footer Navigation Bar */}
         {step > 0 && step < 7 && (
           <footer className="onboarding-footer">
-            <button
-              type="button"
-              className="onboarding-btn onboarding-btn-secondary"
-              onClick={handleBack}
-            >
+            <button type="button" className="onboarding-btn onboarding-btn-secondary" onClick={handleBack}>
               <VercelIcon name="arrow_back" size={16} />
               <span>Back</span>
             </button>
@@ -1650,7 +1510,9 @@ export default function PersonalizationOnboarding({
                 <button
                   key={dot}
                   type="button"
-                  className={`onboarding-footer-dot ${dot === step ? 'is-active' : dot < step || step === 6 ? 'is-done' : ''}`}
+                  className={`onboarding-footer-dot ${
+                    dot === step ? 'is-active' : dot < step || step === 6 ? 'is-done' : ''
+                  }`}
                   onClick={() => {
                     if (dot !== step) {
                       setSlideDirection(dot > step ? 'next' : 'prev');
@@ -1663,17 +1525,12 @@ export default function PersonalizationOnboarding({
               ))}
             </div>
 
-            <button
-              type="button"
-              className="onboarding-btn onboarding-btn-primary"
-              onClick={handleNext}
-            >
+            <button type="button" className="onboarding-btn onboarding-btn-primary" onClick={handleNext}>
               <span>{step === 6 ? 'Confirm & Finalize' : 'Continue'}</span>
               <VercelIcon name="arrow_forward" size={16} />
             </button>
           </footer>
         )}
-
       </div>
     </div>
   );

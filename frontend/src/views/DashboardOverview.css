@@ -667,29 +667,101 @@
 
 /* ═════════════════════════════════════════════════════════════════════════
    INTERFACE PRESENTATION MODE: SIMPLIFIED MODE ADAPTATION
-   Retains 100% of the authentic BBDRTS identity, layout, and functionality
-   while optimizing content hierarchy, reducing visual friction & elevating CTAs.
+   Keeps 100% of BBDRTS functionality intact (zero hidden tabs or removed actions)
+   while delivering clearer labels, larger comfortable buttons, calmer spacing,
+   and a more approachable everyday reading hierarchy.
    ═════════════════════════════════════════════════════════════════════════ */
-[data-interface-mode="simplified"] .dbo-clean-hero .db-actions .db-btn:first-child {
-  background: var(--accent, #10b981);
-  color: #ffffff;
-  border-color: var(--accent, #10b981);
+[data-interface-mode="simplified"] .ref-nav-item {
+  min-height: 42px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  gap: 11px;
+}
+
+[data-interface-mode="simplified"] .dbo-cmd-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 0.84rem;
+  border-radius: 10px;
+}
+
+[data-interface-mode="simplified"] .dbo-cmd-btn--primary,
+[data-interface-mode="simplified"] .dbo-row-donate-btn {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+  color: #ffffff !important;
   font-weight: 600;
-  box-shadow: 0 1px 4px rgba(16, 185, 129, 0.25);
 }
 
-[data-interface-mode="simplified"] .dbo-metric-card {
-  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+[data-interface-mode="simplified"] .dbo-cmd-btn--primary:hover,
+[data-interface-mode="simplified"] .dbo-row-donate-btn:hover {
+  background: #059669 !important;
+  border-color: #059669 !important;
 }
 
-[data-interface-mode="simplified"] .dbo-metric-caption {
-  font-size: 0.74rem;
-  letter-spacing: -0.01em;
-  opacity: 0.88;
+[data-interface-mode="simplified"] .dbo-bare-stat,
+[data-interface-mode="simplified"] .dbo-org-kpi {
+  padding-top: 20px;
+  padding-bottom: 20px;
 }
 
-[data-interface-mode="simplified"] .dbo-clean-card-body .dbo-card-btn.primary {
-  flex: 1.5;
+[data-interface-mode="simplified"] .dbo-bare-lbl,
+[data-interface-mode="simplified"] .dbo-org-kpi-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+[data-interface-mode="simplified"] .dbo-row-icon-btn.is-labeled {
+  width: auto;
+  padding: 0 11px;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+[data-interface-mode="simplified"] .dbo-simplified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #10b981;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* Spacious 2-column campaign grid in Simplified Mode for calmer scanning */
+[data-interface-mode="simplified"] .campaigns-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 22px !important;
+}
+
+@media (max-width: 860px) {
+  [data-interface-mode="simplified"] .campaigns-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+[data-interface-mode="simplified"] .campaign-card .donate-cta-btn {
+  background: #10b981;
+  border-color: #10b981;
+  color: #ffffff;
+  font-weight: 600;
+  min-height: 40px;
+}
+
+[data-interface-mode="simplified"] .campaign-card .donate-cta-btn:hover:not(:disabled) {
+  background: #059669;
+  border-color: #059669;
+}
+
+[data-interface-mode="simplified"] .campaign-actions-secondary-btns .btn {
+  min-height: 36px;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 

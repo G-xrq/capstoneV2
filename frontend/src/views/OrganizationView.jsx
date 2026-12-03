@@ -2806,7 +2806,7 @@ export default function OrganizationView({
           <div className="ref-sidebar-header-strip">
             <div className="ref-sidebar-brand-group">
               <span className="material-symbols-outlined ref-portal-icon" style={{ color: 'var(--accent, #10b981)' }}>corporate_fare</span>
-              <span className="ref-portal-title">NGO Portal</span>
+              <span className="ref-portal-title">{wt.orgPortal}</span>
             </div>
             <button
               type="button"
@@ -2837,7 +2837,7 @@ export default function OrganizationView({
               title="Fundraising Analytics, Trends & Excel/PDF Reports"
             >
               <span className="material-symbols-outlined">analytics</span>
-              <span>Analytics &amp; Reports</span>
+              <span>{wt.analyticsLabel}</span>
             </button>
 
             <button
@@ -2864,10 +2864,10 @@ export default function OrganizationView({
               id="tour-ngo-tab-ledger"
               className={`ref-nav-item ${activeTab === 'ledger' ? 'active' : ''}`}
               onClick={() => { setActiveTab('ledger'); setMobileSidebarOpen(false); }}
-              title="Donation Ledger"
+              title={wt.donationLedger}
             >
               <span className="material-symbols-outlined">receipt_long</span>
-              <span>Donation Ledger</span>
+              <span>{wt.donationLedger}</span>
               {openOrgDisputesCount > 0 && (
                 <span
                   className="ref-nav-count tab-count"
@@ -2879,41 +2879,37 @@ export default function OrganizationView({
               )}
             </button>
 
-            {interfaceMode !== 'simplified' && (
-              <button
-                id="tour-ngo-tab-radar"
-                className={`ref-nav-item ${activeTab === 'radar-heatmap' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('radar-heatmap'); setMobileSidebarOpen(false); }}
-                title={wt.reliefRadar}
-              >
-                <span className="material-symbols-outlined">radar</span>
-                <span>{wt.reliefRadar}</span>
-              </button>
-            )}
+            <button
+              id="tour-ngo-tab-radar"
+              className={`ref-nav-item ${activeTab === 'radar-heatmap' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('radar-heatmap'); setMobileSidebarOpen(false); }}
+              title={wt.reliefRadar}
+            >
+              <span className="material-symbols-outlined">radar</span>
+              <span>{wt.reliefRadar}</span>
+            </button>
 
-            {interfaceMode !== 'simplified' && (
-              <button
-                id="tour-ngo-tab-all-campaigns"
-                className={`ref-nav-item ${activeTab === 'all-campaigns' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('all-campaigns'); setMobileSidebarOpen(false); }}
-                title={wt.allOrgCampaigns}
-              >
-                <span className="material-symbols-outlined">public</span>
-                <span>{wt.allOrgCampaigns}</span>
-              </button>
-            )}
+            <button
+              id="tour-ngo-tab-all-campaigns"
+              className={`ref-nav-item ${activeTab === 'all-campaigns' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('all-campaigns'); setMobileSidebarOpen(false); }}
+              title={wt.allOrgCampaigns}
+            >
+              <span className="material-symbols-outlined">public</span>
+              <span>{wt.allOrgCampaigns}</span>
+            </button>
 
             <button
               id="tour-ngo-tab-sec"
               className={`ref-nav-item ${activeTab === 'sec-kyc' ? 'active' : ''}`}
               onClick={() => { fetchKycData(); setActiveTab('sec-kyc'); setMobileSidebarOpen(false); }}
-              title="SEC Accreditation & KYC"
+              title={wt.secAccreditation}
             >
               <span className="material-symbols-outlined">verified_user</span>
-              <span>SEC Accreditation & KYC</span>
+              <span>{wt.secAccreditation}</span>
               {(currentUser?.verification_status !== 'Approved' && kycStatusData?.Verification_Status !== 'Approved') && (
                 <span className="ref-nav-count" style={{ marginLeft: 'auto', background: 'rgba(234, 179, 8, 0.2)', color: '#facc15', border: '1px solid rgba(234, 179, 8, 0.4)', borderRadius: '4px', fontSize: '0.62rem', fontWeight: 800, padding: '1px 5px' }}>
-                  Required
+                  {wt.requiredTag}
                 </span>
               )}
             </button>
@@ -2973,10 +2969,16 @@ export default function OrganizationView({
                   <h2 className="admin-page-title">
                     <span className="material-symbols-outlined icon" style={{ color: 'var(--text-primary)' }}>space_dashboard</span>
                     <span>{wt.orgOverviewTitle}</span>
+                    {interfaceMode === 'simplified' && (
+                      <span className="dbo-simplified-badge">
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>auto_awesome</span>
+                        <span>{wt.modeSimplified}</span>
+                      </span>
+                    )}
                     <PageGuideButton guideKey="ngo.dashboard" />
                   </h2>
                   <p className="admin-page-sub">
-                    {wt.orgOverviewSub}
+                    {interfaceMode === 'simplified' ? wt.orgOverviewSubSimple : wt.orgOverviewSub}
                   </p>
                 </div>
               </div>
@@ -3009,7 +3011,7 @@ export default function OrganizationView({
                         title="Customize organization cover banner in Profile & Settings"
                       >
                         <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>photo_camera</span>
-                        <span>Edit Banner</span>
+                        <span>{wt.editBanner}</span>
                       </button>
                     </div>
                   );
@@ -3041,7 +3043,7 @@ export default function OrganizationView({
                           )}
                           <span className={`dbo-org-status-chip ${isSecApproved ? 'is-verified' : 'is-pending'}`}>
                             <span className="dbo-org-status-dot" aria-hidden="true" />
-                            <span>{isSecApproved ? 'Verified NGO' : 'KYC Pending'}</span>
+                            <span>{isSecApproved ? wt.verifiedNgo : wt.kycPending}</span>
                           </span>
                           {(() => {
                             const myTrust = (myCampaigns || []).find((c) => c?.orgTrustLevel)?.orgTrustLevel || null;
@@ -3050,8 +3052,8 @@ export default function OrganizationView({
                         </div>
                         <p className="dbo-hero-sub dbo-org-subtitle">
                           {isSecApproved
-                            ? 'SEC-accredited relief operations notarized gaslessly on Ethereum Sepolia.'
-                            : 'Complete SEC accreditation to unlock verified relief campaign deployment.'}
+                            ? (interfaceMode === 'simplified' ? wt.orgHeroSubSimple : wt.orgHeroSub)
+                            : wt.orgHeroSubPending}
                         </p>
                       </div>
                     </div>
@@ -3074,21 +3076,22 @@ export default function OrganizationView({
                         title="View fundraising analytics and export reports"
                       >
                         <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>analytics</span>
-                        <span>Analytics</span>
+                        <span>{wt.analyticsLabel}</span>
                       </button>
 
-                      {interfaceMode !== 'simplified' && (
-                        <a
-                          href="https://sepolia.etherscan.io"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="dbo-cmd-btn dbo-org-btn-ghost"
-                          title="View Sepolia network explorer"
-                        >
-                          <span>{wt.publicLedger}</span>
-                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>north_east</span>
-                        </a>
-                      )}
+                      <a
+                        href="https://sepolia.etherscan.io"
+                        target="_blank"
+                        rel="noreferrer"
+                        className={interfaceMode === 'simplified' ? 'dbo-cmd-btn dbo-org-btn' : 'dbo-cmd-btn dbo-org-btn-ghost'}
+                        title="View Sepolia network explorer"
+                      >
+                        {interfaceMode === 'simplified' && (
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
+                        )}
+                        <span>{interfaceMode === 'simplified' ? wt.publicProof : wt.publicLedger}</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>north_east</span>
+                      </a>
                     </div>
                   </div>
 
@@ -3100,8 +3103,8 @@ export default function OrganizationView({
                           verified_user
                         </span>
                         <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)' }}>
-                          <strong>SEC Accreditation Pending:</strong>{' '}
-                          Submit your SEC registration, signatory IDs, and certificate to unlock relief campaign deployment.
+                          <strong>{wt.secPendingTitle}</strong>{' '}
+                          {wt.secPendingDesc}
                         </div>
                       </div>
                       <button
@@ -3110,7 +3113,7 @@ export default function OrganizationView({
                         onClick={() => { fetchKycData(); setActiveTab('sec-kyc'); }}
                         style={{ height: '30px', padding: '0 12px', fontSize: '0.74rem', flexShrink: 0 }}
                       >
-                        <span>Complete Verification</span>
+                        <span>{wt.completeVerification}</span>
                         <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
                       </button>
                     </div>
@@ -3128,13 +3131,13 @@ export default function OrganizationView({
                     <span className="dbo-org-kpi-head">
                       <span className="dbo-org-kpi-label">
                         <span className="material-symbols-outlined dbo-org-kpi-icon" aria-hidden="true">payments</span>
-                        <span>Total Aid Mobilized</span>
+                        <span>{wt.kpiTotalMobilized}</span>
                       </span>
                       <span className="material-symbols-outlined dbo-org-kpi-arrow" aria-hidden="true">north_east</span>
                     </span>
                     <LiveCounter value={totalRaisedPhp} prefix="₱" duration={1050} className="dbo-org-kpi-val" />
                     <span className="dbo-org-kpi-sub">
-                      {totalTargetPhp > 0 ? `${overallFundingPct}% of combined relief goals` : 'Verified on-chain volume'}
+                      {totalTargetPhp > 0 ? `${overallFundingPct}% ${wt.kpiCombinedGoals}` : wt.kpiVerifiedVolume}
                     </span>
                   </button>
 
@@ -3147,16 +3150,16 @@ export default function OrganizationView({
                     <span className="dbo-org-kpi-head">
                       <span className="dbo-org-kpi-label">
                         <span className="material-symbols-outlined dbo-org-kpi-icon" aria-hidden="true">rocket_launch</span>
-                        <span>Relief Campaigns</span>
+                        <span>{wt.kpiReliefCampaigns}</span>
                       </span>
                       <span className="material-symbols-outlined dbo-org-kpi-arrow" aria-hidden="true">north_east</span>
                     </span>
                     <LiveCounter value={myCampaigns.length} duration={850} className="dbo-org-kpi-val" />
                     <span className="dbo-org-kpi-sub dbo-org-kpi-sub--split">
                       <span className="dbo-org-kpi-live-dot" aria-hidden="true" />
-                      <span>{activeOpsCount} active</span>
+                      <span>{activeOpsCount} {wt.activeBadge.toLowerCase()}</span>
                       <span className="dbo-org-kpi-sep" aria-hidden="true">·</span>
-                      <span>{concludedOpsCount} concluded</span>
+                      <span>{concludedOpsCount} {wt.concludedBadge.toLowerCase()}</span>
                     </span>
                   </button>
 
@@ -3169,12 +3172,14 @@ export default function OrganizationView({
                     <span className="dbo-org-kpi-head">
                       <span className="dbo-org-kpi-label">
                         <span className="material-symbols-outlined dbo-org-kpi-icon" aria-hidden="true">receipt_long</span>
-                        <span>Donations Received</span>
+                        <span>{wt.kpiDonationsReceived}</span>
                       </span>
                       <span className="material-symbols-outlined dbo-org-kpi-arrow" aria-hidden="true">north_east</span>
                     </span>
                     <LiveCounter value={donationsCount} duration={850} className="dbo-org-kpi-val" />
-                    <span className="dbo-org-kpi-sub">Immutable ledger receipts</span>
+                    <span className="dbo-org-kpi-sub">
+                      {interfaceMode === 'simplified' ? wt.kpiVerifiedReceiptsSub : wt.kpiImmutableReceipts}
+                    </span>
                   </button>
 
                   <button
@@ -3188,16 +3193,16 @@ export default function OrganizationView({
                         <span className="material-symbols-outlined dbo-org-kpi-icon" aria-hidden="true">
                           {isSecApproved ? 'verified_user' : 'hourglass_top'}
                         </span>
-                        <span>SEC Legal Standing</span>
+                        <span>{wt.kpiSecStanding}</span>
                       </span>
                       <span className="material-symbols-outlined dbo-org-kpi-arrow" aria-hidden="true">north_east</span>
                     </span>
                     <span className={`dbo-org-kpi-val dbo-org-kpi-val--status ${isSecApproved ? 'is-approved' : 'is-pending'}`}>
                       <span className="dbo-org-kpi-status-dot" aria-hidden="true" />
-                      <span>{isSecApproved ? 'Accredited' : 'Pending'}</span>
+                      <span>{isSecApproved ? wt.kpiAccredited : wt.kpiPending}</span>
                     </span>
                     <span className="dbo-org-kpi-sub">
-                      {isSecApproved ? 'Active SEC & KYC registry' : 'Submit docs to unlock'}
+                      {isSecApproved ? wt.kpiActiveSecRegistry : wt.kpiSubmitDocs}
                     </span>
                   </button>
                 </div>
@@ -3209,11 +3214,11 @@ export default function OrganizationView({
                 <div className="dbo-workspace-col">
                   <div className="dbo-section-bar">
                     <div className="dbo-section-title-group">
-                      <h2 className="dbo-section-title">Deployed Operations</h2>
+                      <h2 className="dbo-section-title">{wt.deployedOperations}</h2>
                       <span className="dbo-count-pill">{myCampaigns.length}</span>
                     </div>
                     <button type="button" className="dbo-clean-link" onClick={() => setActiveTab('my-campaigns')}>
-                      <span>Manage all</span>
+                      <span>{wt.manageAll}</span>
                       <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>arrow_forward</span>
                     </button>
                   </div>
@@ -3221,20 +3226,20 @@ export default function OrganizationView({
                   {fetchingCampaigns && myCampaigns.length === 0 ? (
                     <div className="db-empty-state">
                       <div className="spinner spinner-light" style={{ width: 24, height: 24, margin: '0 auto 10px' }} />
-                      <div className="db-empty-title">Reading relief operations…</div>
+                      <div className="db-empty-title">{wt.readingOperations}</div>
                     </div>
                   ) : sortedOps.length === 0 ? (
                     <div className="db-empty-state">
                       <div className="db-empty-icon"><span className="material-symbols-outlined">rocket_launch</span></div>
-                      <div className="db-empty-title">No relief operations deployed yet</div>
-                      <div className="db-empty-desc">Launch your first campaign to accept verified GCash, Maya, and bank contributions.</div>
+                      <div className="db-empty-title">{wt.noOpsYet}</div>
+                      <div className="db-empty-desc">{wt.noOpsYetSub}</div>
                       <button
                         type="button"
                         className="dbo-row-donate-btn"
                         style={{ display: 'inline-flex', margin: '12px auto 0' }}
                         onClick={() => setActiveTab('create')}
                       >
-                        <span>Deploy First Campaign</span>
+                        <span>{wt.deployFirstCampaign}</span>
                         <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
                       </button>
                     </div>
@@ -3281,16 +3286,17 @@ export default function OrganizationView({
                               </div>
 
                               <div className="dbo-spotlight-footer">
-                                <span className="dbo-org-label">{camp.isActive ? 'Active operation' : 'Concluded operation'}</span>
+                                <span className="dbo-org-label">{camp.isActive ? wt.activeOperation : wt.concludedOperation}</span>
                                 <div className="dbo-appeal-row-actions">
                                   <button
                                     type="button"
-                                    className="dbo-row-icon-btn"
+                                    className={`dbo-row-icon-btn ${interfaceMode === 'simplified' ? 'is-labeled' : ''}`}
                                     onClick={() => setActiveTab('ledger')}
-                                    title="Inspect campaign receipts in ledger"
-                                    aria-label="Inspect ledger"
+                                    title={wt.openLedger}
+                                    aria-label={wt.openLedger}
                                   >
                                     <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
+                                    {interfaceMode === 'simplified' && <span>{wt.openLedger}</span>}
                                   </button>
                                   <button
                                     type="button"
@@ -3300,7 +3306,7 @@ export default function OrganizationView({
                                       setSearchQueryMy(camp.title || '');
                                     }}
                                   >
-                                    <span>Manage</span>
+                                    <span>{wt.manage}</span>
                                     <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
                                   </button>
                                 </div>
@@ -3350,12 +3356,13 @@ export default function OrganizationView({
                                     <div className="dbo-appeal-row-actions">
                                       <button
                                         type="button"
-                                        className="dbo-row-icon-btn"
+                                        className={`dbo-row-icon-btn ${interfaceMode === 'simplified' ? 'is-labeled' : ''}`}
                                         onClick={() => setActiveTab('ledger')}
-                                        title="View ledger"
-                                        aria-label="View ledger"
+                                        title={wt.openLedger}
+                                        aria-label={wt.openLedger}
                                       >
                                         <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>receipt_long</span>
+                                        {interfaceMode === 'simplified' && <span>{wt.openLedger}</span>}
                                       </button>
                                       <button
                                         type="button"
@@ -3365,7 +3372,7 @@ export default function OrganizationView({
                                           setSearchQueryMy(camp.title || '');
                                         }}
                                       >
-                                        <span>Manage</span>
+                                        <span>{wt.manage}</span>
                                         <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
                                       </button>
                                     </div>
@@ -3384,11 +3391,11 @@ export default function OrganizationView({
                 <div className="dbo-workspace-col">
                   <div className="dbo-section-bar">
                     <div className="dbo-section-title-group">
-                      <h2 className="dbo-section-title">Recent Inbound Aid</h2>
+                      <h2 className="dbo-section-title">{wt.recentInboundAid}</h2>
                       {donationsCount > 0 && <span className="dbo-count-pill">{donationsCount}</span>}
                     </div>
                     <button type="button" className="dbo-clean-link" onClick={() => setActiveTab('ledger')}>
-                      <span>Open ledger</span>
+                      <span>{wt.openLedger}</span>
                       <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>arrow_forward</span>
                     </button>
                   </div>
@@ -3396,9 +3403,9 @@ export default function OrganizationView({
                   <div className="dbo-ledger-card">
                     {donationsCount === 0 ? (
                       <div style={{ padding: '28px 20px', textAlign: 'center' }}>
-                        <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>No inbound donations recorded yet</div>
+                        <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>{wt.noInboundYet}</div>
                         <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', margin: '6px 0 0', lineHeight: 1.5 }}>
-                          Verified GCash, Maya, and Bank contributions to your relief drives will appear here in real time.
+                          {wt.noInboundYetSub}
                         </p>
                       </div>
                     ) : (
@@ -3825,7 +3832,7 @@ export default function OrganizationView({
               <div className="admin-page-title-wrap">
                 <h2 className="admin-page-title">
                   <span className="material-symbols-outlined icon" style={{ color: 'var(--text-primary)' }}>campaign</span>
-                  <span>My Campaigns</span>
+                  <span>{wt.myCampaigns}</span>
                   <PageGuideButton guideKey="ngo.myCampaigns" />
                 </h2>
                 <p className="admin-page-sub">
@@ -4165,7 +4172,7 @@ export default function OrganizationView({
               <div className="admin-page-title-wrap">
                 <h2 className="admin-page-title">
                   <span className="material-symbols-outlined icon" style={{ color: 'var(--text-primary)' }}>rocket_launch</span>
-                  <span>Create Campaign</span>
+                  <span>{wt.deployCampaign}</span>
                   <PageGuideButton guideKey="ngo.create" />
                 </h2>
                 <p className="admin-page-sub">
@@ -6041,7 +6048,7 @@ export default function OrganizationView({
               <div className="admin-page-title-wrap">
                 <h2 className="admin-page-title">
                   <span className="material-symbols-outlined icon" style={{ color: 'var(--text-primary)' }}>receipt_long</span>
-                  <span>Donation Ledger</span>
+                  <span>{wt.donationLedger}</span>
                   <PageGuideButton guideKey="ngo.ledger" />
                 </h2>
                 <p className="admin-page-sub">
@@ -7497,7 +7504,7 @@ export default function OrganizationView({
                 <div className="admin-page-title-wrap">
                   <h2 className="admin-page-title">
                     <span className="material-symbols-outlined icon" style={{ color: 'var(--text-primary)' }}>verified_user</span>
-                    <span>SEC Accreditation &amp; KYC</span>
+                    <span>{wt.secAccreditation}</span>
                     <PageGuideButton guideKey="ngo.secKyc" />
                   </h2>
                   <p className="admin-page-sub">

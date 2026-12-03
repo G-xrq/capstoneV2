@@ -2321,9 +2321,9 @@ export default function SettingsPanel({
           <div className="vs-card">
             <div className="vs-card-head">
               <div>
-                <h4 className="vs-card-title">Appearance &amp; Interface</h4>
+                <h4 className="vs-card-title">{wt.appearanceInterfaceTitle}</h4>
                 <p className="vs-card-desc">
-                  Customize theme, dashboard density, text scaling, and display language. Saved automatically.
+                  {wt.appearanceInterfaceDesc}
                 </p>
               </div>
             </div>
@@ -2332,16 +2332,16 @@ export default function SettingsPanel({
             <div className="vs-section-block">
               <div className="vs-section-label-row">
                 <div>
-                  <div className="vs-section-label">Theme</div>
-                  <div className="vs-section-hint">Select how BBDRTS renders across your workspace.</div>
+                  <div className="vs-section-label">{wt.themeLabel}</div>
+                  <div className="vs-section-hint">{wt.themeHint}</div>
                 </div>
               </div>
 
               <div className="vs-theme-grid">
                 {[
-                  { id: 'light', title: 'Light', desc: 'Crisp white canvas', previewClass: 'is-light' },
-                  { id: 'dark', title: 'Dark', desc: 'Pitch-black Vercel Geist', previewClass: 'is-dark' },
-                  { id: 'system', title: wt.systemPreference || 'System', desc: 'Match OS appearance', previewClass: 'is-system' }
+                  { id: 'light', title: wt.themeLight, desc: wt.themeLightDesc, previewClass: 'is-light' },
+                  { id: 'dark', title: wt.themeDark, desc: wt.themeDarkDesc, previewClass: 'is-dark' },
+                  { id: 'system', title: wt.systemPreference, desc: wt.systemPreferenceDesc, previewClass: 'is-system' }
                 ].map((opt) => {
                   const isActive = activeThemeChoice === opt.id;
                   return (
@@ -2381,8 +2381,8 @@ export default function SettingsPanel({
             <div className="vs-section-block">
               <div className="vs-section-label-row">
                 <div>
-                  <div className="vs-section-label">Interface Density</div>
-                  <div className="vs-section-hint">Choose full telemetry or a streamlined plain-language view.</div>
+                  <div className="vs-section-label">{wt.interfaceModeLabel}</div>
+                  <div className="vs-section-hint">{wt.interfaceModeHint}</div>
                 </div>
               </div>
 
@@ -2396,11 +2396,11 @@ export default function SettingsPanel({
                   }}
                 >
                   <div className="vs-mode-top">
-                    <span className="vs-mode-title">Standard</span>
+                    <span className="vs-mode-title">{wt.modeStandard}</span>
                     <span className={`vs-radio-dot ${interfaceMode === 'standard' ? 'is-on' : ''}`} />
                   </div>
                   <p className="vs-mode-desc">
-                    Full telemetry, on-chain contract hashes, analytics charts, and detailed ledger views.
+                    {wt.modeStandardDesc}
                   </p>
                 </button>
 
@@ -2409,15 +2409,15 @@ export default function SettingsPanel({
                   className={`vs-mode-card ${interfaceMode === 'simplified' ? 'active' : ''}`}
                   onClick={() => {
                     if (setInterfaceMode) setInterfaceMode('simplified');
-                    showSuccess('Simplified Mode enabled with streamlined presentation.', 'Interface Updated');
+                    showSuccess('Simplified Mode enabled — all features remain active with clearer labels & spacing.', 'Interface Updated');
                   }}
                 >
                   <div className="vs-mode-top">
-                    <span className="vs-mode-title">Simplified</span>
+                    <span className="vs-mode-title">{wt.modeSimplified}</span>
                     <span className={`vs-radio-dot ${interfaceMode === 'simplified' ? 'is-on' : ''}`} />
                   </div>
                   <p className="vs-mode-desc">
-                    Plain-language summaries, calmer visual hierarchy, and prominent primary actions.
+                    {wt.modeSimplifiedDesc}
                   </p>
                 </button>
               </div>
@@ -2426,8 +2426,8 @@ export default function SettingsPanel({
             {/* Section C: Typography Scale (Inline Segmented Control) */}
             <div className="vs-section-block vs-inline-control-row">
               <div>
-                <div className="vs-section-label">Text Size</div>
-                <div className="vs-section-hint">Scale typography across dashboards, tables, and dialogs.</div>
+                <div className="vs-section-label">{wt.textSizeLabel}</div>
+                <div className="vs-section-hint">{wt.textSizeHint}</div>
               </div>
               <div className="vs-seg-group" role="radiogroup" aria-label="Text size">
                 {TEXT_SIZE_OPTIONS.map((opt) => (
@@ -2449,8 +2449,8 @@ export default function SettingsPanel({
             {/* Section D: Language (Inline Segmented Control) */}
             <div className="vs-section-block vs-inline-control-row">
               <div>
-                <div className="vs-section-label">{wt.platformLanguageTitle || 'Language'}</div>
-                <div className="vs-section-hint">Switch interface terminology across supported Philippine languages.</div>
+                <div className="vs-section-label">{wt.platformLanguageTitle}</div>
+                <div className="vs-section-hint">{wt.platformLanguageDesc}</div>
               </div>
               <div className="vs-seg-group" role="radiogroup" aria-label="Language">
                 {[

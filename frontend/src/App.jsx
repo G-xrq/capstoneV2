@@ -1195,6 +1195,8 @@ export default function App() {
           setShowSettingsModal={setShowSettingsModal}
           theme={theme}
           toggleTheme={toggleTheme}
+          language={isDashboardViewActive ? language : 'en'}
+          interfaceMode={isDashboardViewActive ? interfaceMode : 'standard'}
           onOpenNgoProfile={(id) => setSelectedNgoForProfile(id || 3)}
         />
       )}

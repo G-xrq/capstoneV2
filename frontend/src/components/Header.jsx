@@ -6,6 +6,7 @@ import LiveTrackerModal from './LiveTrackerModal.jsx';
 import BbdrtsLogo from './BbdrtsLogo.jsx';
 import { contractAddress } from '../contractConfig';
 import { useToast } from '../context/ToastContext';
+import { getWorkspaceStrings } from '../data/workspaceTranslations';
 import './Header.css';
 
 export default function Header({
@@ -20,9 +21,13 @@ export default function Header({
   setShowSettingsModal,
   theme,
   toggleTheme,
+  language = 'en',
+  interfaceMode = 'standard',
   onOpenNgoProfile
 }) {
   const { showSuccess } = useToast();
+  const wt = getWorkspaceStrings(dbUser ? language : 'en');
+  const isSimplified = Boolean(dbUser) && interfaceMode === 'simplified';
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -540,7 +545,7 @@ export default function Header({
               aria-label="Open Live Donation Tracker"
             >
               <span className="bbdrts-live-beacon" />
-              <span>Live</span>
+              <span>{dbUser ? wt.liveStatus : 'Live'}</span>
             </button>
 
             {/* Quick Theme Switcher */}
@@ -664,7 +669,9 @@ export default function Header({
                     <div className="bbdrts-dropdown-wallet-box">
                       <div className="bbdrts-dropdown-wallet-status">
                         <span className="bbdrts-status-dot-pulse" />
-                        <span className="bbdrts-dropdown-net-name">Gasless Sepolia Audit</span>
+                        <span className="bbdrts-dropdown-net-name">
+                          {isSimplified ? wt.headerGaslessSimple : wt.headerGaslessAudit}
+                        </span>
                         <span className="bbdrts-dropdown-chain-tag">11155111</span>
                       </div>
                       <div className="bbdrts-dropdown-addr-row">
@@ -705,12 +712,12 @@ export default function Header({
                     <div className="bbdrts-dropdown-links">
                       <a href="#" className="bbdrts-dropdown-link" onClick={(e) => { e.preventDefault(); setShowSettingsModal(true); setIsProfileOpen(false); }}>
                         <span className="material-symbols-outlined bbdrts-dropdown-item-icon">manage_accounts</span>
-                        <span>Profile & Settings</span>
+                        <span>{wt.profileSettings}</span>
                       </a>
 
                       <a href="#" className="bbdrts-dropdown-link" onClick={(e) => { e.preventDefault(); setShowLiveTrackerModal(true); setIsProfileOpen(false); }}>
                         <span className="material-symbols-outlined bbdrts-dropdown-item-icon" style={{ color: '#10b981' }}>sensors</span>
-                        <span>Live Donations</span>
+                        <span>{wt.headerLiveDonations}</span>
                       </a>
 
                       {(roleLabel === 'NGO' || roleLabel === 'ORGANIZATION') && (
@@ -724,20 +731,20 @@ export default function Header({
                           }}
                         >
                           <span className="material-symbols-outlined bbdrts-dropdown-item-icon">corporate_fare</span>
-                          <span>Organization Profile</span>
+                          <span>{wt.headerOrgProfile}</span>
                         </a>
                       )}
 
                       <a href={`https://sepolia.etherscan.io/address/${contractAddress}`} target="_blank" rel="noopener noreferrer" className="bbdrts-dropdown-link">
                         <span className="material-symbols-outlined bbdrts-dropdown-item-icon">receipt_long</span>
-                        <span>Sepolia Etherscan ↗</span>
+                        <span>{isSimplified ? wt.publicProof : wt.headerSepoliaEtherscan} ↗</span>
                       </a>
 
                       <div className="bbdrts-dropdown-divider" />
 
                       <a href="#" className="bbdrts-dropdown-link logout" onClick={(e) => { e.preventDefault(); handleLogout(); setIsProfileOpen(false); }}>
                         <span className="material-symbols-outlined bbdrts-dropdown-item-icon">logout</span>
-                        <span>Log Out</span>
+                        <span>{wt.headerLogOut}</span>
                       </a>
                     </div>
                   </div>

@@ -1128,29 +1128,25 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
               <span>{wt.exploreCampaigns}</span>
             </button>
 
-            {interfaceMode !== 'simplified' && (
-              <button 
-                id="tour-donor-tab-radar"
-                className={`ref-nav-item ${activeTab === 'radar-heatmap' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('radar-heatmap'); setMobileSidebarOpen(false); }}
-                title={wt.reliefRadar}
-              >
-                <span className="material-symbols-outlined">radar</span>
-                <span>{wt.reliefRadar}</span>
-              </button>
-            )}
+            <button 
+              id="tour-donor-tab-radar"
+              className={`ref-nav-item ${activeTab === 'radar-heatmap' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('radar-heatmap'); setMobileSidebarOpen(false); }}
+              title={wt.reliefRadar}
+            >
+              <span className="material-symbols-outlined">radar</span>
+              <span>{wt.reliefRadar}</span>
+            </button>
 
-            {interfaceMode !== 'simplified' && (
-              <button 
-                id="tour-donor-tab-donations"
-                className={`ref-nav-item ${activeTab === 'my-donations' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('my-donations'); setMobileSidebarOpen(false); }}
-                title={wt.myContributions}
-              >
-                <span className="material-symbols-outlined">receipt_long</span>
-                <span>{wt.myContributions}</span>
-              </button>
-            )}
+            <button 
+              id="tour-donor-tab-donations"
+              className={`ref-nav-item ${activeTab === 'my-donations' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('my-donations'); setMobileSidebarOpen(false); }}
+              title={wt.myContributions}
+            >
+              <span className="material-symbols-outlined">receipt_long</span>
+              <span>{wt.myContributions}</span>
+            </button>
 
             <button 
               id="tour-donor-tab-settings"
@@ -1192,10 +1188,16 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                   <h2 className="admin-page-title">
                     <span className="material-symbols-outlined icon" style={{ color: 'var(--text-primary)' }}>space_dashboard</span>
                     <span>{wt.dashboardOverview}</span>
+                    {interfaceMode === 'simplified' && (
+                      <span className="dbo-simplified-badge">
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>auto_awesome</span>
+                        <span>{wt.modeSimplified}</span>
+                      </span>
+                    )}
                     <PageGuideButton guideKey="donor.dashboard" />
                   </h2>
                   <p className="admin-page-sub">
-                    {wt.donorOverviewSub}
+                    {interfaceMode === 'simplified' ? wt.donorOverviewSubSimple : wt.donorOverviewSub}
                   </p>
                 </div>
               </div>
@@ -1229,7 +1231,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           </span>
                         </div>
                         <p className="dbo-hero-sub">
-                          Verified PHP relief contributions anchored gaslessly on Ethereum Sepolia.
+                          {interfaceMode === 'simplified' ? wt.donorHeroSubSimple : wt.donorHeroSub}
                         </p>
                       </div>
                     </div>
@@ -1245,30 +1247,29 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                         <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
                       </button>
 
-                      {interfaceMode !== 'simplified' && (
-                        <button
-                          type="button"
-                          className="dbo-cmd-btn"
-                          onClick={() => setActiveTab('radar-heatmap')}
-                          title="Inspect Philippine disaster relief radar"
-                        >
-                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>map</span>
-                          <span>{wt.exploreMap}</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="dbo-cmd-btn"
+                        onClick={() => setActiveTab('radar-heatmap')}
+                        title="Inspect Philippine disaster relief radar"
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>map</span>
+                        <span>{wt.exploreMap}</span>
+                      </button>
 
-                      {interfaceMode !== 'simplified' && (
-                        <a
-                          href="https://sepolia.etherscan.io"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="dbo-cmd-ghost"
-                          title="View Sepolia network explorer"
-                        >
-                          <span>{wt.publicLedger}</span>
-                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>north_east</span>
-                        </a>
-                      )}
+                      <a
+                        href="https://sepolia.etherscan.io"
+                        target="_blank"
+                        rel="noreferrer"
+                        className={interfaceMode === 'simplified' ? 'dbo-cmd-btn' : 'dbo-cmd-ghost'}
+                        title="View Sepolia network explorer"
+                      >
+                        {interfaceMode === 'simplified' && (
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
+                        )}
+                        <span>{interfaceMode === 'simplified' ? wt.publicProof : wt.publicLedger}</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>north_east</span>
+                      </a>
                     </div>
                   </div>
 
@@ -1279,9 +1280,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           pending_actions
                         </span>
                         <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)' }}>
-                          <strong>Unfinished Direct-QR Donation ({pendingIntents[0].trackingCode}):</strong>{' '}
-                          You started a <strong>₱{Number(pendingIntents[0].amountPhp || 0).toLocaleString('en-US')}</strong> {pendingIntents[0].paymentMethod} transfer to{' '}
-                          <strong>{pendingIntents[0].campaignTitle}</strong> without uploading a receipt.
+                          <strong>{wt.pendingQrTitle} ({pendingIntents[0].trackingCode}):</strong>{' '}
+                          <strong>₱{Number(pendingIntents[0].amountPhp || 0).toLocaleString('en-US')}</strong> · {pendingIntents[0].paymentMethod} ·{' '}
+                          <strong>{pendingIntents[0].campaignTitle}</strong>
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
@@ -1291,7 +1292,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           onClick={() => setActiveTab('campaigns')}
                           style={{ height: '30px', padding: '0 12px', fontSize: '0.74rem' }}
                         >
-                          Upload Receipt
+                          {wt.uploadReceipt}
                         </button>
                         <button
                           type="button"
@@ -1299,15 +1300,15 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           onClick={() => handleDismissPendingIntent(pendingIntents[0].intentId)}
                           style={{ height: '30px', padding: '0 10px', fontSize: '0.74rem' }}
                         >
-                          I didn&apos;t pay
+                          {wt.didNotPay}
                         </button>
                       </div>
                     </div>
                   )}
 
-                  {/* Bare Hairline Stat Strip with Left Icons + Donor Tier Badge */}
+                  {/* Bare Hairline Stat Strip with Left Icons (All 4 Metrics Preserved in Both Modes) */}
                   <div
-                    className={`dbo-bare-stats ${interfaceMode === 'simplified' ? 'cols-3' : 'cols-4'}`}
+                    className="dbo-bare-stats cols-4"
                     id="tour-donor-metrics"
                   >
                     <button
@@ -1367,27 +1368,27 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       <span className="dbo-bare-text">
                         <LiveCounter value={estimatedFamiliesAided} prefix={estimatedFamiliesAided > 0 ? '~' : ''} duration={950} className="dbo-bare-val" />
                         <span className="dbo-bare-lbl">
-                          {interfaceMode === 'simplified' ? 'People & Families Aided' : 'Families Reached'}
+                          {interfaceMode === 'simplified' ? wt.metricFamiliesReachedSimple : wt.metricFamiliesReached}
                         </span>
                       </span>
                     </div>
 
-                    {interfaceMode !== 'simplified' && (
-                      <button
-                        type="button"
-                        className="dbo-bare-stat clickable"
-                        onClick={() => setActiveTab('my-donations')}
-                        title="View your notarized donation receipts"
-                      >
-                        <span className="dbo-bare-icon-box" aria-hidden="true">
-                          <span className="material-symbols-outlined">verified</span>
+                    <button
+                      type="button"
+                      className="dbo-bare-stat clickable"
+                      onClick={() => setActiveTab('my-donations')}
+                      title="View your notarized donation receipts"
+                    >
+                      <span className="dbo-bare-icon-box" aria-hidden="true">
+                        <span className="material-symbols-outlined">verified</span>
+                      </span>
+                      <span className="dbo-bare-text">
+                        <LiveCounter value={donorReceiptsCount} duration={900} className="dbo-bare-val" />
+                        <span className="dbo-bare-lbl">
+                          {interfaceMode === 'simplified' ? wt.metricVerifiedRecordsSimple : wt.metricVerifiedRecords}
                         </span>
-                        <span className="dbo-bare-text">
-                          <LiveCounter value={donorReceiptsCount} duration={900} className="dbo-bare-val" />
-                          <span className="dbo-bare-lbl">Verified Receipts</span>
-                        </span>
-                      </button>
-                    )}
+                      </span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1415,8 +1416,8 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                   ) : (!campaigns || campaigns.length === 0) ? (
                     <div className="db-empty-state">
                       <div className="db-empty-icon"><span className="material-symbols-outlined">inbox</span></div>
-                      <div className="db-empty-title">No active campaigns on the ledger yet</div>
-                      <div className="db-empty-desc">Check back soon for upcoming humanitarian relief missions.</div>
+                      <div className="db-empty-title">{wt.noActiveCampaigns}</div>
+                      <div className="db-empty-desc">{wt.noActiveCampaignsSub}</div>
                     </div>
                   ) : (
                     <div className="dbo-bento-appeals">
@@ -1449,7 +1450,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                   }}
                                 >
                                   <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>image</span>
-                                  <span>Load Photo</span>
+                                  <span>{wt.loadPhoto}</span>
                                 </button>
                               )}
                             </div>
@@ -1457,7 +1458,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                             <div className="dbo-spotlight-body">
                               <div className="dbo-appeal-meta-pills">
                                 <span className="dbo-cat-chip">{catInfo.label}</span>
-                                {isCritical && <span className="dbo-cat-chip urgent">Critical</span>}
+                                {isCritical && <span className="dbo-cat-chip urgent">{wt.criticalBadge}</span>}
                                 <span className="dbo-loc-text">{cover.locationTag || 'Philippines'}</span>
                               </div>
 
@@ -1478,17 +1479,16 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                               <div className="dbo-spotlight-footer">
                                 <span className="dbo-org-label">{getOrgDisplayName(camp)}</span>
                                 <div className="dbo-appeal-row-actions">
-                                  {interfaceMode !== 'simplified' && (
-                                    <button
-                                      type="button"
-                                      className="dbo-row-icon-btn"
-                                      onClick={() => setSelectedCampaignForProof(camp)}
-                                      title={wt.detailsMap}
-                                      aria-label={wt.detailsMap}
-                                    >
-                                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>map</span>
-                                    </button>
-                                  )}
+                                  <button
+                                    type="button"
+                                    className={`dbo-row-icon-btn ${interfaceMode === 'simplified' ? 'is-labeled' : ''}`}
+                                    onClick={() => setSelectedCampaignForProof(camp)}
+                                    title={wt.detailsMap}
+                                    aria-label={wt.detailsMap}
+                                  >
+                                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>map</span>
+                                    {interfaceMode === 'simplified' && <span>{wt.detailsMap}</span>}
+                                  </button>
                                   <button
                                     type="button"
                                     className="dbo-row-donate-btn"
@@ -1545,17 +1545,16 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                   <div className="dbo-mini-footer">
                                     <span className="dbo-loc-text">{cover.locationTag || 'Philippines'}</span>
                                     <div className="dbo-appeal-row-actions">
-                                      {interfaceMode !== 'simplified' && (
-                                        <button
-                                          type="button"
-                                          className="dbo-row-icon-btn"
-                                          onClick={() => setSelectedCampaignForProof(camp)}
-                                          title={wt.detailsMap}
-                                          aria-label={wt.detailsMap}
-                                        >
-                                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>map</span>
-                                        </button>
-                                      )}
+                                      <button
+                                        type="button"
+                                        className={`dbo-row-icon-btn ${interfaceMode === 'simplified' ? 'is-labeled' : ''}`}
+                                        onClick={() => setSelectedCampaignForProof(camp)}
+                                        title={wt.detailsMap}
+                                        aria-label={wt.detailsMap}
+                                      >
+                                        <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>map</span>
+                                        {interfaceMode === 'simplified' && <span>{wt.detailsMap}</span>}
+                                      </button>
                                       <button
                                         type="button"
                                         className="dbo-row-donate-btn"
@@ -1597,7 +1596,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       <div style={{ padding: '28px 20px', textAlign: 'center' }}>
                         <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>{wt.noContributions}</div>
                         <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', margin: '6px 0 14px', lineHeight: 1.5 }}>
-                          Donate via GCash, Maya, Bank Transfer, or Card to anchor your first gasless on-chain receipt.
+                          {wt.noContributionsSub}
                         </p>
                         <button
                           type="button"
@@ -1605,7 +1604,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           style={{ display: 'inline-flex', margin: '0 auto' }}
                           onClick={() => setActiveTab('campaigns')}
                         >
-                          <span>Explore Campaigns</span>
+                          <span>{wt.exploreCampaigns}</span>
                           <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
                         </button>
                       </div>
@@ -1629,7 +1628,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                     <div className="dbo-feed-title" title={campTitle}>{campTitle}</div>
                                     <div className="dbo-feed-meta">
                                       <span className="dbo-emerald-dot-sm" />
-                                      <span>{interfaceMode === 'simplified' ? 'Verified' : 'On-Chain'}</span>
+                                      <span>{interfaceMode === 'simplified' ? wt.verifiedStatus : wt.onChainStatus}</span>
                                       {txHash && (
                                         <>
                                           <span style={{ opacity: 0.35 }}>·</span>
@@ -1640,7 +1639,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                             className="dbo-feed-link"
                                             title="View on Sepolia Etherscan"
                                           >
-                                            <span>{shortAddr(txHash)}</span>
+                                            <span>{interfaceMode === 'simplified' ? wt.publicProof : shortAddr(txHash)}</span>
                                             <span className="material-symbols-outlined" style={{ fontSize: '10px' }}>north_east</span>
                                           </a>
                                         </>
@@ -1659,7 +1658,10 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           className="dbo-ledger-footer-btn"
                           onClick={() => setActiveTab('my-donations')}
                         >
-                          <span>View all {donorReceiptsCount} notarized receipts</span>
+                          <span>
+                            {wt.viewAllReceiptsPrefix} {donorReceiptsCount}{' '}
+                            {interfaceMode === 'simplified' ? wt.verifiedReceiptsSuffix : wt.notarizedReceiptsSuffix}
+                          </span>
                           <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>arrow_forward</span>
                         </button>
                       </>
@@ -1703,15 +1705,15 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       <span className="ec-live-dot" />
                       <LiveCounter value={Math.round(raisedPhp)} prefix="₱" duration={1050} />
                     </span>
-                    <span className="ec-head-stat-lbl">raised to date</span>
+                    <span className="ec-head-stat-lbl">{wt.raisedToDate}</span>
                   </div>
                   <div className="ec-head-stat">
                     <LiveCounter value={activeDrivesCount} duration={800} className="ec-head-stat-val" />
-                    <span className="ec-head-stat-lbl">active drives</span>
+                    <span className="ec-head-stat-lbl">{wt.activeDrivesStat}</span>
                   </div>
                   <div className="ec-head-stat">
                     <LiveCounter value={fundedCount} duration={800} className="ec-head-stat-val" />
-                    <span className="ec-head-stat-lbl">fully funded</span>
+                    <span className="ec-head-stat-lbl">{wt.fullyFundedStat}</span>
                   </div>
                 </div>
               </div>
@@ -1725,7 +1727,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                     <input
                       ref={searchInputRef}
                       type="text"
-                      placeholder="Search campaigns, NGOs, provinces, or tags..."
+                      placeholder={wt.searchCampaignsPlaceholder}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onKeyDown={(e) => {
@@ -1762,22 +1764,22 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       options={[
                         {
                           id: 'ACTIVE',
-                          label: `Active (${(campaigns || []).filter(c => c.isActive !== false && !c.isClosed).length})`,
-                          triggerLabel: 'Active',
+                          label: `${wt.statusActive} (${(campaigns || []).filter(c => c.isActive !== false && !c.isClosed).length})`,
+                          triggerLabel: wt.statusActive,
                           sub: 'Open drives accepting donations now',
                           icon: 'radio_button_checked'
                         },
                         {
                           id: 'CLOSED',
-                          label: `Concluded (${(campaigns || []).filter(c => c.isActive === false || c.isClosed).length})`,
-                          triggerLabel: 'Concluded',
+                          label: `${wt.statusConcluded} (${(campaigns || []).filter(c => c.isActive === false || c.isClosed).length})`,
+                          triggerLabel: wt.statusConcluded,
                           sub: 'Completed drives & audited relief proofs',
                           icon: 'task_alt'
                         },
                         {
                           id: 'ALL',
-                          label: `All Drives (${(campaigns || []).length})`,
-                          triggerLabel: 'All Statuses',
+                          label: `${wt.statusAllDrives} (${(campaigns || []).length})`,
+                          triggerLabel: wt.statusAllLabel,
                           sub: 'Active and concluded operations combined',
                           icon: 'apps'
                         }
@@ -1794,7 +1796,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       onChange={(val) => setCategoryFilter(val)}
                       options={CAUSE_OPTIONS.map(opt => ({
                         id: opt.value,
-                        label: opt.label,
+                        label: opt.value === 'DR' ? wt.causeDR : opt.value === 'CD' ? wt.causeCD : wt.causeAll,
                         sub: opt.value === 'DR' ? 'Typhoon, flood & emergency drives' : opt.value === 'CD' ? 'Community, medical & outreach drives' : 'Disaster relief & charitable drives',
                         icon: opt.icon
                       }))}
@@ -1810,7 +1812,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       onChange={(val) => setUrgencyFilter(val)}
                       options={PRIORITY_OPTIONS.map(opt => ({
                         id: opt.value,
-                        label: opt.label,
+                        label: opt.value === 'HIGH' ? wt.priorityHigh : opt.value === 'MEDIUM' ? wt.priorityMedium : opt.value === 'LOW' ? wt.priorityStandard : wt.priorityAll,
                         icon: opt.icon
                       }))}
                     />
@@ -1820,10 +1822,10 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       compact
                       width="112px"
                       menuMinWidth={260}
-                      label="Tags"
-                      allLabel="All Tags"
+                      label={wt.tagsLabel}
+                      allLabel={wt.allTagsLabel}
                       allCount={campaigns?.length || 0}
-                      searchPlaceholder="Search campaign tags..."
+                      searchPlaceholder={wt.searchTagsPlaceholder}
                       selected={selectedTags}
                       onClear={() => setSelectedTags([])}
                       onToggle={(tag) => toggleTag(tag)}
@@ -1846,7 +1848,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       ) : (
                         <span className="material-symbols-outlined ec-filter-icon">visibility</span>
                       )}
-                      <span>Tracked</span>
+                      <span>{wt.trackedLabel}</span>
                     </button>
 
                     <span className="ec-toolbar-divider" aria-hidden="true" />
@@ -1910,7 +1912,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                     <div className="ec-result-count">
                       <span className="ec-live-dot" />
                       <span>
-                        Showing <strong>{filteredCampaigns.length}</strong> of {campaigns?.length || 0} campaigns
+                        {wt.showingLabel} <strong>{filteredCampaigns.length}</strong> {wt.ofLabel} {campaigns?.length || 0} {wt.campaignsWord}
                       </span>
                     </div>
 
@@ -1918,7 +1920,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       <div className="ec-active-chips">
                         {categoryFilter !== 'ALL' && (
                           <span className="ec-active-chip">
-                            <span>{categoryFilter === 'DR' ? 'Disaster Relief' : 'Charitable Aid'}</span>
+                            <span>{categoryFilter === 'DR' ? wt.causeDR : wt.causeCD}</span>
                             <button type="button" onClick={() => setCategoryFilter('ALL')} aria-label="Remove cause filter">
                               <span className="material-symbols-outlined">close</span>
                             </button>
@@ -1927,7 +1929,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
 
                         {urgencyFilter !== 'ALL' && (
                           <span className="ec-active-chip">
-                            <span>{urgencyFilter === 'HIGH' ? 'High Priority' : urgencyFilter === 'MEDIUM' ? 'Medium Priority' : 'Standard Priority'}</span>
+                            <span>{urgencyFilter === 'HIGH' ? wt.priorityHigh : urgencyFilter === 'MEDIUM' ? wt.priorityMedium : wt.priorityStandard}</span>
                             <button type="button" onClick={() => setUrgencyFilter('ALL')} aria-label="Remove priority filter">
                               <span className="material-symbols-outlined">close</span>
                             </button>
@@ -1955,7 +1957,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                         {onlyTracked && (
                           <span className="ec-active-chip">
                             <span className="ec-live-dot" />
-                            <span>Tracked</span>
+                            <span>{wt.trackedLabel}</span>
                             <button type="button" onClick={() => setOnlyTracked(false)} aria-label="Show all campaigns">
                               <span className="material-symbols-outlined">close</span>
                             </button>
@@ -1968,7 +1970,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           className="ec-clear-all-btn"
                           title="Reset all filters and search"
                         >
-                          Clear all
+                          {wt.clearAll}
                         </button>
                       </div>
                     )}
@@ -1976,7 +1978,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
 
                   {filteredCampaigns.length > 0 && (
                     <div className="ec-subbar-meta">
-                      Page {currentPage} of {Math.max(1, totalPages)}
+                      {wt.pageWord} {currentPage} {wt.ofLabel} {Math.max(1, totalPages)}
                     </div>
                   )}
                 </div>
@@ -1999,16 +2001,16 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       <div className="ec-empty-icon">
                         <span className="material-symbols-outlined">visibility</span>
                       </div>
-                      <h3 className="ec-empty-title">No Tracked Relief Operations Yet</h3>
+                      <h3 className="ec-empty-title">{wt.noTrackedTitle}</h3>
                       <p className="ec-empty-desc">
-                        Click the <strong>Track</strong> button on any campaign card to follow its milestones, disbursement proofs, and verified on-chain receipts.
+                        {wt.noTrackedDesc}
                       </p>
                       <button
                         type="button"
                         className="dbo-cmd-btn dbo-cmd-btn--primary"
                         onClick={() => setOnlyTracked(false)}
                       >
-                        <span>Browse All Campaigns</span>
+                        <span>{wt.browseAllCampaigns}</span>
                       </button>
                     </div>
                   ) : (
@@ -2016,16 +2018,16 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       <div className="ec-empty-icon">
                         <span className="material-symbols-outlined">search_off</span>
                       </div>
-                      <h3 className="ec-empty-title">No campaigns match your filters</h3>
+                      <h3 className="ec-empty-title">{wt.noMatchesTitle}</h3>
                       <p className="ec-empty-desc">
-                        Try broadening your cause category, priority level, or clearing search keywords.
+                        {wt.noMatchesDesc}
                       </p>
                       <button
                         type="button"
                         className="dbo-cmd-btn dbo-cmd-btn--primary"
                         onClick={resetAllFilters}
                       >
-                        <span>Reset All Filters</span>
+                        <span>{wt.resetAllFilters}</span>
                       </button>
                     </div>
                   )
@@ -2135,7 +2137,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                     title="Filter & export your organized contribution report (Excel, CSV, or PDF)"
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>tune</span>
-                    <span>Export Report</span>
+                    <span>{wt.exportReport}</span>
                   </button>
 
                   <button
@@ -2148,7 +2150,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                     <span className={`material-symbols-outlined ${loadingMyDonations ? 'spinning' : ''}`} style={{ fontSize: '15px' }}>
                       sync
                     </span>
-                    <span>{loadingMyDonations ? 'Syncing...' : 'Sync Receipts'}</span>
+                    <span>{loadingMyDonations ? wt.syncingLabel : wt.syncReceipts}</span>
                   </button>
                 </div>
               </div>
@@ -2162,24 +2164,26 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       <span className={`rcp-live-dot ${hasAnyVariance ? 'is-alert' : ''}`} />
                       <span>
                         {hasAnyShortage
-                          ? 'Shortage Notarized'
+                          ? wt.shortageNotarized
                           : hasAnyOverCredit
-                            ? 'Over-Credit Flagged'
-                            : '100% Balanced'}
+                            ? wt.overCreditFlagged
+                            : wt.balanced100}
                       </span>
                     </span>
                   </div>
-                  <span className="rcp-band-lbl">Total Contributed · Gasless Sepolia Notarized</span>
+                  <span className="rcp-band-lbl">
+                    {interfaceMode === 'simplified' ? wt.totalContributedSimple : wt.totalContributedNotarized}
+                  </span>
                 </div>
 
                 <div className="rcp-band-cell">
                   <LiveCounter value={totalReceiptsLen} duration={850} className="rcp-band-num" />
-                  <span className="rcp-band-lbl">Receipts ({drReceiptsCount} DR · {cdReceiptsCount} CD)</span>
+                  <span className="rcp-band-lbl">{wt.receiptsWord} ({drReceiptsCount} DR · {cdReceiptsCount} CD)</span>
                 </div>
 
                 <div className="rcp-band-cell">
                   <LiveCounter value={uniqueCausesCount} duration={850} className="rcp-band-num" />
-                  <span className="rcp-band-lbl">Campaigns Supported</span>
+                  <span className="rcp-band-lbl">{wt.metricCampaignsSupported}</span>
                 </div>
 
                 <div className="rcp-band-cell">
@@ -2187,7 +2191,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                     <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#10b981' }}>verified_user</span>
                     <span>Sepolia</span>
                   </span>
-                  <span className="rcp-band-lbl">On-Chain Proof Active</span>
+                  <span className="rcp-band-lbl">
+                    {interfaceMode === 'simplified' ? wt.verifiedProofActive : wt.onChainProofActive}
+                  </span>
                 </div>
               </div>
 
@@ -2201,7 +2207,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       <span className="rcp-ch-icon" aria-hidden="true">
                         <span className="material-symbols-outlined">account_balance_wallet</span>
                       </span>
-                      <h3 className="da-title">Payment Channels</h3>
+                      <h3 className="da-title">{wt.paymentChannels}</h3>
                     </div>
                     <span className="rcp-ch-count">{totalReceiptsLen} tx</span>
                   </div>
@@ -2228,7 +2234,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
 
                   <div className="rcp-ch-footer">
                     <span className="rcp-live-dot" />
-                    <span>0% BBDRTS Markup · Gasless Sepolia Relay</span>
+                    <span>{wt.zeroMarkupFooter}</span>
                   </div>
                 </div>
               </div>
@@ -2261,7 +2267,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                         <input
                           type="text"
                           className="rcp-search-input"
-                          placeholder="Search campaign, TX hash, or reference..."
+                          placeholder={wt.searchReceiptsPlaceholder}
                           value={searchQueryReceipts}
                           onChange={(e) => setSearchQueryReceipts(e.target.value)}
                         />
@@ -2283,7 +2289,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           className={`rcp-seg-btn ${receiptFilter === 'ALL' ? 'active' : ''}`}
                           onClick={() => setReceiptFilter('ALL')}
                         >
-                          <span>All</span>
+                          <span>{wt.allFilter}</span>
                           <span className="rcp-seg-cnt">{totalReceiptsLen}</span>
                         </button>
                         <button
@@ -2291,7 +2297,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           className={`rcp-seg-btn ${receiptFilter === 'DR' ? 'active' : ''}`}
                           onClick={() => setReceiptFilter('DR')}
                         >
-                          <span>Disaster Relief</span>
+                          <span>{wt.causeDR}</span>
                           <span className="rcp-seg-cnt">{drReceiptsCount}</span>
                         </button>
                         <button
@@ -2299,7 +2305,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           className={`rcp-seg-btn ${receiptFilter === 'CD' ? 'active' : ''}`}
                           onClick={() => setReceiptFilter('CD')}
                         >
-                          <span>Charitable Aid</span>
+                          <span>{wt.causeCD}</span>
                           <span className="rcp-seg-cnt">{cdReceiptsCount}</span>
                         </button>
                       </div>
