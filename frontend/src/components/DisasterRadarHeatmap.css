@@ -4465,7 +4465,7 @@ path.leaflet-interactive:active,
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: beaconDossierSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: beaconDossierSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: auto;
   font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
   color: var(--text-primary, #ffffff);

@@ -359,7 +359,6 @@
   flex-direction: column;
   position: relative;
   z-index: 1;
-  will-change: opacity, filter, transform;
   transition: filter 0.3s cubic-bezier(0.16, 1, 0.3, 1),
               opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
               transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
@@ -3475,7 +3474,6 @@
 
 .donor-tab-transition {
   animation: donorTabEnter 0.26s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: opacity, transform;
 }
 
 [data-reduced-motion="true"] .donor-tab-transition {

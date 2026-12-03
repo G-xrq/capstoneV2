@@ -1031,7 +1031,7 @@
   flex-direction: column;
   overflow: hidden;
   color: var(--text-primary);
-  animation: ngoDossierPop 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: ngoDossierPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-theme="light"] .ngo-dossier-modal {
@@ -1040,7 +1040,7 @@
 
 @keyframes ngoDossierPop {
   from { opacity: 0; transform: scale(0.975) translateY(6px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
+  to { opacity: 1; transform: none; }
 }
 
 /* Sticky Header */

@@ -1383,11 +1383,10 @@
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
   opacity: 1;
-  filter: blur(0px);
+  filter: none;
   transform: none;
   position: relative;
   z-index: 1;
-  will-change: opacity, filter;
   transition: filter 0.3s cubic-bezier(0.16, 1, 0.3, 1),
               opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
               transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
@@ -1397,7 +1396,7 @@
 
 .campaigns-grid .campaign-card:hover {
   opacity: 1 !important;
-  filter: blur(0px) !important;
+  filter: none !important;
   transform: translateY(-3px);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), var(--shadow-glow);
   border-color: var(--accent) !important;
@@ -1665,7 +1664,7 @@
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
   opacity: 1;
-  filter: blur(0px);
+  filter: none;
   transform: none;
   border-radius: var(--radius-md, 12px);
   position: relative;
@@ -1724,7 +1723,7 @@
 .campaigns-list .campaign-card.telemetry-dropdown-active,
 .campaigns-grid .campaign-card.telemetry-dropdown-active {
   opacity: 1 !important;
-  filter: blur(0px) !important;
+  filter: none !important;
   border-color: var(--border-hover, #666666);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
   z-index: 50 !important;
@@ -7583,7 +7582,7 @@ input:-webkit-autofill:active {
   padding: 28px !important;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
   box-sizing: border-box !important;
-  animation: scaleUpModal 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: scaleUpModal 200ms cubic-bezier(0.16, 1, 0.3, 1);
   scrollbar-width: thin !important;
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent !important;
 }
@@ -7621,7 +7620,7 @@ input:-webkit-autofill:active {
 
 @keyframes scaleUpModal {
   from { opacity: 0; transform: scale(0.96) translateY(8px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
+  to { opacity: 1; transform: none; }
 }
 
 .bbdrts-settings-modal-close-btn {

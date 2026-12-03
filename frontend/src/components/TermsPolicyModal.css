@@ -40,7 +40,7 @@
   font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  animation: vercelLegalScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: vercelLegalScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes vercelLegalScaleIn {
@@ -50,7 +50,7 @@
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: none;
   }
 }
 

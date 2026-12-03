@@ -222,7 +222,7 @@ body:has(.bbdrts-maint-modal-overlay) {
   color: #ededed;
   font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   box-sizing: border-box;
-  animation: maintScaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: maintScaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-theme="light"] .bbdrts-maint-modal-card {
@@ -239,7 +239,7 @@ body:has(.bbdrts-maint-modal-overlay) {
     transform: translateY(4px);
   }
   to {
-    transform: translateY(0);
+    transform: none;
   }
 }
 

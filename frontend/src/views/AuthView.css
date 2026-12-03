@@ -49,8 +49,8 @@
   border-radius: 14px;
   width: 100%;
   max-width: 860px;
-  min-height: 515px;
-  height: 515px;
+  min-height: 516px;
+  height: 516px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), 0 24px 60px -12px rgba(0, 0, 0, 0.95);
   position: relative;
   overflow: hidden;
@@ -60,8 +60,8 @@
 }
 
 .login-glass-card.right-panel-active {
-  min-height: 595px;
-  height: 595px;
+  min-height: 596px;
+  height: 596px;
 }
 
 /* ===== DUAL FORM PANELS (SIGN-IN & SIGN-UP) ===== */
@@ -74,7 +74,6 @@
   align-items: flex-start;
   justify-content: center;
   transition: transform 0.55s cubic-bezier(0.65, 0, 0.35, 1);
-  will-change: transform, opacity;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
@@ -104,7 +103,7 @@
   right: 0;
   z-index: 2;
   opacity: 1;
-  transform: translateX(0);
+  transform: none;
   pointer-events: all;
 }
 
@@ -124,26 +123,26 @@
 }
 
 .login-glass-card.has-interacted.right-panel-active .sign-in-panel {
-  animation: hideAtMidpoint 0.55s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: hideAtMidpoint 0.55s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .login-glass-card.right-panel-active .sign-up-panel {
-  transform: translateX(0%);
+  transform: none;
   opacity: 1;
   pointer-events: all;
   z-index: 5;
 }
 
 .login-glass-card.has-interacted.right-panel-active .sign-up-panel {
-  animation: showAtMidpoint 0.55s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: showAtMidpoint 0.55s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .login-glass-card.has-interacted:not(.right-panel-active) .sign-in-panel {
-  animation: showAtMidpoint 0.55s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: showAtMidpoint 0.55s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .login-glass-card.has-interacted:not(.right-panel-active) .sign-up-panel {
-  animation: hideAtMidpoint 0.55s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: hideAtMidpoint 0.55s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 @keyframes showAtMidpoint {
@@ -189,14 +188,14 @@
   height: 100%;
   overflow: hidden;
   z-index: 10;
-  transition: transform 0.55s cubic-bezier(0.65, 0, 0.35, 1);
-  will-change: transform;
+  transition: left 0.55s cubic-bezier(0.65, 0, 0.35, 1),
+    border-radius 0.55s cubic-bezier(0.65, 0, 0.35, 1);
   border-radius: 14px 0 0 14px;
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.35);
 }
 
 .login-glass-card.right-panel-active .sliding-overlay-container {
-  transform: translateX(100%);
+  left: 50%;
   border-radius: 0 14px 14px 0;
 }
 
@@ -752,7 +751,7 @@
   backdrop-filter: blur(12px);
   pointer-events: none;
   user-select: none;
-  animation: pwdDropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: pwdDropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes pwdDropdownIn {
@@ -763,7 +762,7 @@
 
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -2923,7 +2922,7 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -2943,7 +2942,7 @@
   font-weight: 500;
   pointer-events: none;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
-  animation: pwdDropdownIn 0.14s ease-out forwards;
+  animation: pwdDropdownIn 0.14s ease-out;
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 

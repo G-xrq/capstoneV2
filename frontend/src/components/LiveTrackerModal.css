@@ -32,7 +32,7 @@
   overscroll-behavior: contain;
   touch-action: none;
   z-index: 999998;
-  animation: ltmFade 0.16s ease forwards;
+  animation: ltmFade 0.16s ease;
 }
 
 .ltm-root[data-theme="light"] .ltm-backdrop {
@@ -62,7 +62,7 @@
   overflow: hidden;
   z-index: 999999;
   box-sizing: border-box;
-  animation: ltmScale 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: ltmScale 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ltm-root[data-theme="light"] .ltm-card {

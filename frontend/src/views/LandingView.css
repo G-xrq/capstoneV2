@@ -583,9 +583,7 @@
   box-shadow: none !important;
   padding: 0 !important;
   backdrop-filter: none !important;
-  transform: rotateX(0deg) rotateY(0deg);
-  backface-visibility: hidden;
-  will-change: transform;
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -898,7 +896,6 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  backface-visibility: hidden;
 }
 
 .bdr-campaign-text-pane.is-exiting {
@@ -911,7 +908,7 @@
 }
 
 .bdr-campaign-text-pane.is-entering.dir-next {
-  animation: bdrSlideInNext 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: bdrSlideInNext 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .bdr-campaign-text-pane.is-exiting.dir-next {
@@ -919,7 +916,7 @@
 }
 
 .bdr-campaign-text-pane.is-entering.dir-prev {
-  animation: bdrSlideInPrev 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: bdrSlideInPrev 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .bdr-campaign-text-pane.is-exiting.dir-prev {
@@ -929,44 +926,44 @@
 @keyframes bdrSlideInNext {
   from {
     opacity: 0;
-    transform: translate3d(12px, 0, 0);
+    transform: translateX(12px);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
 @keyframes bdrSlideOutNext {
   from {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
   to {
     opacity: 0;
-    transform: translate3d(-12px, 0, 0);
+    transform: translateX(-12px);
   }
 }
 
 @keyframes bdrSlideInPrev {
   from {
     opacity: 0;
-    transform: translate3d(-12px, 0, 0);
+    transform: translateX(-12px);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
 @keyframes bdrSlideOutPrev {
   from {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
   to {
     opacity: 0;
-    transform: translate3d(12px, 0, 0);
+    transform: translateX(12px);
   }
 }
 

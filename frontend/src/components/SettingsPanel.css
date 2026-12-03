@@ -4113,7 +4113,7 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -4130,7 +4130,7 @@
   box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
   pointer-events: none;
   user-select: none;
-  animation: vsPwdDropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: vsPwdDropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-theme="dark"] .vs-pwd-dropdown {
@@ -4494,7 +4494,7 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -4514,7 +4514,7 @@
   font-weight: 500;
   pointer-events: none;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
-  animation: vsPwdDropdownIn 0.14s ease-out forwards;
+  animation: vsPwdDropdownIn 0.14s ease-out;
 }
 
 .vs-pwd-callout::before {
