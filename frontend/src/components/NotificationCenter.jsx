@@ -6,6 +6,7 @@ import './NotificationCenter.css';
 
 import { API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
+import { localizeNotificationContent } from '../data/uiPhraseDictionary';
 
 // Rich text formatter to highlight important details (Amounts, ETH, Quotes, References, Legal Acts)
 function renderFormattedMessage(text) {
@@ -88,7 +89,7 @@ function extractCampaignInfo(notif) {
   };
 }
 
-export default function NotificationCenter({ dbUser, theme, onSelectNotificationAction }) {
+export default function NotificationCenter({ dbUser, theme, language = 'en', onSelectNotificationAction }) {
   const { showSuccess, showWarning, showInfo, showError } = useToast();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -876,6 +877,7 @@ export default function NotificationCenter({ dbUser, theme, onSelectNotification
                   const isAlignBottom = idx > 0;
                   const isMenuActive = activeMenuId === n.id;
                   const inTrash = Boolean(n.isDeleted);
+                  const localized = localizeNotificationContent(n.title, n.message, language);
 
                   return (
                     <div
@@ -898,7 +900,7 @@ export default function NotificationCenter({ dbUser, theme, onSelectNotification
 
                       <div className="bbdrts-notif-item-content">
                         <div className="bbdrts-notif-item-header">
-                          <strong className="bbdrts-notif-item-title">{n.title}</strong>
+                          <strong className="bbdrts-notif-item-title">{localized.title}</strong>
                           {inTrash ? (
                             <span className="bbdrts-notif-item-trash-pill" title={`Deleted on ${formatExactDate(n.deletedAt)}`}>
                               {n.daysRemaining !== undefined ? `${n.daysRemaining}d left` : '30d left'}
@@ -914,7 +916,7 @@ export default function NotificationCenter({ dbUser, theme, onSelectNotification
                         </div>
 
                         <p className="bbdrts-notif-item-desc">
-                          {renderFormattedMessage(n.message)}
+                          {renderFormattedMessage(localized.message)}
                         </p>
 
                         <div className="bbdrts-notif-item-footer">
@@ -1109,8 +1111,11 @@ export default function NotificationCenter({ dbUser, theme, onSelectNotification
             </div>
 
             {/* Modal Body */}
+            {(() => {
+              const selLoc = localizeNotificationContent(selectedNotif.title, selectedNotif.message, language);
+              return (
             <div className="bbdrts-notif-card-body">
-              <h3 className="bbdrts-notif-card-title">{selectedNotif.title}</h3>
+              <h3 className="bbdrts-notif-card-title">{selLoc.title}</h3>
 
               <div className="bbdrts-notif-card-meta">
                 <span className="bbdrts-notif-card-meta-item">
@@ -1143,7 +1148,7 @@ export default function NotificationCenter({ dbUser, theme, onSelectNotification
               </div>
 
               <div className="bbdrts-notif-card-message-box">
-                <p>{renderFormattedMessage(selectedNotif.message)}</p>
+                <p>{renderFormattedMessage(selLoc.message)}</p>
               </div>
 
               {/* 30-Day Trash Warning or Protocol Security Stamp */}
@@ -1162,6 +1167,8 @@ export default function NotificationCenter({ dbUser, theme, onSelectNotification
                 </div>
               )}
             </div>
+              );
+            })()}
 
             {/* Modal Footer Actions */}
             <div className="bbdrts-notif-card-footer">

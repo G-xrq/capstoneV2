@@ -568,6 +568,7 @@ export default function Header({
               <NotificationCenter
                 dbUser={dbUser}
                 theme={theme}
+                language={language}
                 onSelectNotificationAction={(notif) => {
                   const role = (dbUser?.role || 'donor').toLowerCase();
                   const type = (notif?.type || '').toUpperCase();

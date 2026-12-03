@@ -24,6 +24,7 @@ import PersonalizationOnboarding from './components/PersonalizationOnboarding';
 import { useLivePresence } from './hooks/useLivePresence';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { useToast } from './context/ToastContext';
+import { useWorkspaceDomTranslator } from './utils/workspaceDomTranslator';
 import './App.css';
 import { isLocalhost, API_URL, apiFetch } from './config';
 
@@ -423,6 +424,9 @@ export default function App() {
 
   // Dashboard customization ONLY applies when the signed-in user's dashboard itself is active (never AuthView, LandingView, Onboarding, or other users)
   const isDashboardViewActive = Boolean(dbUser && !showAuth && !isAdminAuthScreen && !authTransition.active && !showOnboardingModal);
+
+  // Global React-safe UI translator for authenticated pages, modals, notifications, dropdowns, and portals
+  useWorkspaceDomTranslator(language, isDashboardViewActive);
 
   const runInstantThemeSwitch = (cb) => {
     const css = document.createElement('style');
