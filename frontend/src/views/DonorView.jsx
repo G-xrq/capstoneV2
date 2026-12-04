@@ -1677,11 +1677,12 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
           {/* ── 2. DEDICATED RELIEF CAMPAIGNS TAB (Vercel Geist Institutional Standard) ── */}
           {activeTab === 'campaigns' && (() => {
             const raisedPhp = campaigns.reduce((s, c) => s + (parseFloat(c.currentAmount) || 0), 0) * 170000;
-            const activeDrivesCount = campaigns.filter(c => c.isActive !== false).length;
+            const activeDrivesCount = campaigns.filter(c => c.isActive !== false && !c.isClosed).length;
+            const concludedDrivesCount = campaigns.filter(c => c.isActive === false || c.isClosed).length;
+            const totalDrivesCount = campaigns.length;
+            const trackedDrivesCount = campaigns.filter(c => isCampaignTracked(c.id, currentUser, walletAddress)).length;
             const fundedCount = campaigns.filter(c => parseFloat(c.targetAmount) > 0 && parseFloat(c.currentAmount) >= parseFloat(c.targetAmount)).length;
-            const orgCount = new Set(campaigns.map(c => c.orgName || c.orgAddress).filter(Boolean)).size;
-            const startIdx = filteredCampaigns.length === 0 ? 0 : ((currentPage - 1) * campaignsPerPage) + 1;
-            const endIdx = Math.min(filteredCampaigns.length, currentPage * campaignsPerPage);
+            const hasRemovableChips = onlyTracked || categoryFilter !== 'ALL' || selectedTags.length > 0 || urgencyFilter !== 'ALL' || searchQuery.trim() !== '';
             const isGridView = viewMode === 'grid' || viewMode === 'grid-3' || viewMode === 'grid-2';
 
             return (
@@ -1720,7 +1721,46 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
 
               {/* ── 2. Unified Vercel Geist Command & Filter Bar ── */}
               <div className="ec-toolbar-panel" id="tour-campaigns-toolbar">
-                <div className="ec-toolbar-row">
+                {/* Row 1: Instant Status Tabs · Flexible Search · Layout & Sync */}
+                <div className="ec-toolbar-row ec-toolbar-top">
+                  {/* 1-Click Segmented Status Switcher */}
+                  <div className="ec-status-seg" role="tablist" aria-label="Campaign status">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={statusFilter === 'ACTIVE'}
+                      onClick={() => setStatusFilter('ACTIVE')}
+                      className={`ec-status-seg-btn ${statusFilter === 'ACTIVE' ? 'is-active' : ''}`}
+                      title="Open drives accepting donations now"
+                    >
+                      <span className="ec-status-dot" aria-hidden="true" />
+                      <span>{wt.statusActive}</span>
+                      <span className="ec-status-count">{activeDrivesCount}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={statusFilter === 'CLOSED'}
+                      onClick={() => setStatusFilter('CLOSED')}
+                      className={`ec-status-seg-btn ${statusFilter === 'CLOSED' ? 'is-active' : ''}`}
+                      title="Completed drives & audited relief proofs"
+                    >
+                      <span>{wt.statusConcluded}</span>
+                      <span className="ec-status-count">{concludedDrivesCount}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={statusFilter === 'ALL'}
+                      onClick={() => setStatusFilter('ALL')}
+                      className={`ec-status-seg-btn ${statusFilter === 'ALL' ? 'is-active' : ''}`}
+                      title="Active and concluded operations combined"
+                    >
+                      <span>{wt.statusAllLabel}</span>
+                      <span className="ec-status-count">{totalDrivesCount}</span>
+                    </button>
+                  </div>
+
                   {/* Search Input with ⌘K */}
                   <div className="ec-search-box">
                     <span className="material-symbols-outlined ec-search-icon">search</span>
@@ -1751,45 +1791,51 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                     <kbd className="ec-search-kbd" title="Press Ctrl+K or ⌘K to focus search">⌘K</kbd>
                   </div>
 
-                  {/* Filter Controls Cluster */}
-                  <div className="ec-filters-group">
-                    {/* Status Filter (Active by default · Concluded · All) */}
-                    <GeistSelect
-                      compact
-                      width="142px"
-                      menuMinWidth={220}
-                      activeHighlight={statusFilter !== 'ACTIVE'}
-                      value={statusFilter}
-                      onChange={(val) => setStatusFilter(val)}
-                      options={[
-                        {
-                          id: 'ACTIVE',
-                          label: `${wt.statusActive} (${(campaigns || []).filter(c => c.isActive !== false && !c.isClosed).length})`,
-                          triggerLabel: wt.statusActive,
-                          sub: 'Open drives accepting donations now',
-                          icon: 'radio_button_checked'
-                        },
-                        {
-                          id: 'CLOSED',
-                          label: `${wt.statusConcluded} (${(campaigns || []).filter(c => c.isActive === false || c.isClosed).length})`,
-                          triggerLabel: wt.statusConcluded,
-                          sub: 'Completed drives & audited relief proofs',
-                          icon: 'task_alt'
-                        },
-                        {
-                          id: 'ALL',
-                          label: `${wt.statusAllDrives} (${(campaigns || []).length})`,
-                          triggerLabel: wt.statusAllLabel,
-                          sub: 'Active and concluded operations combined',
-                          icon: 'apps'
-                        }
-                      ]}
-                    />
+                  {/* Layout & Sync Utilities */}
+                  <div className="ec-toolbar-utils">
+                    <div className="ec-view-seg" role="group" aria-label="Layout view mode">
+                      <button
+                        type="button"
+                        onClick={() => handleViewModeChange('list')}
+                        className={`ec-view-seg-btn ${viewMode === 'list' ? 'is-active' : ''}`}
+                        title="List View"
+                        aria-label="List View"
+                      >
+                        <span className="material-symbols-outlined">format_list_bulleted</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleViewModeChange('grid')}
+                        className={`ec-view-seg-btn ${isGridView ? 'is-active' : ''}`}
+                        title="Grid View"
+                        aria-label="Grid View"
+                      >
+                        <span className="material-symbols-outlined">grid_view</span>
+                      </button>
+                    </div>
 
+                    <button
+                      type="button"
+                      className="ec-sync-icon-btn"
+                      onClick={fetchCampaigns}
+                      disabled={fetchingCampaigns}
+                      title={fetchingCampaigns ? 'Syncing campaigns...' : 'Sync registry from ledger'}
+                      aria-label="Sync registry from ledger"
+                    >
+                      <span className={`material-symbols-outlined ${fetchingCampaigns ? 'spinning' : ''}`}>
+                        sync
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Row 2: Compact Auto-Sized Filter Strip · Sort · Inline Telemetry */}
+                <div className="ec-toolbar-bottom">
+                  <div className="ec-filters-group">
                     {/* Cause Filter */}
                     <GeistSelect
                       compact
-                      width="154px"
+                      width="auto"
                       menuMinWidth={230}
                       activeHighlight={categoryFilter !== 'ALL'}
                       value={categoryFilter}
@@ -1805,7 +1851,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                     {/* Priority Filter */}
                     <GeistSelect
                       compact
-                      width="154px"
+                      width="auto"
                       menuMinWidth={220}
                       activeHighlight={urgencyFilter !== 'ALL'}
                       value={urgencyFilter}
@@ -1820,7 +1866,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                     {/* Tags Multi-Select Filter */}
                     <GeistMultiSelect
                       compact
-                      width="112px"
+                      width="auto"
                       menuMinWidth={260}
                       label={wt.tagsLabel}
                       allLabel={wt.allTagsLabel}
@@ -1843,22 +1889,22 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       className={`ec-filter-btn ${onlyTracked ? 'is-active' : ''}`}
                       title={onlyTracked ? 'Showing tracked campaigns. Click to show all' : 'Filter by campaigns you are tracking'}
                     >
-                      {onlyTracked ? (
-                        <span className="ec-live-dot" />
-                      ) : (
-                        <span className="material-symbols-outlined ec-filter-icon">visibility</span>
-                      )}
+                      <span className="material-symbols-outlined ec-filter-icon">visibility</span>
                       <span>{wt.trackedLabel}</span>
+                      {trackedDrivesCount > 0 && (
+                        <span className="ec-filter-count-pill">{trackedDrivesCount}</span>
+                      )}
                     </button>
+                  </div>
 
-                    <span className="ec-toolbar-divider" aria-hidden="true" />
-
-                    {/* Sort Filter */}
+                  {/* Right: Sort Control + Concise Inline Count & Page */}
+                  <div className="ec-toolbar-meta-right">
                     <GeistSelect
                       compact
                       alignRight
-                      width="160px"
+                      width="auto"
                       menuMinWidth={210}
+                      activeHighlight={campaignSort !== 'NEWEST'}
                       value={campaignSort}
                       onChange={(val) => setCampaignSort(val)}
                       options={SORT_OPTIONS.map(opt => ({
@@ -1868,120 +1914,83 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       }))}
                     />
 
-                    {/* Segmented List / Grid Switcher */}
-                    <div className="ec-view-seg" role="group" aria-label="Layout view mode">
-                      <button
-                        type="button"
-                        onClick={() => handleViewModeChange('list')}
-                        className={`ec-view-seg-btn ${viewMode === 'list' ? 'is-active' : ''}`}
-                        title="List View"
-                        aria-label="List View"
-                      >
-                        <span className="material-symbols-outlined">format_list_bulleted</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleViewModeChange('grid')}
-                        className={`ec-view-seg-btn ${isGridView ? 'is-active' : ''}`}
-                        title="Grid View"
-                        aria-label="Grid View"
-                      >
-                        <span className="material-symbols-outlined">grid_view</span>
-                      </button>
-                    </div>
+                    <span className="ec-toolbar-divider" aria-hidden="true" />
 
-                    {/* Sync Registry Icon Button (Contextual beside Data Controls) */}
-                    <button
-                      type="button"
-                      className="ec-sync-icon-btn"
-                      onClick={fetchCampaigns}
-                      disabled={fetchingCampaigns}
-                      title={fetchingCampaigns ? 'Syncing campaigns...' : 'Sync registry from ledger'}
-                      aria-label="Sync registry from ledger"
-                    >
-                      <span className={`material-symbols-outlined ${fetchingCampaigns ? 'spinning' : ''}`}>
-                        sync
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Integrated Results & Active Filters Sub-bar */}
-                <div className="ec-toolbar-subbar">
-                  <div className="ec-subbar-left">
                     <div className="ec-result-count">
                       <span className="ec-live-dot" />
                       <span>
-                        {wt.showingLabel} <strong>{filteredCampaigns.length}</strong> {wt.ofLabel} {campaigns?.length || 0} {wt.campaignsWord}
+                        <strong>{filteredCampaigns.length}</strong> {wt.ofLabel} {campaigns?.length || 0}
                       </span>
+                      {filteredCampaigns.length > 0 && totalPages > 1 && (
+                        <span className="ec-subbar-meta">
+                          · {wt.pageWord} {currentPage}/{Math.max(1, totalPages)}
+                        </span>
+                      )}
                     </div>
-
-                    {hasActiveFilters && (
-                      <div className="ec-active-chips">
-                        {categoryFilter !== 'ALL' && (
-                          <span className="ec-active-chip">
-                            <span>{categoryFilter === 'DR' ? wt.causeDR : wt.causeCD}</span>
-                            <button type="button" onClick={() => setCategoryFilter('ALL')} aria-label="Remove cause filter">
-                              <span className="material-symbols-outlined">close</span>
-                            </button>
-                          </span>
-                        )}
-
-                        {urgencyFilter !== 'ALL' && (
-                          <span className="ec-active-chip">
-                            <span>{urgencyFilter === 'HIGH' ? wt.priorityHigh : urgencyFilter === 'MEDIUM' ? wt.priorityMedium : wt.priorityStandard}</span>
-                            <button type="button" onClick={() => setUrgencyFilter('ALL')} aria-label="Remove priority filter">
-                              <span className="material-symbols-outlined">close</span>
-                            </button>
-                          </span>
-                        )}
-
-                        {selectedTags.map((tag) => (
-                          <span key={tag} className="ec-active-chip">
-                            <span>#{tag}</span>
-                            <button type="button" onClick={() => toggleTag(tag)} aria-label={`Remove tag #${tag}`}>
-                              <span className="material-symbols-outlined">close</span>
-                            </button>
-                          </span>
-                        ))}
-
-                        {searchQuery.trim() && (
-                          <span className="ec-active-chip">
-                            <span>"{searchQuery.trim()}"</span>
-                            <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search query">
-                              <span className="material-symbols-outlined">close</span>
-                            </button>
-                          </span>
-                        )}
-
-                        {onlyTracked && (
-                          <span className="ec-active-chip">
-                            <span className="ec-live-dot" />
-                            <span>{wt.trackedLabel}</span>
-                            <button type="button" onClick={() => setOnlyTracked(false)} aria-label="Show all campaigns">
-                              <span className="material-symbols-outlined">close</span>
-                            </button>
-                          </span>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={resetAllFilters}
-                          className="ec-clear-all-btn"
-                          title="Reset all filters and search"
-                        >
-                          {wt.clearAll}
-                        </button>
-                      </div>
-                    )}
                   </div>
-
-                  {filteredCampaigns.length > 0 && (
-                    <div className="ec-subbar-meta">
-                      {wt.pageWord} {currentPage} {wt.ofLabel} {Math.max(1, totalPages)}
-                    </div>
-                  )}
                 </div>
+
+                {/* Conditional Row 3: Active Removable Filter Chips (only shown when filtered) */}
+                {hasRemovableChips && (
+                  <div className="ec-toolbar-subbar">
+                    <div className="ec-active-chips">
+                      {categoryFilter !== 'ALL' && (
+                        <span className="ec-active-chip">
+                          <span>{categoryFilter === 'DR' ? wt.causeDR : wt.causeCD}</span>
+                          <button type="button" onClick={() => setCategoryFilter('ALL')} aria-label="Remove cause filter">
+                            <span className="material-symbols-outlined">close</span>
+                          </button>
+                        </span>
+                      )}
+
+                      {urgencyFilter !== 'ALL' && (
+                        <span className="ec-active-chip">
+                          <span>{urgencyFilter === 'HIGH' ? wt.priorityHigh : urgencyFilter === 'MEDIUM' ? wt.priorityMedium : wt.priorityStandard}</span>
+                          <button type="button" onClick={() => setUrgencyFilter('ALL')} aria-label="Remove priority filter">
+                            <span className="material-symbols-outlined">close</span>
+                          </button>
+                        </span>
+                      )}
+
+                      {selectedTags.map((tag) => (
+                        <span key={tag} className="ec-active-chip">
+                          <span>#{tag}</span>
+                          <button type="button" onClick={() => toggleTag(tag)} aria-label={`Remove tag #${tag}`}>
+                            <span className="material-symbols-outlined">close</span>
+                          </button>
+                        </span>
+                      ))}
+
+                      {searchQuery.trim() && (
+                        <span className="ec-active-chip">
+                          <span>"{searchQuery.trim()}"</span>
+                          <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search query">
+                            <span className="material-symbols-outlined">close</span>
+                          </button>
+                        </span>
+                      )}
+
+                      {onlyTracked && (
+                        <span className="ec-active-chip">
+                          <span className="ec-live-dot" />
+                          <span>{wt.trackedLabel}</span>
+                          <button type="button" onClick={() => setOnlyTracked(false)} aria-label="Show all campaigns">
+                            <span className="material-symbols-outlined">close</span>
+                          </button>
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={resetAllFilters}
+                        className="ec-clear-all-btn"
+                        title="Reset all filters and search"
+                      >
+                        {wt.clearAll}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* ── 3. Campaign Directory Stage ── */}
