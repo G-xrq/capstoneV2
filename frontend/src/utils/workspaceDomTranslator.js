@@ -26,7 +26,7 @@ const EXEMPT_SELECTOR = [
   '.leaflet-overlay-pane'
 ].join(',');
 
-const TRANSLATABLE_ATTRS = ['placeholder', 'title'];
+const TRANSLATABLE_ATTRS = ['placeholder', 'title', 'aria-label'];
 
 function isElementExempt(el) {
   if (!el || el.nodeType !== 1) return true;
@@ -174,7 +174,9 @@ export function useWorkspaceDomTranslator(language = 'en', enabled = false) {
         observer.observe(document.body, {
           childList: true,
           subtree: true,
-          characterData: true
+          characterData: true,
+          attributes: true,
+          attributeFilter: TRANSLATABLE_ATTRS
         });
       }
     };
@@ -182,6 +184,8 @@ export function useWorkspaceDomTranslator(language = 'en', enabled = false) {
     const observer = new MutationObserver((mutations) => {
       for (const m of mutations) {
         if (m.type === 'characterData' && m.target) {
+          pendingRoots.add(m.target);
+        } else if (m.type === 'attributes' && m.target) {
           pendingRoots.add(m.target);
         } else if (m.type === 'childList') {
           for (const added of m.addedNodes) {
@@ -199,7 +203,9 @@ export function useWorkspaceDomTranslator(language = 'en', enabled = false) {
     observer.observe(document.body, {
       childList: true,
       subtree: true,
-      characterData: true
+      characterData: true,
+      attributes: true,
+      attributeFilter: TRANSLATABLE_ATTRS
     });
 
     return () => {

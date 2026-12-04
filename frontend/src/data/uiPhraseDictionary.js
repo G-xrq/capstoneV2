@@ -2,6 +2,8 @@
 // Translates system chrome, tabs, forms, modals, filters, status pills, charts, and notifications
 // while strictly preserving campaign titles, NGO/donor proper names, Peso amounts, and blockchain hashes.
 
+import { EXTENDED_PHRASE_PAIRS } from './uiPhrasePacks.js';
+
 // Exact UI phrase dictionary (case-insensitive lookup via normalized key)
 const PHRASE_PAIRS = [
   // ── Global / Common Actions ──
@@ -431,12 +433,24 @@ const PHRASE_PAIRS = [
   ['Saved QR Vouchers', 'Mga Naka-save na QR Voucher', 'Mga Naka-save nga QR Voucher']
 ];
 
-// Build O(1) normalized lookup tables
+// Build O(1) normalized lookup tables (merging core + deep-scanned extended phrase packs)
+function normalizeLookupKey(s) {
+  return String(s || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/\u2026/g, '...')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 const EXACT_MAP = { fil: new Map(), ceb: new Map() };
-for (const [en, fil, ceb] of PHRASE_PAIRS) {
-  const key = en.trim().toLowerCase();
-  EXACT_MAP.fil.set(key, fil);
-  EXACT_MAP.ceb.set(key, ceb);
+for (const [en, fil, ceb] of [...PHRASE_PAIRS, ...EXTENDED_PHRASE_PAIRS]) {
+  const key = normalizeLookupKey(en);
+  if (!key) continue;
+  if (!EXACT_MAP.fil.has(key)) EXACT_MAP.fil.set(key, fil);
+  if (!EXACT_MAP.ceb.has(key)) EXACT_MAP.ceb.set(key, ceb);
 }
 
 // Parameterized regex templates for dynamic counts, dates, progress, and statuses
@@ -615,6 +629,26 @@ const REGEX_TEMPLATES = [
     ceb: (_, a, b) => `~${a} ka pamilya ang natabangan (sa ${b} target)`
   },
   {
+    re: /^Step\s+(\d+)\s+of\s+(\d+)$/i,
+    fil: (_, a, b) => `Hakbang ${a} ng ${b}`,
+    ceb: (_, a, b) => `Lakang ${a} sa ${b}`
+  },
+  {
+    re: /^(\d+)\s+remaining$/i,
+    fil: (_, n) => `${n} natitira`,
+    ceb: (_, n) => `${n} nahibilin`
+  },
+  {
+    re: /^(\d+)\s+selected$/i,
+    fil: (_, n) => `${n} napili`,
+    ceb: (_, n) => `${n} napili`
+  },
+  {
+    re: /^(\d+)\s+results?$/i,
+    fil: (_, n) => `${n} resulta`,
+    ceb: (_, n) => `${n} ka resulta`
+  },
+  {
     re: /^●\s+(.+)$/,
     fil: (_, rest) => {
       const t = translateUiText(rest, 'fil');
@@ -627,8 +661,50 @@ const REGEX_TEMPLATES = [
   }
 ];
 
+function lookupSingle(norm, map, lang) {
+  if (!norm) return null;
+
+  // 1. Direct exact phrase match
+  const exact = map.get(norm);
+  if (exact) return exact;
+
+  // 2. Trailing colon (e.g. "Managing NGO:" -> "Namamahalang NGO:")
+  if (norm.endsWith(':')) {
+    const base = map.get(norm.slice(0, -1).trim());
+    if (base) return `${base}:`;
+  }
+
+  // 3. Trailing arrow variant (e.g. "View all →" or "Sepolia Etherscan ↗")
+  const arrowMatch = norm.match(/^(.+?)\s*([→↗▾▸‹›])$/);
+  if (arrowMatch) {
+    const base = map.get(arrowMatch[1].trim());
+    if (base) return `${base} ${arrowMatch[2]}`;
+  }
+
+  // 4. Parenthetical count suffix (e.g. "Donations (5)", "Pending (3)", "Active (12)")
+  const countMatch = norm.match(/^(.+?)\s*\((\d[\d,]*)\)$/);
+  if (countMatch) {
+    const base = map.get(countMatch[1].trim());
+    if (base) return `${base} (${countMatch[2]})`;
+  }
+
+  // 5. Parameterized regex template match
+  for (const tpl of REGEX_TEMPLATES) {
+    const m = norm.match(tpl.re);
+    if (m) {
+      const fn = tpl[lang];
+      if (fn) {
+        const out = fn(...m);
+        if (out) return out;
+      }
+    }
+  }
+
+  return null;
+}
+
 /**
- * Translate a UI text string if it matches a known system phrase or template.
+ * Translate a UI text string if it matches a known system phrase, composite badge, or template.
  * Returns the original string untouched if not a known system UI phrase
  * (guarantees campaign titles, org names, donor names, emails, and hashes are never corrupted).
  */
@@ -640,7 +716,7 @@ export function translateUiText(raw, lang = 'en') {
   const leading = raw.match(/^\s*/)?.[0] || '';
   const trailing = raw.match(/\s*$/)?.[0] || '';
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 260) return raw;
+  if (!trimmed || trimmed.length > 340) return raw;
 
   // Never touch hashes, URLs, emails, pure numbers/currency
   if (
@@ -652,25 +728,30 @@ export function translateUiText(raw, lang = 'en') {
     return raw;
   }
 
-  // 1. Exact phrase match
-  const exact = map.get(trimmed.toLowerCase());
-  if (exact) return `${leading}${exact}${trailing}`;
+  const norm = normalizeLookupKey(trimmed);
 
-  // 2. Trailing arrow variant (e.g. "View all →" or "Sepolia Etherscan ↗")
-  const arrowMatch = trimmed.match(/^(.+?)\s*([→↗▾▸‹›])$/);
-  if (arrowMatch) {
-    const base = map.get(arrowMatch[1].trim().toLowerCase());
-    if (base) return `${leading}${base} ${arrowMatch[2]}${trailing}`;
-  }
+  // Direct / colon / arrow / count / regex lookup
+  const hit = lookupSingle(norm, map, lang);
+  if (hit) return `${leading}${hit}${trailing}`;
 
-  // 3. Parameterized template match
-  for (const tpl of REGEX_TEMPLATES) {
-    const m = trimmed.match(tpl.re);
-    if (m) {
-      const fn = tpl[lang];
-      if (fn) {
-        const out = fn(...m);
-        if (out) return `${leading}${out}${trailing}`;
+  // Composite dot/bullet separated badges (e.g. "Active · OpenZeppelin" or "0% Commission · Verified")
+  const sepMatch = trimmed.match(/\s([·•])\s/);
+  if (sepMatch) {
+    const sep = sepMatch[1];
+    const parts = trimmed.split(new RegExp(`\\s*${sep}\\s*`));
+    if (parts.length >= 2 && parts.length <= 5) {
+      let changedCount = 0;
+      const mapped = parts.map((p) => {
+        const pNorm = normalizeLookupKey(p);
+        const t = lookupSingle(pNorm, map, lang);
+        if (t && t.toLowerCase() !== pNorm) {
+          changedCount += 1;
+          return t;
+        }
+        return p;
+      });
+      if (changedCount > 0) {
+        return `${leading}${mapped.join(` ${sep} `)}${trailing}`;
       }
     }
   }
@@ -748,15 +829,57 @@ export function localizeNotificationContent(title = '', message = '', lang = 'en
           : `Wala Makumpirma ang Donasyon: ${method}`
     ],
     [
+      /^Discrepancy Alert:\s*Credited\s+(₱[\d,]+(?:\.\d+)?)\s+Instead of\s+(₱[\d,]+(?:\.\d+)?)\s*\(([-+]?₱[\d,]+(?:\.\d+)?)\s*(Shortage|Over-Credit)\)$/i,
+      (_, cred, decl, diff, kind) => {
+        const isShort = kind.toLowerCase() === 'shortage';
+        return isFil
+          ? `Alerto sa Pagkakaiba: Na-credit ang ${cred} imbes na ${decl} (${diff} ${isShort ? 'Kulang' : 'Sobra'})`
+          : `Alerto sa Kalainan: Na-credit ang ${cred} imbes nga ${decl} (${diff} ${isShort ? 'Kulang' : 'Sobra'})`;
+      }
+    ],
+    [
+      /^Donation Verified:\s*(₱[\d,]+(?:\.\d+)?)\s+via\s+(.+)$/i,
+      (_, amt, method) =>
+        isFil
+          ? `Beripikadong Donasyon: ${amt} gamit ang ${method}`
+          : `Beripikadong Donasyon: ${amt} pinaagi sa ${method}`
+    ],
+    [
       /^Donation Verified(?:[:\s-]+(.+))?$/i,
       (_, rest) =>
         rest
-          ? isFil
-            ? `Beripikadong Donasyon: ${rest}`
-            : `Beripikadong Donasyon: ${rest}`
-          : isFil
-            ? 'Beripikadong Donasyon'
-            : 'Beripikadong Donasyon'
+          ? `Beripikadong Donasyon: ${rest}`
+          : 'Beripikadong Donasyon'
+    ],
+    [
+      /^NGO Credit\s+(Shortage|Over-Credit)\s+Flagged\s*\(([^)]+)\)$/i,
+      (_, kind, diff) => {
+        const isShort = kind.toLowerCase() === 'shortage';
+        return isFil
+          ? `May Na-flag na ${isShort ? 'Kulang' : 'Sobra'} sa Credit ng NGO (${diff})`
+          : `May Na-flag nga ${isShort ? 'Kulang' : 'Sobra'} sa Credit sa NGO (${diff})`;
+      }
+    ],
+    [
+      /^Audit Dispute Filed\s*\(([^)]+)\):\s*(.+)$/i,
+      (_, code, kind) =>
+        isFil
+          ? `Bagong Disputa sa Audit (${code}): ${translateUiText(kind, 'fil')}`
+          : `Bag-ong Disputa sa Audit (${code}): ${translateUiText(kind, 'ceb')}`
+    ],
+    [
+      /^NGO Counter-Proof Submitted\s*\(([^)]+)\)$/i,
+      (_, code) =>
+        isFil
+          ? `Nagsumite ang NGO ng Patunay (${code})`
+          : `Misumiter ang NGO og Pruweba (${code})`
+    ],
+    [
+      /^Audit Dispute\s+(\S+)\s+Closed:\s*(.+)$/i,
+      (_, code, st) =>
+        isFil
+          ? `Isinara ang Disputa ${code}: ${translateUiText(st, 'fil')}`
+          : `Gisirado ang Disputa ${code}: ${translateUiText(st, 'ceb')}`
     ],
     [
       /^Accreditation Approved \(AI Vision\)$/i,
@@ -872,11 +995,51 @@ export function localizeNotificationContent(title = '', message = '', lang = 'en
           : `Nadawat ug natala sa NGO ang imong ${amt} (${method}) nga padala alang sa ${camp}.`
     ],
     [
+      /^(.+?)\s+has verified and confirmed receipt of your contribution for\s+("[^"]+")\.\s*Amount Credited to Campaign:\s*(₱[\d,]+(?:\.\d+)?)\.(.*)$/i,
+      (_, org, camp, amt, rest) => {
+        const refMatch = rest.match(/Ref:\s*([\w-]+)/i);
+        const refPart = refMatch ? ` (Ref: ${refMatch[1]})` : '';
+        return isFil
+          ? `Kinumpirma at beripikado ng ${org} ang iyong kontribusyon para sa ${camp}. Halagang Na-credit: ${amt}. Nakatala sa blockchain ledger${refPart}.`
+          : `Gikumpirma ug beripikado sa ${org} ang imong kontribusyon alang sa ${camp}. Kantidad nga Na-credit: ${amt}. Nakatala sa blockchain ledger${refPart}.`;
+      }
+    ],
+    [
+      /^ALERT:\s*(.+?)\s+credited\s+(₱[\d,]+(?:\.\d+)?)\s+for\s+("[^"]+"),\s*which is\s+(₱[\d,]+(?:\.\d+)?)\s+(LESS|MORE)\s+than your declared\s+(₱[\d,]+(?:\.\d+)?)\s+via\s+([^(]+)\(([^)]+)\)\.(.*)$/i,
+      (_, org, cred, camp, diff, dir, decl, method, ref) => {
+        const isLess = dir.toUpperCase() === 'LESS';
+        return isFil
+          ? `ALERTO: Na-credit ng ${org} ang ${cred} para sa ${camp}, na mas ${isLess ? 'mababa' : 'mataas'} nang ${diff} kumpara sa idineklara mong ${decl} sa ${method.trim()} (${ref}). Nakatala ito sa Sepolia. Buksan ang Aking mga Donasyon upang suriin o mag-file ng disputa.`
+          : `ALERTO: Na-credit sa ${org} ang ${cred} alang sa ${camp}, nga mas ${isLess ? 'ubos' : 'taas'} og ${diff} kaysa sa imong gideklarang ${decl} sa ${method.trim()} (${ref}). Nakatala kini sa Sepolia. Ablihi ang Akong mga Donasyon aron susihon o mag-file og disputa.`;
+      }
+    ],
+    [
       /^An administrator updated your dispute for\s+("[^"]+")\s+to\s+([^.]+)\.(.*)$/i,
       (_, camp, st, rest) =>
         isFil
           ? `In-update ng administrator ang iyong disputa para sa ${camp} sa katayuang ${translateUiText(st, 'fil')}.${rest}`
           : `Gi-update sa administrator ang imong disputa alang sa ${camp} ngadto sa ${translateUiText(st, 'ceb')}.${rest}`
+    ],
+    [
+      /^(.+?)\s+submitted an audit response(.*?)for\s+("[^"]+").*$/i,
+      (_, org, ev, camp) =>
+        isFil
+          ? `Nagsumite ang ${org} ng tugon sa audit${ev.includes('proof') ? ' at patunay' : ''} para sa ${camp}.`
+          : `Misumiter ang ${org} og tubag sa audit${ev.includes('proof') ? ' ug pruweba' : ''} alang sa ${camp}.`
+    ],
+    [
+      /^Governance review for\s+("[^"]+")\s*(.*)$/i,
+      (_, camp, rest) =>
+        isFil
+          ? `Tapos na ang pagsusuri ng Admin para sa ${camp}. ${rest}`
+          : `Nahuman na ang pagsusi sa Admin alang sa ${camp}. ${rest}`
+    ],
+    [
+      /^Congratulations!\s*(.+?)\s+has been approved(.*)$/i,
+      (_, org) =>
+        isFil
+          ? `Binabati ka! Naaprubahan na ang akreditasyon ng ${org} sa ilalim ng Republic Act 11232. Maaari ka nang maglunsad ng beripikadong kampanya.`
+          : `Pahalipay! Naaprubahan na ang akreditasyon sa ${org} ubos sa Republic Act 11232. Mahimo ka nang maglunsad og beripikadong kampanya.`
     ]
   ];
 
