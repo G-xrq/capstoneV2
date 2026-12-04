@@ -3,7 +3,13 @@ import { createPortal } from 'react-dom';
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import confetti from 'canvas-confetti';
+import { translateUiText } from '../data/uiPhraseDictionary';
 import './GuidedTour.css';
+
+const getActiveWorkspaceLang = () => {
+  if (typeof document === 'undefined') return 'en';
+  return document.querySelector('[data-language]')?.getAttribute('data-language') || 'en';
+};
 
 /**
  * Celebratory confetti cannon bursting outward strictly from each side of the final card
@@ -610,12 +616,17 @@ export default function GuidedTour({
       return el || document.querySelector('.admin-page-header') || document.querySelector('.ref-sidebar') || document.body;
     };
 
+    const activeLang = getActiveWorkspaceLang();
+    const tr = (text) => translateUiText(text, activeLang);
+
     const driverSteps = currentSteps.map((s, idx) => {
       const isLastStep = idx === totalSteps - 1;
       const targetElement = resolveTargetElement(s.target, idx);
       const rawBadge = s.badge || `${currentRole} Walkthrough`;
       // Strip any redundant 'Step X of Y' so it never repeats the footer progress text
-      const badgeText = rawBadge.replace(/^Step\s+\d+\s+of\s+\d+\s*•?\s*/i, '').trim();
+      const badgeText = tr(rawBadge.replace(/^Step\s+\d+\s+of\s+\d+\s*•?\s*/i, '').trim());
+      const stepTitleText = tr(s.title || '');
+      const stepDescText = tr(s.description || '');
       const iconHtml = s.icon
         ? `<span class="material-symbols-outlined driver-step-icon">${s.icon}</span>`
         : '';
@@ -630,7 +641,7 @@ export default function GuidedTour({
           <span>${badgeText}</span>
         </div>
         <div class="driver-step-title-row">
-          <span>${s.title || ''}</span>
+          <span>${stepTitleText}</span>
         </div>
       `;
 
@@ -638,7 +649,7 @@ export default function GuidedTour({
         element: targetElement,
         popover: {
           title: popoverTitle,
-          description: s.description || '',
+          description: stepDescText,
           side: (isMobileViewport() && isElementInSidebar(targetElement))
             ? (isLastStep ? 'top' : 'bottom')
             : (s.placement || 'bottom'),
@@ -646,8 +657,8 @@ export default function GuidedTour({
             ? 'start'
             : (s.align || 'start'),
           showButtons: idx === 0 ? ['next', 'close'] : ['previous', 'next', 'close'],
-          nextBtnText: isLastStep ? 'Finish' : 'Next',
-          prevBtnText: 'Back',
+          nextBtnText: tr(isLastStep ? 'Finish' : 'Next'),
+          prevBtnText: tr('Back'),
           // Step-level completion hooks (confetti fires on full workspace tour, quiet close on page guides)
           onNextClick: isLastStep
             ? () => {
@@ -837,6 +848,8 @@ export default function GuidedTour({
 
   // ── Phase 1: Clean Vercel Geist Welcome Dialog ──
   if (tourPhase === 'welcome') {
+    const activeLang = getActiveWorkspaceLang();
+    const tr = (text) => translateUiText(text, activeLang);
     const isDonor = roleName.toLowerCase().includes('donor');
     const isAdmin = roleName.toLowerCase().includes('admin');
     const isNgo = !isDonor && !isAdmin;
@@ -879,17 +892,17 @@ export default function GuidedTour({
             <div className="gt-welcome-head-copy">
               <div className="gt-welcome-eyebrow">
                 <span className="bbdrts-scope-dot" aria-hidden="true" />
-                <span>BBDRTS · {badgeText}</span>
+                <span>BBDRTS · {tr(badgeText)}</span>
               </div>
-              <h2 id="bbdrts-welcome-heading" className="gt-welcome-title">{titleText}</h2>
-              <p className="gt-welcome-sub">{subtitleText}</p>
+              <h2 id="bbdrts-welcome-heading" className="gt-welcome-title">{tr(titleText)}</h2>
+              <p className="gt-welcome-sub">{tr(subtitleText)}</p>
             </div>
             <button
               type="button"
               className="bbdrts-welcome-close"
               onClick={handleSkipTour}
-              title="Close tutorial (Esc)"
-              aria-label="Close tutorial"
+              title={tr('Close tutorial (Esc)')}
+              aria-label={tr('Close tutorial')}
             >
               <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>close</span>
             </button>
@@ -902,9 +915,9 @@ export default function GuidedTour({
                 <div key={idx} className="gt-pillar-cell">
                   <div className="gt-pillar-top">
                     <span className="material-symbols-outlined gt-pillar-icon">{item.icon}</span>
-                    <span className="gt-pillar-title">{item.title}</span>
+                    <span className="gt-pillar-title">{tr(item.title)}</span>
                   </div>
-                  <p className="gt-pillar-desc">{item.desc}</p>
+                  <p className="gt-pillar-desc">{tr(item.desc)}</p>
                 </div>
               ))}
             </div>
@@ -913,9 +926,9 @@ export default function GuidedTour({
           {/* Signature Vercel Recessed Footer */}
           <div className="gt-welcome-foot">
             <div className="gt-welcome-meta">
-              <span>{walkthroughCount}-step spotlight tour</span>
+              <span>{tr(`${walkthroughCount}-step spotlight tour`)}</span>
               <span className="gt-dot-sep">·</span>
-              <span>Press <kbd>Esc</kbd> to skip</span>
+              <span>{tr('Press')} <kbd>Esc</kbd> {tr('to skip')}</span>
             </div>
             <div className="bbdrts-welcome-buttons">
               <button
@@ -923,14 +936,14 @@ export default function GuidedTour({
                 className="bbdrts-btn-skip"
                 onClick={handleSkipTour}
               >
-                Skip
+                {tr('Skip')}
               </button>
               <button
                 type="button"
                 className="bbdrts-btn-start"
                 onClick={handleStartTourSteps}
               >
-                <span>Start Walkthrough</span>
+                <span>{tr('Start Walkthrough')}</span>
                 <span className="material-symbols-outlined">arrow_forward</span>
               </button>
             </div>

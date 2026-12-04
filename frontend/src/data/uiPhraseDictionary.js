@@ -3,6 +3,7 @@
 // while strictly preserving campaign titles, NGO/donor proper names, Peso amounts, and blockchain hashes.
 
 import { EXTENDED_PHRASE_PAIRS } from './uiPhrasePacks.js';
+import { TOUR_PHRASE_PAIRS } from './tourTranslations.js';
 
 // Exact UI phrase dictionary (case-insensitive lookup via normalized key)
 const PHRASE_PAIRS = [
@@ -446,7 +447,7 @@ function normalizeLookupKey(s) {
 }
 
 const EXACT_MAP = { fil: new Map(), ceb: new Map() };
-for (const [en, fil, ceb] of [...PHRASE_PAIRS, ...EXTENDED_PHRASE_PAIRS]) {
+for (const [en, fil, ceb] of [...PHRASE_PAIRS, ...EXTENDED_PHRASE_PAIRS, ...TOUR_PHRASE_PAIRS]) {
   const key = normalizeLookupKey(en);
   if (!key) continue;
   if (!EXACT_MAP.fil.has(key)) EXACT_MAP.fil.set(key, fil);
@@ -634,6 +635,47 @@ const REGEX_TEMPLATES = [
     ceb: (_, a, b) => `Lakang ${a} sa ${b}`
   },
   {
+    re: /^(\d+)-step spotlight tour$/i,
+    fil: (_, n) => `${n}-hakbang na gabay sa paggamit`,
+    ceb: (_, n) => `${n}-lakang nga giya sa paggamit`
+  },
+  {
+    re: /^BBDRTS\s*·\s*(.+)$/i,
+    fil: (_, rest) => {
+      const t = translateUiText(rest, 'fil');
+      return t !== rest ? `BBDRTS · ${t}` : null;
+    },
+    ceb: (_, rest) => {
+      const t = translateUiText(rest, 'ceb');
+      return t !== rest ? `BBDRTS · ${t}` : null;
+    }
+  },
+  {
+    re: /^(.+?)\s+Walkthrough$/i,
+    fil: (_, role) => `Gabay sa ${translateUiText(role, 'fil')}`,
+    ceb: (_, role) => `Giya sa ${translateUiText(role, 'ceb')}`
+  },
+  {
+    re: /^(.+?)\s+Guide$/i,
+    fil: (_, name) => `Gabay: ${translateUiText(name, 'fil')}`,
+    ceb: (_, name) => `Giya: ${translateUiText(name, 'ceb')}`
+  },
+  {
+    re: /^Page guide for\s+(.+)$/i,
+    fil: (_, name) => `Gabay sa pahina para sa ${translateUiText(name, 'fil')}`,
+    ceb: (_, name) => `Giya sa panid alang sa ${translateUiText(name, 'ceb')}`
+  },
+  {
+    re: /^Open page guide for\s+(.+)$/i,
+    fil: (_, name) => `Buksan ang gabay sa pahina para sa ${translateUiText(name, 'fil')}`,
+    ceb: (_, name) => `Ablihi ang giya sa panid alang sa ${translateUiText(name, 'ceb')}`
+  },
+  {
+    re: /^Explore the features and live controls available on\s+(.+)\.$/i,
+    fil: (_, name) => `Tuklasin ang mga feature at live na kontrol na magagamit sa ${translateUiText(name, 'fil')}.`,
+    ceb: (_, name) => `Susiha ang mga feature ug live nga kontrol nga magamit sa ${translateUiText(name, 'ceb')}.`
+  },
+  {
     re: /^(\d+)\s+remaining$/i,
     fil: (_, n) => `${n} natitira`,
     ceb: (_, n) => `${n} nahibilin`
@@ -661,7 +703,7 @@ const REGEX_TEMPLATES = [
   }
 ];
 
-function lookupSingle(norm, map, lang) {
+function lookupSingle(norm, map, lang, rawTrimmed = '') {
   if (!norm) return null;
 
   // 1. Direct exact phrase match
@@ -688,9 +730,10 @@ function lookupSingle(norm, map, lang) {
     if (base) return `${base} (${countMatch[2]})`;
   }
 
-  // 5. Parameterized regex template match
+  // 5. Parameterized regex template match (preserve original casing for captured proper names)
+  const regexSource = (rawTrimmed || norm).replace(/\s+/g, ' ').trim();
   for (const tpl of REGEX_TEMPLATES) {
-    const m = norm.match(tpl.re);
+    const m = regexSource.match(tpl.re);
     if (m) {
       const fn = tpl[lang];
       if (fn) {
@@ -716,7 +759,7 @@ export function translateUiText(raw, lang = 'en') {
   const leading = raw.match(/^\s*/)?.[0] || '';
   const trailing = raw.match(/\s*$/)?.[0] || '';
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 340) return raw;
+  if (!trimmed || trimmed.length > 520) return raw;
 
   // Never touch hashes, URLs, emails, pure numbers/currency
   if (
@@ -731,7 +774,7 @@ export function translateUiText(raw, lang = 'en') {
   const norm = normalizeLookupKey(trimmed);
 
   // Direct / colon / arrow / count / regex lookup
-  const hit = lookupSingle(norm, map, lang);
+  const hit = lookupSingle(norm, map, lang, trimmed);
   if (hit) return `${leading}${hit}${trailing}`;
 
   // Composite dot/bullet separated badges (e.g. "Active · OpenZeppelin" or "0% Commission · Verified")
@@ -743,7 +786,7 @@ export function translateUiText(raw, lang = 'en') {
       let changedCount = 0;
       const mapped = parts.map((p) => {
         const pNorm = normalizeLookupKey(p);
-        const t = lookupSingle(pNorm, map, lang);
+        const t = lookupSingle(pNorm, map, lang, p.trim());
         if (t && t.toLowerCase() !== pNorm) {
           changedCount += 1;
           return t;
