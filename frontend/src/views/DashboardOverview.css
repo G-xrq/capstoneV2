@@ -6316,12 +6316,14 @@
   color: #09090b;
 }
 
-/* ── Attribution Row: Distinct Bordered NGO Pill + Subtle Unboxed Location Link ── */
+/* ── Attribution Row: Distinct Bordered NGO Pill + Subtle Single-Line Location Link ── */
 .campaign-card .campaign-org-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
   margin: 0 !important;
   padding: 0;
 }
@@ -6341,9 +6343,17 @@
   font-weight: 600 !important;
   color: #ededed !important;
   cursor: pointer;
+  flex: 0 1 auto;
   min-width: 0;
-  max-width: 100%;
+  max-width: 58%;
+  overflow: hidden;
   transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
+}
+
+.campaign-card .campaign-org-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .campaign-card .campaign-org-badge:hover {
@@ -6380,9 +6390,17 @@
   font-weight: 500 !important;
   color: #888888 !important;
   cursor: pointer;
+  flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
+  overflow: hidden;
   transition: color 0.14s ease !important;
+}
+
+.campaign-card .campaign-location-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .campaign-card .campaign-location-badge:hover {
@@ -6423,6 +6441,7 @@
 .campaign-org-sep {
   color: #3f3f46;
   font-size: 0.85rem;
+  flex-shrink: 0;
   user-select: none;
 }
 

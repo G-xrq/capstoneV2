@@ -216,7 +216,12 @@ export function CampaignTitleMarquee({ title, className = '' }) {
 
 export const formatCleanLocation = (rawLoc) => {
   if (!rawLoc || !String(rawLoc).trim()) return 'Philippines';
-  const str = String(rawLoc).trim();
+  // Strip trailing or inline landmark metadata (full landmark stays visible in tooltip & Details modal)
+  const str = String(rawLoc)
+    .replace(/\s*,?\s*\(\s*landmark\s*:[^)]*\)/gi, '')
+    .replace(/\s*,?\s*landmark\s*:[^,]*/gi, '')
+    .trim();
+  if (!str) return 'Philippines';
   if (str.includes(',')) {
     const parts = str.split(',').map(s => s.trim()).filter(Boolean);
     const filtered = parts.filter(p => {
@@ -224,6 +229,7 @@ export const formatCleanLocation = (rawLoc) => {
       if (pLower === 'philippines' || pLower === 'ph') return false;
       if (!isNaN(Number(pLower))) return false; // zip codes like 6601
       if (/^\d+/.test(pLower)) return false; // street / house numbers
+      if (/^\(?\s*landmark\b/i.test(pLower)) return false; // defensive landmark filter
       if (/street|st\.|ave|avenue|road|rd\.|blvd|boulevard|highway|hwy|lane|ln|drive|dr|way|expressway|corner|cor\.|building|bldg|floor|flr|room|rm|unit|block|blk|lot/i.test(pLower)) return false; // drop street & highway infrastructure
       if (/^(?:barangay|brgy|purok|sitio|poblacion|zone|subd|subdivision)\b/i.test(pLower)) return false; // drop hyper-local zones
       return true;
@@ -235,6 +241,13 @@ export const formatCleanLocation = (rawLoc) => {
         deduped.push(p);
       }
     });
+    // If City/Municipality + Province + verbose Region are all present, drop trailing "Region ..." so card shows crisp "City, Province"
+    if (
+      deduped.length >= 3 &&
+      /^(?:region\s+[ivx0-9a-z]+|national capital region|cordillera administrative region|bangsamoro autonomous region|caraga|mimaropa|calabarzon|ncr|car|barmm)\b/i.test(deduped[deduped.length - 1])
+    ) {
+      deduped.pop();
+    }
     if (deduped.length >= 2) {
       // Pick the last 2 (City / Municipality, Province)
       return deduped.slice(-2).join(', ');
