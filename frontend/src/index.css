@@ -2849,6 +2849,8 @@ path.leaflet-interactive:focus-visible,
 .cdm-overlay,
 .ddm-overlay,
 .bbdrts-modal-overlay,
+.bbdrts-modal-backdrop,
+.bbdrts-settings-modal-overlay,
 .bbdrts-disb-overlay,
 .donor-upgrade-backdrop,
 .donor-modal-backdrop,
@@ -2879,6 +2881,18 @@ path.leaflet-interactive:focus-visible,
   background: var(--modal-backdrop-bg) !important;
   -webkit-backdrop-filter: blur(10px) !important;
   backdrop-filter: blur(10px) !important;
+  overscroll-behavior: contain;
+}
+
+/* Global Background Scroll Lock when any modal or lightbox is open */
+html.bbdrts-modal-scroll-locked,
+body.bbdrts-modal-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+body.bbdrts-modal-scroll-locked {
+  padding-right: var(--bbdrts-scrollbar-comp, 0px);
 }
 
 /* Guarantee lower-z-index modals always cover the sticky header (z-index: 10000) cleanly */
@@ -2898,6 +2912,7 @@ path.leaflet-interactive:focus-visible,
 .fdm-lightbox-backdrop {
   -webkit-backdrop-filter: blur(10px) !important;
   backdrop-filter: blur(10px) !important;
+  overscroll-behavior: contain;
 }
 
 .fdm-lightbox-backdrop {

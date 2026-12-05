@@ -4971,6 +4971,7 @@ export default function CampaignCard(props) {
         <div style={{
           position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
           background: 'rgba(5, 7, 12, 0.82)', backdropFilter: 'blur(10px)',
+          overscrollBehavior: 'contain',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999
         }} className="fade-in">
 
@@ -7609,6 +7610,7 @@ export default function CampaignCard(props) {
                 zIndex: 9999999,
                 background: 'rgba(0, 0, 0, 0.88)',
                 backdropFilter: 'blur(10px)',
+                overscrollBehavior: 'contain',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -7685,6 +7687,7 @@ export default function CampaignCard(props) {
         <div style={{
           position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
           background: 'rgba(5, 7, 12, 0.75)', backdropFilter: 'blur(10px)',
+          overscrollBehavior: 'contain',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999
         }} className="fade-in">
 

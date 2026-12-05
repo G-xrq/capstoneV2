@@ -25,6 +25,7 @@ import { useLivePresence } from './hooks/useLivePresence';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { useToast } from './context/ToastContext';
 import { useWorkspaceDomTranslator } from './utils/workspaceDomTranslator';
+import { useGlobalModalScrollLock } from './utils/globalModalScrollLock';
 import './App.css';
 import { isLocalhost, API_URL, apiFetch } from './config';
 
@@ -427,6 +428,7 @@ export default function App() {
 
   // Global React-safe UI translator for authenticated pages, modals, notifications, dropdowns, and portals
   useWorkspaceDomTranslator(language, isDashboardViewActive);
+  useGlobalModalScrollLock();
 
   const runInstantThemeSwitch = (cb) => {
     const css = document.createElement('style');
