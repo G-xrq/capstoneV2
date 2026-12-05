@@ -2381,18 +2381,39 @@ export default function SettingsPanel({
               </div>
             </div>
 
-            {/* Section A2: Accent Color Theme Picker */}
-            <div className="vs-section-block">
-              <div className="vs-section-label-row">
-                <div>
+            {/* Section A2: Compact Single-Box Accent Color Theme Picker */}
+            <div className="vs-section-block vs-inline-control-row">
+              <div>
+                <div className="vs-accent-label-line">
                   <div className="vs-section-label">Accent Color</div>
-                  <div className="vs-section-hint">
-                    Customize the highlight color used for icons, active indicators, badges, switches, and focus rings.
-                  </div>
+                  {(() => {
+                    const activePal = ACCENT_THEMES.find((p) => p.id === activeAccentTheme) || ACCENT_THEMES[0];
+                    return (
+                      <span
+                        className="vs-accent-current-pill"
+                        data-accent-static="true"
+                        style={{
+                          borderColor: `rgba(${activePal.rgb}, 0.35)`,
+                          background: `rgba(${activePal.rgb}, 0.10)`,
+                          color: activePal.primary
+                        }}
+                      >
+                        <span
+                          className="vs-accent-current-dot"
+                          data-accent-static="true"
+                          style={{ background: activePal.primary }}
+                        />
+                        <span>{activePal.name}</span>
+                      </span>
+                    );
+                  })()}
+                </div>
+                <div className="vs-section-hint">
+                  Applies to the BBDRTS logo, active sidebar, icons, switches, badges, and highlights.
                 </div>
               </div>
 
-              <div className="vs-accent-grid" role="radiogroup" aria-label="Accent color theme">
+              <div className="vs-accent-box" role="radiogroup" aria-label="Accent color theme" data-accent-static="true">
                 {ACCENT_THEMES.map((pal) => {
                   const isActive = activeAccentTheme === pal.id;
                   return (
@@ -2401,36 +2422,24 @@ export default function SettingsPanel({
                       type="button"
                       role="radio"
                       aria-checked={isActive}
-                      className={`vs-accent-tile ${isActive ? 'active' : ''}`}
+                      aria-label={pal.name}
+                      title={`${pal.name} — ${pal.desc}`}
+                      data-accent-static="true"
+                      className={`vs-accent-swatch-btn ${isActive ? 'active' : ''}`}
                       style={{
-                        '--swatch-primary': pal.primary,
-                        '--swatch-light': pal.light,
-                        '--swatch-rgb': pal.rgb
+                        background: `linear-gradient(135deg, ${pal.light}, ${pal.primary})`,
+                        boxShadow: isActive ? `0 0 0 2px var(--bg-card, #0a0a0a), 0 0 0 4px ${pal.primary}` : 'none'
                       }}
                       onClick={() => {
                         if (setAccentTheme) setAccentTheme(pal.id);
                         showSuccess(`${pal.name} accent theme applied.`, 'Accent Color Updated');
                       }}
                     >
-                      <span
-                        className="vs-accent-swatch"
-                        data-accent-static="true"
-                        aria-hidden="true"
-                        style={{
-                          background: pal.primary,
-                          boxShadow: `0 0 0 3px rgba(${pal.rgb}, 0.22)`
-                        }}
-                      >
-                        {isActive && (
-                          <span className="material-symbols-outlined vs-accent-swatch-check" data-accent-static="true">
-                            check
-                          </span>
-                        )}
-                      </span>
-                      <span className="vs-accent-copy">
-                        <span className="vs-accent-name">{pal.name}</span>
-                        <span className="vs-accent-desc">{pal.desc}</span>
-                      </span>
+                      {isActive && (
+                        <span className="material-symbols-outlined vs-accent-swatch-check" data-accent-static="true">
+                          check
+                        </span>
+                      )}
                     </button>
                   );
                 })}

@@ -3014,21 +3014,32 @@ body.bbdrts-modal-scroll-locked {
 /* ═══════════════════════════════════════════════════════════════════════════
    Institutional Accent Color Themes (Dashboard Scoped)
    Controlled via Settings -> Preferences -> Accent Color
+   Powers icons, badges, active sidebar, toggles, charts, and dynamic BBDRTS logo
    ═══════════════════════════════════════════════════════════════════════════ */
 :root,
 html[data-accent-theme="emerald"] {
   --ui-accent: #10b981;
   --ui-accent-light: #34d399;
+  --ui-accent-soft: #6ee7b7;
+  --ui-accent-tint: #a7f3d0;
   --ui-accent-dark: #059669;
   --ui-accent-deep: #047857;
+  --ui-accent-pair: #06b6d4;
+  --ui-accent-pair-light: #38bdf8;
+  --ui-accent-pair-deep: #0284c7;
   --ui-accent-rgb: 16, 185, 129;
 }
 
 html[data-dashboard-active="true"][data-accent-theme="blue"] {
   --ui-accent: #3b82f6;
   --ui-accent-light: #60a5fa;
+  --ui-accent-soft: #93c5fd;
+  --ui-accent-tint: #bfdbfe;
   --ui-accent-dark: #2563eb;
   --ui-accent-deep: #1d4ed8;
+  --ui-accent-pair: #6366f1;
+  --ui-accent-pair-light: #818cf8;
+  --ui-accent-pair-deep: #4338ca;
   --ui-accent-rgb: 59, 130, 246;
   --accent-green: #3b82f6;
 }
@@ -3036,8 +3047,13 @@ html[data-dashboard-active="true"][data-accent-theme="blue"] {
 html[data-dashboard-active="true"][data-accent-theme="violet"] {
   --ui-accent: #8b5cf6;
   --ui-accent-light: #a78bfa;
+  --ui-accent-soft: #c4b5fd;
+  --ui-accent-tint: #ddd6fe;
   --ui-accent-dark: #7c3aed;
   --ui-accent-deep: #6d28d9;
+  --ui-accent-pair: #d946ef;
+  --ui-accent-pair-light: #e879f9;
+  --ui-accent-pair-deep: #a21caf;
   --ui-accent-rgb: 139, 92, 246;
   --accent-green: #8b5cf6;
 }
@@ -3045,8 +3061,13 @@ html[data-dashboard-active="true"][data-accent-theme="violet"] {
 html[data-dashboard-active="true"][data-accent-theme="cyan"] {
   --ui-accent: #06b6d4;
   --ui-accent-light: #22d3ee;
+  --ui-accent-soft: #67e8f9;
+  --ui-accent-tint: #a5f3fc;
   --ui-accent-dark: #0891b2;
   --ui-accent-deep: #0e7490;
+  --ui-accent-pair: #3b82f6;
+  --ui-accent-pair-light: #60a5fa;
+  --ui-accent-pair-deep: #1d4ed8;
   --ui-accent-rgb: 6, 182, 212;
   --accent-green: #06b6d4;
 }
@@ -3054,8 +3075,13 @@ html[data-dashboard-active="true"][data-accent-theme="cyan"] {
 html[data-dashboard-active="true"][data-accent-theme="amber"] {
   --ui-accent: #f59e0b;
   --ui-accent-light: #fbbf24;
+  --ui-accent-soft: #fde68a;
+  --ui-accent-tint: #fef3c7;
   --ui-accent-dark: #d97706;
   --ui-accent-deep: #b45309;
+  --ui-accent-pair: #f97316;
+  --ui-accent-pair-light: #fb923c;
+  --ui-accent-pair-deep: #c2410c;
   --ui-accent-rgb: 245, 158, 11;
   --accent-green: #f59e0b;
 }
@@ -3063,25 +3089,50 @@ html[data-dashboard-active="true"][data-accent-theme="amber"] {
 html[data-dashboard-active="true"][data-accent-theme="rose"] {
   --ui-accent: #f43f5e;
   --ui-accent-light: #fb7185;
+  --ui-accent-soft: #fda4af;
+  --ui-accent-tint: #fecdd3;
   --ui-accent-dark: #e11d48;
   --ui-accent-deep: #be123c;
+  --ui-accent-pair: #ec4899;
+  --ui-accent-pair-light: #f472b6;
+  --ui-accent-pair-deep: #be185d;
   --ui-accent-rgb: 244, 63, 94;
   --accent-green: #f43f5e;
 }
 
-/* Recolor inline-styled emerald/teal icons & accents inside active dashboard (skipping static swatches & maps) */
-html[data-dashboard-active="true"]:not([data-accent-theme="emerald"]) [style*="color: rgb(16, 185, 129)"]:not([data-accent-static]):not(.maya-dot),
-html[data-dashboard-active="true"]:not([data-accent-theme="emerald"]) [style*="color: rgb(34, 197, 94)"]:not([data-accent-static]):not(.maya-dot),
-html[data-dashboard-active="true"]:not([data-accent-theme="emerald"]) [style*="color: rgb(20, 184, 166)"]:not([data-accent-static]) {
-  color: var(--ui-accent) !important;
+/* Active Sidebar Navigation adopts the chosen Accent Color Theme cleanly */
+html[data-dashboard-active="true"] .ref-nav-item.active {
+  position: relative;
+  background-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.12) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.30) !important;
+  color: var(--ui-accent-light, #34d399) !important;
 }
 
-html[data-dashboard-active="true"]:not([data-accent-theme="emerald"]) [style*="color: rgb(52, 211, 153)"]:not([data-accent-static]),
-html[data-dashboard-active="true"]:not([data-accent-theme="emerald"]) [style*="color: rgb(74, 222, 128)"]:not([data-accent-static]) {
-  color: var(--ui-accent-light) !important;
+html[data-dashboard-active="true"] .ref-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ui-accent, #10b981);
 }
 
-html[data-dashboard-active="true"]:not([data-accent-theme="emerald"]) [style*="color: rgb(5, 150, 105)"]:not([data-accent-static]),
-html[data-dashboard-active="true"]:not([data-accent-theme="emerald"]) [style*="color: rgb(4, 120, 87)"]:not([data-accent-static]) {
-  color: var(--ui-accent-dark) !important;
+html[data-dashboard-active="true"] .ref-sidebar.collapsed .ref-nav-item.active::before {
+  display: none;
+}
+
+html[data-dashboard-active="true"] .ref-nav-item.active .material-symbols-outlined {
+  color: var(--ui-accent-light, #34d399) !important;
+}
+
+html[data-dashboard-active="true"][data-theme="light"] .ref-nav-item.active {
+  background-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.10) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.28) !important;
+  color: var(--ui-accent-deep, #047857) !important;
+}
+
+html[data-dashboard-active="true"][data-theme="light"] .ref-nav-item.active .material-symbols-outlined {
+  color: var(--ui-accent-dark, #059669) !important;
 }

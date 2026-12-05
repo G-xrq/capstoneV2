@@ -224,6 +224,7 @@ const PHRASE_PAIRS = [
   ['Motion, contrast, and bandwidth controls for comfortable viewing.', 'Kontrol sa galaw, linaw ng kulay, at data para sa mas komportableng pagtingin.', 'Kontrol sa lihok, kaklaro sa kolor, ug data alang sa mas hayahay nga pagtan-aw.'],
   ['Workspace Setup', 'Setup ng Workspace', 'Setup sa Workspace'],
   ['Accent Color', 'Kulay ng Tema', 'Kolor sa Tema'],
+  ['Applies to the BBDRTS logo, active sidebar, icons, switches, badges, and highlights.', 'Inilalapat sa logo ng BBDRTS, aktibong sidebar, mga icon, switch, badge, at highlight.', 'Gipadapat sa logo sa BBDRTS, aktibong sidebar, mga icon, switch, badge, ug highlight.'],
   ['Customize the highlight color used for icons, active indicators, badges, switches, and focus rings.', 'Piliin ang pangunahing kulay para sa mga icon, aktibong tab, badge, switch, at highlight sa buong sistema.', 'Pilia ang nag-unang kolor alang sa mga icon, aktibong tab, badge, switch, ug highlight sa tibuok sistema.'],
   ['Default relief teal', 'Default na kulay ng sistema', 'Default nga kolor sa sistema'],
   ['Institutional blue', 'Malinis na asul', 'Limpyo nga asul'],

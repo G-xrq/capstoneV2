@@ -6,6 +6,7 @@ import SmartContractModal from './SmartContractModal';
 import LiveTrackerModal from './LiveTrackerModal';
 import LeaderboardModal from './LeaderboardModal';
 import TermsPolicyModal from './TermsPolicyModal';
+import BbdrtsLogo from './BbdrtsLogo';
 import './Footer.css';
 
 const EMERGENCY_HOTLINES = [
@@ -167,7 +168,7 @@ export default function Footer({ onNavigate, onOpenAdminPortal, theme, toggleThe
           <div className="ftv-brand-col">
             <div className="ftv-brand-head">
               <div className="ftv-logo-box">
-                <img src="/logo.png" alt="BBDRTS" className="ftv-logo-img" />
+                <BbdrtsLogo size={26} className="ftv-logo-img" />
               </div>
               <div className="ftv-brand-meta">
                 <div className="ftv-brand-row">
