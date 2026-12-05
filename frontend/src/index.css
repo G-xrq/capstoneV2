@@ -3100,11 +3100,9 @@ html[data-dashboard-active="true"][data-accent-theme="rose"] {
   --accent-green: #f43f5e;
 }
 
-/* Active Sidebar Navigation adopts the chosen Accent Color Theme cleanly */
+/* Active Sidebar Navigation: keep clean monochrome surface/border, tint only the side bar, icon, and text */
 html[data-dashboard-active="true"] .ref-nav-item.active {
   position: relative;
-  background-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.12) !important;
-  box-shadow: inset 0 0 0 1px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.30) !important;
   color: var(--ui-accent-light, #34d399) !important;
 }
 
@@ -3128,8 +3126,6 @@ html[data-dashboard-active="true"] .ref-nav-item.active .material-symbols-outlin
 }
 
 html[data-dashboard-active="true"][data-theme="light"] .ref-nav-item.active {
-  background-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.10) !important;
-  box-shadow: inset 0 0 0 1px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.28) !important;
   color: var(--ui-accent-deep, #047857) !important;
 }
 
