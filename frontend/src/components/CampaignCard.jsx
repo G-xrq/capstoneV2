@@ -1785,8 +1785,11 @@ export default function CampaignCard(props) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [ledgerOpen]);
 
-  // Optical True-Zoom Magnifier Lens (280px, 1.5x Magnification, Symmetrical Invariance)
+  // Optical True-Zoom Magnifier Lens (Adjustable 1.5x–3.0x, Compact/Large Lens, Symmetrical Invariance)
+  const MAGNIFIER_ZOOM_STEPS = [1.5, 2, 2.5, 3];
   const [magnifierActive, setMagnifierActive] = useState(false);
+  const [magnifierZoom, setMagnifierZoom] = useState(2);
+  const [magnifierLarge, setMagnifierLarge] = useState(false);
   const modalCardRef = useRef(null);
   const magnifierOverlayRef = useRef(null);
   const clipViewportRef = useRef(null);
@@ -1794,66 +1797,54 @@ export default function CampaignCard(props) {
   const zoomedViewRef = useRef(null);
   const lensRef = useRef(null);
   const outsideButtonRef = useRef(null);
-  const LENS_SIZE = 280;
-  const ZOOM_FACTOR = 1.5;
+  const lastPointerRef = useRef({ x: -1, y: -1 });
+  const magnifierLensSize = magnifierLarge ? 320 : 256;
+
+  const stepMagnifierZoom = (direction) => {
+    setMagnifierZoom((prev) => {
+      const idx = MAGNIFIER_ZOOM_STEPS.indexOf(prev);
+      const currentIdx = idx === -1 ? 1 : idx;
+      const nextIdx = Math.max(0, Math.min(MAGNIFIER_ZOOM_STEPS.length - 1, currentIdx + direction));
+      return MAGNIFIER_ZOOM_STEPS[nextIdx];
+    });
+  };
+
+  const cycleMagnifierZoom = () => {
+    setMagnifierZoom((prev) => {
+      const idx = MAGNIFIER_ZOOM_STEPS.indexOf(prev);
+      return MAGNIFIER_ZOOM_STEPS[(idx + 1) % MAGNIFIER_ZOOM_STEPS.length];
+    });
+  };
+
+  // Auto-disable magnifier whenever the checkout modal closes
+  useEffect(() => {
+    if (!modalOpen && magnifierActive) {
+      setMagnifierActive(false);
+    }
+  }, [modalOpen, magnifierActive]);
 
   useEffect(() => {
     if (!magnifierActive || !modalOpen) return;
 
-    // Synchronize live DOM from modal card into zoomed view with live input values and focus state
-    const syncLiveView = () => {
-      const card = modalCardRef.current;
-      const zoomed = zoomedViewRef.current;
-      if (!card || !zoomed) return;
+    let syncRafId = 0;
+    let moveRafId = 0;
+    let lastHoveredIdx = -1;
+    const interactiveSelector = '.payment-option-btn, button, .btn, a, input, [role="button"]';
 
-      zoomed.innerHTML = card.innerHTML;
-
-      // Copy values of all input fields, textareas, and selects
-      const liveInputs = card.querySelectorAll('input, textarea, select');
-      const zoomedInputs = zoomed.querySelectorAll('input, textarea, select');
-      liveInputs.forEach((inp, i) => {
-        if (zoomedInputs[i]) {
-          if (inp.type === 'checkbox' || inp.type === 'radio') {
-            zoomedInputs[i].checked = inp.checked;
-          } else {
-            zoomedInputs[i].value = inp.value;
-          }
-        }
-      });
-
-      // Mirror focused element outline
-      if (document.activeElement && card.contains(document.activeElement)) {
-        const allLive = Array.from(card.querySelectorAll('*'));
-        const activeIndex = allLive.indexOf(document.activeElement);
-        if (activeIndex !== -1) {
-          const allZoomed = Array.from(zoomed.querySelectorAll('*'));
-          if (allZoomed[activeIndex]) {
-            allZoomed[activeIndex].classList.add('is-magnified-focus');
-          }
+    const syncNestedScrolls = (card, zoomed) => {
+      zoomed.scrollTop = card.scrollTop;
+      zoomed.scrollLeft = card.scrollLeft;
+      const liveAll = card.querySelectorAll('*');
+      const zoomedAll = zoomed.querySelectorAll('*');
+      const len = Math.min(liveAll.length, zoomedAll.length);
+      for (let i = 0; i < len; i++) {
+        const src = liveAll[i];
+        if (src.scrollTop > 0 || src.scrollLeft > 0) {
+          zoomedAll[i].scrollTop = src.scrollTop;
+          zoomedAll[i].scrollLeft = src.scrollLeft;
         }
       }
-
-      // Ensure outside floating button is completely removed from the zoom view
-      const extraBtns = zoomed.querySelectorAll('.magnifier-outside-btn');
-      extraBtns.forEach(b => b.remove());
     };
-
-    syncLiveView();
-
-    // Observe any dynamic mutations inside the live modal card (step changes, form typing, etc.)
-    let observer = null;
-    if (window.MutationObserver && modalCardRef.current) {
-      observer = new MutationObserver(() => {
-        syncLiveView();
-      });
-      observer.observe(modalCardRef.current, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-        attributes: true,
-        attributeFilter: ['class', 'value', 'checked', 'style']
-      });
-    }
 
     // Mirror native text selection into the zoomed view with identical font metrics
     const syncSelectionHighlight = () => {
@@ -1866,7 +1857,7 @@ export default function CampaignCard(props) {
 
       // Reset previous mirror highlights
       const oldMarks = zoomed.querySelectorAll('.magnifier-highlight-mirror');
-      oldMarks.forEach(mark => {
+      oldMarks.forEach((mark) => {
         const parent = mark.parentNode;
         if (parent) {
           parent.replaceChild(document.createTextNode(mark.textContent), mark);
@@ -1886,7 +1877,7 @@ export default function CampaignCard(props) {
         }
       }
 
-      textNodes.forEach(textNode => {
+      textNodes.forEach((textNode) => {
         const parent = textNode.parentNode;
         if (parent && parent.nodeName !== 'SCRIPT' && parent.nodeName !== 'STYLE') {
           const val = textNode.nodeValue;
@@ -1910,8 +1901,93 @@ export default function CampaignCard(props) {
       });
     };
 
-    let lastX = 0;
-    let lastY = 0;
+    // Synchronize live DOM, exact shell classes, computed geometry, inputs, canvases, and scroll state
+    const syncLiveView = () => {
+      const card = modalCardRef.current;
+      const zoomed = zoomedViewRef.current;
+      if (!card || !zoomed) return;
+
+      // Preserve exact modal classes (vc-donate-shell, vc-donate-shell--qr, etc.) without entrance animations
+      const cleanCardClasses = (card.className || '')
+        .split(/\s+/)
+        .filter((cls) => cls && cls !== 'bounce-in' && cls !== 'fade-in')
+        .join(' ');
+      zoomed.className = `${cleanCardClasses} optical-magnifier-scaled-card`.trim();
+
+      // Mirror exact computed box metrics so Symmetrical Invariance is 100% pixel-locked
+      const cs = window.getComputedStyle(card);
+      zoomed.style.paddingTop = cs.paddingTop;
+      zoomed.style.paddingRight = cs.paddingRight;
+      zoomed.style.paddingBottom = cs.paddingBottom;
+      zoomed.style.paddingLeft = cs.paddingLeft;
+      zoomed.style.borderRadius = cs.borderRadius;
+      zoomed.style.borderWidth = cs.borderWidth;
+      zoomed.style.borderStyle = cs.borderStyle;
+      zoomed.style.borderColor = cs.borderColor;
+      zoomed.style.backgroundColor = cs.backgroundColor;
+      zoomed.style.color = cs.color;
+      zoomed.style.fontFamily = cs.fontFamily;
+      zoomed.style.fontSize = cs.fontSize;
+
+      zoomed.innerHTML = card.innerHTML;
+
+      // Copy values of all input fields, textareas, and selects
+      const liveInputs = card.querySelectorAll('input, textarea, select');
+      const zoomedInputs = zoomed.querySelectorAll('input, textarea, select');
+      liveInputs.forEach((inp, i) => {
+        if (zoomedInputs[i]) {
+          if (inp.type === 'checkbox' || inp.type === 'radio') {
+            zoomedInputs[i].checked = inp.checked;
+          } else {
+            zoomedInputs[i].value = inp.value;
+          }
+        }
+      });
+
+      // Mirror live <canvas> bitmaps (such as canvas-rendered QR codes)
+      const liveCanvases = card.querySelectorAll('canvas');
+      const zoomedCanvases = zoomed.querySelectorAll('canvas');
+      liveCanvases.forEach((srcCanvas, i) => {
+        const dstCanvas = zoomedCanvases[i];
+        if (dstCanvas && srcCanvas.width > 0 && srcCanvas.height > 0) {
+          dstCanvas.width = srcCanvas.width;
+          dstCanvas.height = srcCanvas.height;
+          const ctx = dstCanvas.getContext('2d');
+          if (ctx) ctx.drawImage(srcCanvas, 0, 0);
+        }
+      });
+
+      // Mirror focused element outline
+      if (document.activeElement && card.contains(document.activeElement)) {
+        const allLive = Array.from(card.querySelectorAll('*'));
+        const activeIndex = allLive.indexOf(document.activeElement);
+        if (activeIndex !== -1) {
+          const allZoomed = Array.from(zoomed.querySelectorAll('*'));
+          if (allZoomed[activeIndex]) {
+            allZoomed[activeIndex].classList.add('is-magnified-focus');
+          }
+        }
+      }
+
+      // Ensure floating magnifier controls are never rendered inside the lens
+      const extraBtns = zoomed.querySelectorAll('.magnifier-outside-btn, .magnifier-outside-dock');
+      extraBtns.forEach((b) => b.remove());
+
+      syncNestedScrolls(card, zoomed);
+      syncSelectionHighlight();
+      lastHoveredIdx = -1;
+    };
+
+    const scheduleSync = () => {
+      if (syncRafId) return;
+      syncRafId = window.requestAnimationFrame(() => {
+        syncRafId = 0;
+        syncLiveView();
+        if (lastPointerRef.current.x >= 0 && lastPointerRef.current.y >= 0) {
+          updateLensPosition(lastPointerRef.current.x, lastPointerRef.current.y);
+        }
+      });
+    };
 
     const updateLensPosition = (mouseX, mouseY) => {
       const card = modalCardRef.current;
@@ -1925,21 +2001,18 @@ export default function CampaignCard(props) {
 
       const rect = card.getBoundingClientRect();
 
-      // Check if mouse cursor is over the modal card
-      const isInside = (
+      const isInside =
         mouseX >= Math.floor(rect.left) &&
         mouseX <= Math.ceil(rect.right) &&
         mouseY >= Math.floor(rect.top) &&
-        mouseY <= Math.ceil(rect.bottom)
-      );
+        mouseY <= Math.ceil(rect.bottom);
 
       if (!isInside) {
-        overlay.style.display = 'none';
+        overlay.classList.remove('is-visible');
         return;
       }
 
-      // Display optical overlay
-      overlay.style.display = 'block';
+      overlay.classList.add('is-visible');
 
       // 1. Position card container at the exact viewport rect of the live modal
       cardContainer.style.left = `${rect.left}px`;
@@ -1947,89 +2020,168 @@ export default function CampaignCard(props) {
       cardContainer.style.width = `${rect.width}px`;
       cardContainer.style.height = `${rect.height}px`;
 
-      // 2. Mirror dimensions and scroll position
+      // 2. Mirror dimensions and scroll state
       zoomedCard.style.width = `${rect.width}px`;
       zoomedCard.style.height = `${rect.height}px`;
-      zoomedCard.scrollTop = card.scrollTop;
+      syncNestedScrolls(card, zoomedCard);
 
       // 3. Symmetrical Invariance Scaling:
       // Setting transform origin directly at (mouseX - rect.left, mouseY - rect.top)
-      // guarantees that the point under the cursor never shifts a single pixel!
+      // keeps the exact pixel under the pointer locked at the center of the lens.
       const originX = mouseX - rect.left;
       const originY = mouseY - rect.top;
       cardContainer.style.transformOrigin = `${originX}px ${originY}px`;
-      cardContainer.style.transform = `scale(${ZOOM_FACTOR})`;
+      cardContainer.style.transform = `scale(${magnifierZoom})`;
 
       // 4. Circular Clip-Path around mouseX, mouseY
-      const LENS_RADIUS = LENS_SIZE / 2; // 140px
-      clipViewport.style.clipPath = `circle(${LENS_RADIUS}px at ${mouseX}px ${mouseY}px)`;
+      const radius = magnifierLensSize / 2;
+      clipViewport.style.clipPath = `circle(${radius}px at ${mouseX}px ${mouseY}px)`;
 
-      // 5. Bezel Ring centered exactly at mouseX, mouseY
-      bezel.style.left = `${mouseX}px`;
-      bezel.style.top = `${mouseY}px`;
+      // 5. GPU-composited Bezel Ring centered exactly at mouseX, mouseY
+      bezel.style.width = `${magnifierLensSize}px`;
+      bezel.style.height = `${magnifierLensSize}px`;
+      bezel.style.transform = `translate3d(${mouseX - radius}px, ${mouseY - radius}px, 0)`;
 
-      // 6. Real-Time Hover Reflection: Mirror the hovered element state inside the magnified glass
+      // 6. Real-Time Hover Reflection (only mutates classes when target changes)
       const hoveredElement = document.elementFromPoint(mouseX, mouseY);
-      const interactiveTarget = hoveredElement ? hoveredElement.closest('.payment-option-btn, button, .btn') : null;
-
-      const prevHovered = zoomedCard.querySelectorAll('.is-magnified-hover');
-      prevHovered.forEach(el => el.classList.remove('is-magnified-hover'));
-
+      const interactiveTarget = hoveredElement ? hoveredElement.closest(interactiveSelector) : null;
+      let targetIndex = -1;
       if (interactiveTarget && card.contains(interactiveTarget)) {
-        const liveElements = Array.from(card.querySelectorAll('.payment-option-btn, button, .btn'));
-        const targetIndex = liveElements.indexOf(interactiveTarget);
-        if (targetIndex !== -1) {
-          const zoomedElements = Array.from(zoomedCard.querySelectorAll('.payment-option-btn, button, .btn'));
-          if (zoomedElements[targetIndex]) {
-            zoomedElements[targetIndex].classList.add('is-magnified-hover');
-          }
+        const liveElements = Array.from(card.querySelectorAll(interactiveSelector));
+        targetIndex = liveElements.indexOf(interactiveTarget);
+      }
+
+      if (targetIndex !== lastHoveredIdx) {
+        const zoomedElements = Array.from(zoomedCard.querySelectorAll(interactiveSelector));
+        if (lastHoveredIdx >= 0 && zoomedElements[lastHoveredIdx]) {
+          zoomedElements[lastHoveredIdx].classList.remove('is-magnified-hover');
         }
+        if (targetIndex >= 0 && zoomedElements[targetIndex]) {
+          zoomedElements[targetIndex].classList.add('is-magnified-hover');
+        }
+        lastHoveredIdx = targetIndex;
       }
     };
 
+    const scheduleLensUpdate = () => {
+      if (moveRafId) return;
+      moveRafId = window.requestAnimationFrame(() => {
+        moveRafId = 0;
+        updateLensPosition(lastPointerRef.current.x, lastPointerRef.current.y);
+      });
+    };
+
+    // Initial full DOM clone + immediate position refresh if pointer is already inside the modal
+    syncLiveView();
+    if (lastPointerRef.current.x >= 0 && lastPointerRef.current.y >= 0) {
+      updateLensPosition(lastPointerRef.current.x, lastPointerRef.current.y);
+    }
+
+    // Observe dynamic mutations inside the live modal card (step changes, live timers, form typing)
+    let observer = null;
+    if (window.MutationObserver && modalCardRef.current) {
+      observer = new MutationObserver(() => {
+        scheduleSync();
+      });
+      observer.observe(modalCardRef.current, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['class', 'value', 'checked', 'style', 'src']
+      });
+    }
+
     const handlePointerMove = (e) => {
-      lastX = e.clientX;
-      lastY = e.clientY;
-      updateLensPosition(lastX, lastY);
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+      scheduleLensUpdate();
     };
 
     const handleCardScroll = () => {
-      updateLensPosition(lastX, lastY);
+      scheduleLensUpdate();
     };
 
     const handleHideLens = () => {
-      if (magnifierOverlayRef.current) magnifierOverlayRef.current.style.display = 'none';
+      if (magnifierOverlayRef.current) {
+        magnifierOverlayRef.current.classList.remove('is-visible');
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setMagnifierActive(false);
+        return;
+      }
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        stepMagnifierZoom(1);
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        stepMagnifierZoom(-1);
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        setMagnifierLarge((prev) => !prev);
+      }
+    };
+
+    const handleWheelZoom = (e) => {
+      if (!(e.shiftKey || e.ctrlKey || e.altKey)) return;
+      const card = modalCardRef.current;
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      const overCard =
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom;
+      if (!overCard) return;
+      e.preventDefault();
+      stepMagnifierZoom(e.deltaY < 0 ? 1 : -1);
     };
 
     window.addEventListener('mousemove', handlePointerMove, { passive: true, capture: true });
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('wheel', handleWheelZoom, { passive: false, capture: true });
+    window.addEventListener('resize', scheduleLensUpdate, { passive: true });
     document.addEventListener('selectionchange', syncSelectionHighlight);
     const cardEl = modalCardRef.current;
     if (cardEl) {
-      cardEl.addEventListener('scroll', handleCardScroll, { passive: true });
-      cardEl.addEventListener('input', syncLiveView, { passive: true });
-      cardEl.addEventListener('change', syncLiveView, { passive: true });
-      cardEl.addEventListener('focusin', syncLiveView, { passive: true });
-      cardEl.addEventListener('focusout', syncLiveView, { passive: true });
+      cardEl.addEventListener('scroll', handleCardScroll, { passive: true, capture: true });
+      cardEl.addEventListener('input', scheduleSync, { passive: true });
+      cardEl.addEventListener('change', scheduleSync, { passive: true });
+      cardEl.addEventListener('focusin', scheduleSync, { passive: true });
+      cardEl.addEventListener('focusout', scheduleSync, { passive: true });
     }
     window.addEventListener('mouseleave', handleHideLens);
     window.addEventListener('blur', handleHideLens);
 
     return () => {
+      if (syncRafId) window.cancelAnimationFrame(syncRafId);
+      if (moveRafId) window.cancelAnimationFrame(moveRafId);
       if (observer) observer.disconnect();
       window.removeEventListener('mousemove', handlePointerMove, { capture: true });
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('wheel', handleWheelZoom, { capture: true });
+      window.removeEventListener('resize', scheduleLensUpdate);
       document.removeEventListener('selectionchange', syncSelectionHighlight);
       if (cardEl) {
-        cardEl.removeEventListener('scroll', handleCardScroll);
-        cardEl.removeEventListener('input', syncLiveView);
-        cardEl.removeEventListener('change', syncLiveView);
-        cardEl.removeEventListener('focusin', syncLiveView);
-        cardEl.removeEventListener('focusout', syncLiveView);
+        cardEl.removeEventListener('scroll', handleCardScroll, { capture: true });
+        cardEl.removeEventListener('input', scheduleSync);
+        cardEl.removeEventListener('change', scheduleSync);
+        cardEl.removeEventListener('focusin', scheduleSync);
+        cardEl.removeEventListener('focusout', scheduleSync);
       }
       window.removeEventListener('mouseleave', handleHideLens);
       window.removeEventListener('blur', handleHideLens);
-      if (magnifierOverlayRef.current) magnifierOverlayRef.current.style.display = 'none';
+      if (magnifierOverlayRef.current) {
+        magnifierOverlayRef.current.classList.remove('is-visible');
+      }
     };
-  }, [magnifierActive, modalOpen, donateStep, gatewayStep]);
+  }, [magnifierActive, magnifierZoom, magnifierLensSize, modalOpen, donateStep, gatewayStep]);
 
   const isPublic = role === ROLES.PUBLIC;
 
@@ -7584,57 +7736,97 @@ export default function CampaignCard(props) {
 
             </div>
 
-            {/* Floating Magnifying Glass Button (Truly Outside the Main Container to the Right) */}
+            {/* Floating Optical Magnifier Control Dock (Outside the Modal Card on the Right) */}
             {modalOpen && !isPaymentProcessing && (
-              <button
-                ref={outsideButtonRef}
-                type="button"
-                onClick={() => setMagnifierActive(prev => !prev)}
-                className={`magnifier-outside-btn ${magnifierActive ? 'active' : ''}`}
-                title={magnifierActive ? "Turn off Magnifier Lens" : "Activate Magnifying Glass (1.5x Zoom)"}
-                aria-label="Magnifier Glass Lens"
+              <div
+                className={`magnifier-outside-dock ${magnifierActive ? 'is-expanded' : ''}`}
+                role="toolbar"
+                aria-label="Magnifying glass controls"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>search</span>
-              </button>
+                <button
+                  ref={outsideButtonRef}
+                  type="button"
+                  onClick={() => setMagnifierActive((prev) => !prev)}
+                  className={`magnifier-outside-btn ${magnifierActive ? 'active' : ''}`}
+                  title={
+                    magnifierActive
+                      ? 'Turn off magnifying glass (Esc)'
+                      : `Activate magnifying glass (${magnifierZoom.toFixed(1)}x)`
+                  }
+                  aria-label="Toggle Magnifying Glass"
+                  aria-pressed={magnifierActive}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
+                    {magnifierActive ? 'zoom_out' : 'zoom_in'}
+                  </span>
+                </button>
+
+                {magnifierActive && (
+                  <>
+                    <div className="magnifier-dock-divider" />
+                    <button
+                      type="button"
+                      className="magnifier-dock-step-btn"
+                      onClick={() => stepMagnifierZoom(1)}
+                      disabled={magnifierZoom >= MAGNIFIER_ZOOM_STEPS[MAGNIFIER_ZOOM_STEPS.length - 1]}
+                      title="Zoom in (+ or Shift + Scroll)"
+                      aria-label="Zoom in"
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>add</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="magnifier-dock-level-pill"
+                      onClick={cycleMagnifierZoom}
+                      title="Click to cycle zoom level (1.5x, 2.0x, 2.5x, 3.0x)"
+                      aria-label={`Current zoom ${magnifierZoom.toFixed(1)}x`}
+                    >
+                      {magnifierZoom.toFixed(1)}x
+                    </button>
+                    <button
+                      type="button"
+                      className="magnifier-dock-step-btn"
+                      onClick={() => stepMagnifierZoom(-1)}
+                      disabled={magnifierZoom <= MAGNIFIER_ZOOM_STEPS[0]}
+                      title="Zoom out (- or Shift + Scroll)"
+                      aria-label="Zoom out"
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>remove</span>
+                    </button>
+                    <div className="magnifier-dock-divider" />
+                    <button
+                      type="button"
+                      className={`magnifier-dock-step-btn ${magnifierLarge ? 'is-on' : ''}`}
+                      onClick={() => setMagnifierLarge((prev) => !prev)}
+                      title={magnifierLarge ? 'Compact lens (L)' : 'Larger lens (L)'}
+                      aria-label={magnifierLarge ? 'Switch to compact lens' : 'Switch to larger lens'}
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                        {magnifierLarge ? 'close_fullscreen' : 'open_in_full'}
+                      </span>
+                    </button>
+                  </>
+                )}
+              </div>
             )}
 
           </div>
 
           {/* Active Optical True-Zoom Magnifier Lens Portal */}
-          {magnifierActive && modalOpen && createPortal(
+          {magnifierActive && modalOpen && !isPaymentProcessing && createPortal(
             <div
               ref={magnifierOverlayRef}
               className="optical-magnifier-overlay"
-              style={{
-                display: 'none',
-                position: 'fixed',
-                top: 0,
-                left: 0,
-                width: '100vw',
-                height: '100vh',
-                pointerEvents: 'none',
-                zIndex: 9999999
-              }}
+              aria-hidden="true"
             >
               {/* 1. Magnified Scaled Content with dynamic circular clip-path */}
               <div
                 ref={clipViewportRef}
                 className="optical-magnifier-clip-viewport"
-                style={{
-                  position: 'fixed',
-                  top: 0,
-                  left: 0,
-                  width: '100vw',
-                  height: '100vh',
-                  pointerEvents: 'none'
-                }}
               >
                 <div
                   ref={scaledCardContainerRef}
-                  style={{
-                    position: 'fixed',
-                    pointerEvents: 'none'
-                  }}
+                  className="optical-magnifier-scaled-container"
                 >
                   <div
                     ref={zoomedViewRef}
@@ -7648,17 +7840,18 @@ export default function CampaignCard(props) {
                 </div>
               </div>
 
-              {/* 2. Optical Glass Bezel Ring & 1.5x Badge centered at cursor */}
+              {/* 2. Precision Optical Glass Bezel, Specular Rim, Micro Reticle & Live Zoom Pill */}
               <div
                 ref={lensRef}
                 className="payment-magnifier-bezel"
-                style={{
-                  position: 'fixed',
-                  pointerEvents: 'none'
-                }}
               >
+                <div className="magnifier-lens-glass-sheen" />
                 <div className="magnifier-lens-rim-ring" />
-                <div className="magnifier-zoom-badge">1.5x</div>
+                <div className="magnifier-lens-reticle" />
+                <div className="magnifier-zoom-badge">
+                  <span className="magnifier-zoom-dot" />
+                  <span>{magnifierZoom.toFixed(1)}×</span>
+                </div>
               </div>
             </div>,
             document.body

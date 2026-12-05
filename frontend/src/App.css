@@ -5884,42 +5884,117 @@ input:-webkit-autofill:active {
   line-height: 1.35;
 }
 
-/* ===== FLOATING MAGNIFYING GLASS BUTTON (ROUNDED BOX CONTAINER) ===== */
-.magnifier-outside-btn {
+/* ===== FLOATING OPTICAL MAGNIFIER CONTROL DOCK (VERCEL GEIST) ===== */
+.magnifier-outside-dock {
   position: absolute;
-  left: calc(100% + 12px);
-  top: 18px;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  /* Modern rounded box container */
-  background: var(--surface, #0f172a);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: var(--text-muted, #94a3b8);
+  left: calc(100% + 10px);
+  top: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(10, 10, 11, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  user-select: none;
+  z-index: 10000;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.magnifier-outside-dock.is-expanded {
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.38);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.14);
+}
+
+.magnifier-outside-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #a1a1aa;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-  user-select: none;
-  z-index: 10000;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .magnifier-outside-btn:hover {
-  color: #ffffff;
-  border-color: rgba(34, 197, 94, 0.5);
-  background: rgba(34, 197, 94, 0.12);
-  transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7), 0 0 14px rgba(34, 197, 94, 0.35);
+  color: #fafafa;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .magnifier-outside-btn.active {
-  background: rgba(34, 197, 94, 0.22);
-  border-color: #22c55e;
-  color: #22c55e;
-  box-shadow: 0 0 18px rgba(34, 197, 94, 0.6), inset 0 0 8px rgba(34, 197, 94, 0.35);
-  transform: translateY(-1px);
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.16);
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.42);
+  color: var(--ui-accent, #10b981);
+}
+
+.magnifier-dock-divider {
+  width: 22px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 2px 0;
+}
+
+.magnifier-dock-step-btn {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #a1a1aa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.magnifier-dock-step-btn:hover:not(:disabled) {
+  color: #fafafa;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.magnifier-dock-step-btn.is-on {
+  color: var(--ui-accent, #10b981);
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.12);
+}
+
+.magnifier-dock-step-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.magnifier-dock-level-pill {
+  width: 34px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.magnifier-dock-level-pill:hover {
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.45);
+  color: var(--ui-accent, #10b981);
 }
 
 /* Light Theme Checkout & Payment Options */
@@ -5997,43 +6072,104 @@ input:-webkit-autofill:active {
   background: #eaeaea !important;
 }
 
-[data-theme="light"] .magnifier-outside-btn {
-  background: #ffffff !important;
-  border-color: #eaeaea !important;
-  color: #555555 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+[data-theme="light"] .magnifier-outside-dock {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: #e4e4e7 !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.03) !important;
 }
 
-[data-theme="light"] .magnifier-outside-btn:hover {
-  background: #f9fafb !important;
-  border-color: #16a34a !important;
-  color: #16a34a !important;
+[data-theme="light"] .magnifier-outside-dock.is-expanded {
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.45) !important;
 }
 
-@media (max-width: 680px) {
-  .magnifier-outside-btn {
-    top: -44px;
+[data-theme="light"] .magnifier-outside-btn,
+[data-theme="light"] .magnifier-dock-step-btn {
+  color: #52525b !important;
+  background: transparent !important;
+}
+
+[data-theme="light"] .magnifier-outside-btn:hover,
+[data-theme="light"] .magnifier-dock-step-btn:hover:not(:disabled) {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
+}
+
+[data-theme="light"] .magnifier-outside-btn.active,
+[data-theme="light"] .magnifier-dock-step-btn.is-on {
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.12) !important;
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.35) !important;
+  color: var(--ui-accent-text-light, var(--ui-accent, #059669)) !important;
+}
+
+[data-theme="light"] .magnifier-dock-divider {
+  background: #e4e4e7 !important;
+}
+
+[data-theme="light"] .magnifier-dock-level-pill {
+  background: #f4f4f5 !important;
+  border-color: #e4e4e7 !important;
+  color: #18181b !important;
+}
+
+[data-theme="light"] .magnifier-dock-level-pill:hover {
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.45) !important;
+  color: var(--ui-accent-text-light, var(--ui-accent, #059669)) !important;
+}
+
+@media (max-width: 820px) {
+  .magnifier-outside-dock {
+    top: -48px;
     left: auto;
-    right: 12px;
+    right: 0;
+    flex-direction: row;
+    padding: 4px 5px;
+  }
+
+  .magnifier-dock-divider {
+    width: 1px;
+    height: 18px;
+    margin: 0 2px;
   }
 }
 
-/* ===== OPTICAL TRUE-ZOOM MAGNIFYING LENS (280px, SYMMETRICAL INVARIANCE) ===== */
+/* ===== OPTICAL TRUE-ZOOM MAGNIFYING LENS (PRECISION GLASS LOUPE) ===== */
 .optical-magnifier-overlay {
   position: fixed !important;
   inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
   pointer-events: none !important;
   user-select: none !important;
   z-index: 9999999 !important;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease, visibility 0.12s ease;
+}
+
+.optical-magnifier-overlay.is-visible {
+  opacity: 1;
+  visibility: visible;
 }
 
 .optical-magnifier-clip-viewport {
   position: fixed !important;
   inset: 0 !important;
-  background: rgba(5, 7, 12, 0.96) !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: rgba(9, 9, 11, 0.92);
   pointer-events: none !important;
   user-select: none !important;
   will-change: clip-path;
+}
+
+[data-theme="light"] .optical-magnifier-clip-viewport {
+  background: rgba(244, 244, 245, 0.95);
+}
+
+.optical-magnifier-scaled-container {
+  position: fixed !important;
+  pointer-events: none !important;
+  will-change: transform, transform-origin;
 }
 
 .optical-magnifier-scaled-card,
@@ -6043,7 +6179,7 @@ input:-webkit-autofill:active {
   user-select: none !important;
 }
 
-/* Suppress only single-shot entrance jumps so elements don't bounce when re-rendered */
+/* Suppress single-shot entrance animations inside the cloned view */
 .optical-magnifier-scaled-card.bounce-in,
 .optical-magnifier-scaled-card .bounce-in,
 .optical-magnifier-scaled-card .fade-in {
@@ -6051,24 +6187,23 @@ input:-webkit-autofill:active {
 }
 
 .optical-magnifier-scaled-card {
-  background: var(--surface, #0f172a) !important;
-  will-change: transform, transform-origin;
   box-shadow: none !important;
+  transition: none !important;
   -webkit-font-smoothing: antialiased;
-  image-rendering: -webkit-optimize-contrast;
+  text-rendering: geometricPrecision;
 }
 
-/* Mirror active input focus outline inside the lens */
+/* Mirror active input focus outline inside the lens using active accent theme */
 .optical-magnifier-scaled-card .is-magnified-focus {
-  border-color: #22c55e !important;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.35) !important;
+  border-color: var(--ui-accent, #10b981) !important;
+  box-shadow: 0 0 0 2px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.28) !important;
 }
 
 /* Mirror text selection inside magnifying glass with 100% identical typography metrics */
 .magnifier-highlight-mirror {
-  background-color: #2563eb !important;
-  color: #ffffff !important;
-  border-radius: 0 !important;
+  background-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.34) !important;
+  color: inherit !important;
+  border-radius: 2px !important;
   padding: 0 !important;
   margin: 0 !important;
   border: none !important;
@@ -6083,15 +6218,17 @@ input:-webkit-autofill:active {
   box-decoration-break: clone;
 }
 
-/* Ensure outside button is never rendered inside the lens */
+/* Ensure floating dock controls are never rendered inside the lens */
 .optical-magnifier-overlay .magnifier-outside-btn,
-.optical-magnifier-clip-viewport .magnifier-outside-btn {
+.optical-magnifier-overlay .magnifier-outside-dock,
+.optical-magnifier-clip-viewport .magnifier-outside-btn,
+.optical-magnifier-clip-viewport .magnifier-outside-dock {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;
 }
 
-/* Glass Bezel Ring with Emerald Border & 1.5x Badge */
+/* Precision Optical Glass Bezel Ring (GPU-composited via translate3d) */
 .payment-magnifier-bezel,
 .payment-magnifier-bezel * {
   pointer-events: none !important;
@@ -6099,50 +6236,124 @@ input:-webkit-autofill:active {
 
 .payment-magnifier-bezel {
   position: fixed !important;
-  width: 280px;
-  height: 280px;
+  top: 0 !important;
+  left: 0 !important;
+  width: 256px;
+  height: 256px;
   border-radius: 50%;
-  border: 3.5px solid #22c55e;
-  box-shadow: 0 0 0 3px rgba(10, 15, 22, 0.98),
-    0 24px 60px rgba(0, 0, 0, 0.95),
-    inset 0 0 0 2px rgba(255, 255, 255, 0.25),
-    inset 0 0 20px rgba(34, 197, 94, 0.35);
+  border: 1.5px solid rgba(var(--ui-accent-rgb, 16, 185, 129), 0.82);
+  box-shadow:
+    0 0 0 2.5px rgba(9, 9, 11, 0.92),
+    0 0 0 3.5px rgba(255, 255, 255, 0.14),
+    0 22px 54px rgba(0, 0, 0, 0.68),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.18);
   pointer-events: none !important;
-  transform: translate3d(-50%, -50%, 0) !important;
-  transition: none !important;
+  transition: width 0.16s ease, height 0.16s ease;
   animation: none !important;
-  will-change: left, top;
+  will-change: transform;
   z-index: 10;
+  overflow: hidden;
 }
 
-/* Crystal-clear rim ring (Zero blur/haze) */
+[data-theme="light"] .payment-magnifier-bezel {
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.78);
+  box-shadow:
+    0 0 0 2.5px rgba(255, 255, 255, 0.96),
+    0 0 0 3.5px rgba(0, 0, 0, 0.1),
+    0 20px 50px rgba(0, 0, 0, 0.22),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.06),
+    inset 0 -8px 18px rgba(0, 0, 0, 0.05);
+}
+
+/* Subtle top-arc optical glass specular sheen (leaves center 100% crisp) */
+.magnifier-lens-glass-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.03) 22%,
+    rgba(255, 255, 255, 0) 44%
+  );
+  z-index: 1;
+}
+
+[data-theme="light"] .magnifier-lens-glass-sheen {
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.35) 0%,
+    rgba(255, 255, 255, 0.08) 20%,
+    rgba(255, 255, 255, 0) 42%
+  );
+}
+
+/* Precision hairline inner rim */
 .magnifier-lens-rim-ring {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 3px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   z-index: 2;
 }
 
+[data-theme="light"] .magnifier-lens-rim-ring {
+  border-color: rgba(0, 0, 0, 0.05);
+}
+
+/* Ultra-subtle center focus reticle showing the exact click point */
+.magnifier-lens-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(var(--ui-accent-rgb, 16, 185, 129), 0.45);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  opacity: 0.65;
+  z-index: 3;
+}
+
+/* Minimal floating zoom pill at bottom inner rim */
 .magnifier-zoom-badge {
   position: absolute;
   bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(0, 0, 0, 0.90);
-  border: 1px solid rgba(34, 197, 94, 0.6);
-  color: #22c55e;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(9, 9, 11, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f4f5;
   font-size: 0.64rem;
-  font-weight: 800;
-  font-family: var(--font-mono, monospace);
-  padding: 2px 10px;
-  border-radius: 12px;
-  pointer-events: none;
+  font-weight: 700;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  letter-spacing: 0.01em;
+  padding: 2px 9px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   z-index: 4;
+}
+
+[data-theme="light"] .magnifier-zoom-badge {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(0, 0, 0, 0.12);
+  color: #18181b;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.magnifier-zoom-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ui-accent, #10b981);
+  flex-shrink: 0;
 }
 
 .payment-step-bar {
