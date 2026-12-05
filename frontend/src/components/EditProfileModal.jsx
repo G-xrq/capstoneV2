@@ -460,6 +460,227 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
   const [originalImageSrc, setOriginalImageSrc] = useState(currentUser?.avatar_url || '');
   const [originalBannerSrc, setOriginalBannerSrc] = useState(currentUser?.banner_url || initialPrefs.banner_url || '');
   const [phone, setPhone] = useState(() => formatPhMobileDisplay(currentUser?.phone || ''));
+  const [verifiedPhoneDigits, setVerifiedPhoneDigits] = useState(() =>
+    currentUser?.mobile_verified ? String(currentUser?.phone || '').replace(/\D/g, '') : ''
+  );
+  const [otpStep, setOtpStep] = useState('idle'); // 'idle' | 'sent'
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpTargetDisplay, setOtpTargetDisplay] = useState('');
+  const [otpError, setOtpError] = useState('');
+  const [otpProvider, setOtpProvider] = useState('');
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
+
+  const currentPhoneDigits = String(phone || '').replace(/\D/g, '');
+  const isCurrentPhoneVerified = Boolean(
+    currentPhoneDigits.length === 11 &&
+    verifiedPhoneDigits &&
+    currentPhoneDigits === verifiedPhoneDigits
+  );
+
+  const handlePhoneInputChange = (rawVal) => {
+    const formatted = formatPhMobileDisplay(rawVal);
+    setPhone(formatted);
+    const nextDigits = formatted.replace(/\D/g, '');
+    if (otpStep === 'sent' && otpTargetDisplay && otpTargetDisplay.replace(/\D/g, '') !== nextDigits) {
+      setOtpStep('idle');
+      setOtpCode('');
+      setOtpError('');
+    }
+  };
+
+  const handleSendMobileOtp = async () => {
+    const check = validatePhMobile(phone, { required: true });
+    if (!check.valid) {
+      setOtpError(check.message || 'Please enter a valid 11-digit Philippine mobile number.');
+      return;
+    }
+    setOtpSending(true);
+    setOtpError('');
+    try {
+      const token = localStorage.getItem('bbdrts_token');
+      const res = await fetch(`${API_URL}/api/profile/mobile-otp/send`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ phone: formatPhMobileDisplay(phone) })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data?.retryAfterSec) setOtpCooldown(Number(data.retryAfterSec));
+        const msg = data?.error || 'Could not dispatch SMS verification code.';
+        setOtpError(msg);
+        showError(msg, data?.notConfigured ? 'SMS Gateway Setup Needed' : 'SMS Dispatch Failed');
+        return;
+      }
+      setOtpStep('sent');
+      setOtpCode('');
+      setOtpTargetDisplay(data.recipient || formatPhMobileDisplay(phone));
+      setOtpProvider(data.provider || 'TextBee Android SIM Gateway');
+      setOtpCooldown(Number(data.cooldownSec || 60));
+      showSuccess(`6-digit SMS code sent to ${data.recipient || formatPhMobileDisplay(phone)}.`, 'SMS Sent');
+    } catch (err) {
+      const msg = err?.message || 'Network error while requesting SMS OTP.';
+      setOtpError(msg);
+      showError(msg, 'SMS Dispatch Failed');
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleVerifyMobileOtp = async () => {
+    const cleanCode = String(otpCode || '').replace(/\D/g, '');
+    if (cleanCode.length !== 6) {
+      setOtpError('Please enter all 6 digits from your SMS message.');
+      return;
+    }
+    setOtpVerifying(true);
+    setOtpError('');
+    try {
+      const token = localStorage.getItem('bbdrts_token');
+      const res = await fetch(`${API_URL}/api/profile/mobile-otp/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          phone: formatPhMobileDisplay(phone),
+          code: cleanCode
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error || 'Invalid or expired verification code.';
+        setOtpError(msg);
+        showError(msg, 'Verification Failed');
+        return;
+      }
+      const confirmedDisplay = formatPhMobileDisplay(data?.user?.phone || phone);
+      setPhone(confirmedDisplay);
+      setVerifiedPhoneDigits(confirmedDisplay.replace(/\D/g, ''));
+      setOtpStep('idle');
+      setOtpCode('');
+      setOtpError('');
+      if (data?.user && typeof onProfileUpdated === 'function') {
+        onProfileUpdated(data.user);
+      }
+      showSuccess(`${confirmedDisplay} is now verified via SMS!`, 'Phone Number Verified');
+    } catch (err) {
+      const msg = err?.message || 'Network error while verifying SMS code.';
+      setOtpError(msg);
+      showError(msg, 'Verification Failed');
+    } finally {
+      setOtpVerifying(false);
+    }
+  };
+
+  const renderMobileOtpBlock = (check) => {
+    if (!check || check.state !== 'valid') return null;
+
+    if (isCurrentPhoneVerified) {
+      return (
+        <div className="epm2-otp-verified-bar">
+          <span className="material-symbols-outlined epm2-otp-verified-ico">verified</span>
+          <span>SMS Verified ({check.carrier}) — confirmed on this device.</span>
+        </div>
+      );
+    }
+
+    return (
+      <div className="epm2-otp-wrap">
+        {otpStep === 'idle' ? (
+          <div className="epm2-otp-trigger-row">
+            <span className="epm2-otp-hint">
+              {check.message} · Verify ownership via real SMS OTP
+            </span>
+            <button
+              type="button"
+              className="epm2-otp-send-btn"
+              onClick={handleSendMobileOtp}
+              disabled={otpSending || otpCooldown > 0}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>sms</span>
+              <span>
+                {otpSending
+                  ? 'Sending SMS...'
+                  : otpCooldown > 0
+                    ? `Wait ${otpCooldown}s`
+                    : 'Send SMS OTP'}
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="epm2-otp-card">
+            <div className="epm2-otp-card-head">
+              <div>
+                <div className="epm2-otp-card-title">
+                  Enter 6-digit SMS code sent to <strong className="epm2-mono">{otpTargetDisplay}</strong>
+                </div>
+                <div className="epm2-otp-card-sub">
+                  Delivered via {otpProvider || 'TextBee SMS Gateway'} · Expires in 5 minutes
+                </div>
+              </div>
+              <button
+                type="button"
+                className="epm2-otp-resend-btn"
+                onClick={handleSendMobileOtp}
+                disabled={otpSending || otpCooldown > 0}
+              >
+                {otpSending ? 'Sending...' : otpCooldown > 0 ? `Resend (${otpCooldown}s)` : 'Resend OTP'}
+              </button>
+            </div>
+
+            <div className="epm2-otp-input-row">
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                className="epm2-otp-code-input epm2-mono"
+                value={otpCode}
+                onChange={(e) => {
+                  setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (otpError) setOtpError('');
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && otpCode.length === 6 && !otpVerifying) {
+                    e.preventDefault();
+                    handleVerifyMobileOtp();
+                  }
+                }}
+                placeholder="000000"
+                autoFocus
+              />
+              <button
+                type="button"
+                className="epm2-otp-verify-btn"
+                onClick={handleVerifyMobileOtp}
+                disabled={otpVerifying || otpCode.length !== 6}
+              >
+                {otpVerifying ? 'Verifying...' : 'Verify Number'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {otpError && (
+          <p className="epm2-error-text" style={{ marginTop: '6px' }}>{otpError}</p>
+        )}
+      </div>
+    );
+  };
   const [location, setLocation] = useState(currentUser?.location || '');
   const [adminTitle, setAdminTitle] = useState(currentUser?.title || '');
   const [adminAgency, setAdminAgency] = useState(currentUser?.agency || '');
@@ -1972,7 +2193,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                           maxLength={13}
                           className="epm2-phone-input epm2-mono"
                           value={formatPhMobileDisplay(phone)}
-                          onChange={e => setPhone(formatPhMobileDisplay(e.target.value))}
+                          onChange={e => handlePhoneInputChange(e.target.value)}
                           onBlur={() => setPhone(prev => formatPhMobileDisplay(prev))}
                           placeholder="0917 123 4567"
                         />
@@ -1981,7 +2202,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                             type="button"
                             className="epm2-combo-clear"
                             style={{ marginRight: '8px' }}
-                            onClick={() => setPhone('')}
+                            onClick={() => handlePhoneInputChange('')}
                             aria-label="Clear mobile number"
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>close</span>
@@ -1989,10 +2210,14 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                         )}
                       </div>
 
-                      {phoneCheck.message && (
-                        <p className={phoneCheck.valid ? 'epm2-note-text' : 'epm2-error-text'}>
-                          {phoneCheck.message}
-                        </p>
+                      {phoneCheck.state === 'valid' ? (
+                        renderMobileOtpBlock(phoneCheck)
+                      ) : (
+                        phoneCheck.message && (
+                          <p className={phoneCheck.valid ? 'epm2-note-text' : 'epm2-error-text'}>
+                            {phoneCheck.message}
+                          </p>
+                        )
                       )}
                     </div>
 
@@ -2742,16 +2967,20 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                               maxLength={13}
                               className="epm2-phone-input epm2-mono"
                               value={formatPhMobileDisplay(phone)}
-                              onChange={e => setPhone(formatPhMobileDisplay(e.target.value))}
+                              onChange={e => handlePhoneInputChange(e.target.value)}
                               onBlur={() => setPhone(prev => formatPhMobileDisplay(prev))}
                               placeholder="0917 888 9999"
                               required
                             />
                           </div>
-                          {ngoPhoneCheck.message && (
-                            <p className={ngoPhoneCheck.valid ? 'epm2-note-text' : 'epm2-error-text'}>
-                              {ngoPhoneCheck.message}
-                            </p>
+                          {ngoPhoneCheck.state === 'valid' ? (
+                            renderMobileOtpBlock(ngoPhoneCheck)
+                          ) : (
+                            ngoPhoneCheck.message && (
+                              <p className={ngoPhoneCheck.valid ? 'epm2-note-text' : 'epm2-error-text'}>
+                                {ngoPhoneCheck.message}
+                              </p>
+                            )
                           )}
                         </div>
                       </div>
@@ -3661,12 +3890,14 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                           type="tel"
                           className={`epm2-input ${phone && !phoneCheck.valid ? 'is-error' : ''}`}
                           value={phone}
-                          onChange={(e) => setPhone(formatPhMobileDisplay(e.target.value))}
+                          onChange={(e) => handlePhoneInputChange(e.target.value)}
                           placeholder="0992 982 4615"
                         />
 
                         {phone && !phoneCheck.valid ? (
                           <p className="epm2-error-text">{phoneCheck.message}</p>
+                        ) : phoneCheck.state === 'valid' ? (
+                          renderMobileOtpBlock(phoneCheck)
                         ) : (
                           <p className="epm2-note-text">
                             Stored securely in the administrator directory. Leave blank if not applicable.

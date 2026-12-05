@@ -6332,3 +6332,209 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Inline Real SMS OTP Verification (TextBee Android SIM Gateway) ── */
+.epm2-otp-wrap {
+  margin-top: 8px;
+}
+
+.epm2-otp-trigger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.epm2-otp-hint {
+  font-size: 0.75rem;
+  color: #8b8b94;
+}
+
+[data-theme="light"] .epm2-otp-hint {
+  color: #52525b;
+}
+
+.epm2-otp-send-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  background: rgba(16, 185, 129, 0.11);
+  color: #34d399;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.epm2-otp-send-btn:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.58);
+}
+
+.epm2-otp-send-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+[data-theme="light"] .epm2-otp-send-btn {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(5, 150, 105, 0.35);
+  color: #047857;
+}
+
+.epm2-otp-verified-bar {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.08);
+  color: #34d399;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+[data-theme="light"] .epm2-otp-verified-bar {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.09);
+}
+
+.epm2-otp-verified-ico {
+  font-size: 15px;
+  color: #10b981;
+}
+
+.epm2-otp-card {
+  padding: 12px 13px;
+  border-radius: 10px;
+  border: 1px solid #26262a;
+  background: #0b0b0d;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme="light"] .epm2-otp-card {
+  background: #fafafa;
+  border-color: #e4e4e7;
+}
+
+.epm2-otp-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.epm2-otp-card-title {
+  font-size: 0.78rem;
+  color: #e4e4e7;
+}
+
+[data-theme="light"] .epm2-otp-card-title {
+  color: #18181b;
+}
+
+.epm2-otp-card-sub {
+  font-size: 0.7rem;
+  color: #71717a;
+  margin-top: 2px;
+}
+
+.epm2-otp-resend-btn {
+  border: none;
+  background: transparent;
+  color: #10b981;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+
+.epm2-otp-resend-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.epm2-otp-resend-btn:disabled {
+  color: #71717a;
+  cursor: not-allowed;
+}
+
+.epm2-otp-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.epm2-otp-code-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #2a2a2f;
+  background: #050506;
+  color: #ffffff;
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.epm2-otp-code-input:focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
+
+[data-theme="light"] .epm2-otp-code-input {
+  background: #ffffff;
+  border-color: #d4d4d8;
+  color: #09090b;
+}
+
+.epm2-otp-verify-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: none;
+  background: #ffffff;
+  color: #09090b;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+
+.epm2-otp-verify-btn:hover:not(:disabled) {
+  background: #e4e4e7;
+}
+
+.epm2-otp-verify-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+[data-theme="light"] .epm2-otp-verify-btn {
+  background: #09090b;
+  color: #ffffff;
+}
+
+[data-theme="light"] .epm2-otp-verify-btn:hover:not(:disabled) {
+  background: #27272a;
+}

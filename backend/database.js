@@ -165,6 +165,12 @@ function initSqlite() {
         sqliteDb.run(`ALTER TABLE DONOR ADD COLUMN Legal_Name TEXT`, () => {});
         sqliteDb.run(`ALTER TABLE DONOR ADD COLUMN Display_Name TEXT`, () => {});
         sqliteDb.run(`ALTER TABLE DONOR ADD COLUMN Mobile_Number TEXT`, () => {});
+        sqliteDb.run(`ALTER TABLE DONOR ADD COLUMN Mobile_Verified INTEGER DEFAULT 0`, () => {});
+        sqliteDb.run(`ALTER TABLE DONOR ADD COLUMN Mobile_Verified_At DATETIME`, () => {});
+        sqliteDb.run(`ALTER TABLE ORGANIZATION ADD COLUMN Mobile_Verified INTEGER DEFAULT 0`, () => {});
+        sqliteDb.run(`ALTER TABLE ORGANIZATION ADD COLUMN Mobile_Verified_At DATETIME`, () => {});
+        sqliteDb.run(`ALTER TABLE ADMINISTRATOR ADD COLUMN Mobile_Verified INTEGER DEFAULT 0`, () => {});
+        sqliteDb.run(`ALTER TABLE ADMINISTRATOR ADD COLUMN Mobile_Verified_At DATETIME`, () => {});
         sqliteDb.run(`ALTER TABLE DONOR ADD COLUMN Location TEXT`, () => {});
         sqliteDb.run(`ALTER TABLE DONOR ADD COLUMN Bio TEXT`, () => {});
         sqliteDb.run(`ALTER TABLE DONOR ADD COLUMN Avatar_Url TEXT`, () => {});
@@ -769,6 +775,12 @@ async function initializeDatabase() {
     try { await mysqlPool.query(`ALTER TABLE DONOR ADD COLUMN Deletion_Effective_At DATETIME NULL`); } catch (_) {}
     try { await mysqlPool.query(`ALTER TABLE DONOR ADD COLUMN Is_Deleted TINYINT(1) DEFAULT 0`); } catch (_) {}
     try { await mysqlPool.query(`ALTER TABLE DONOR ADD COLUMN Deletion_Reason LONGTEXT NULL`); } catch (_) {}
+    try { await mysqlPool.query(`ALTER TABLE DONOR ADD COLUMN Mobile_Verified TINYINT(1) DEFAULT 0`); } catch (_) {}
+    try { await mysqlPool.query(`ALTER TABLE DONOR ADD COLUMN Mobile_Verified_At DATETIME NULL`); } catch (_) {}
+    try { await mysqlPool.query(`ALTER TABLE ORGANIZATION ADD COLUMN Mobile_Verified TINYINT(1) DEFAULT 0`); } catch (_) {}
+    try { await mysqlPool.query(`ALTER TABLE ORGANIZATION ADD COLUMN Mobile_Verified_At DATETIME NULL`); } catch (_) {}
+    try { await mysqlPool.query(`ALTER TABLE ADMINISTRATOR ADD COLUMN Mobile_Verified TINYINT(1) DEFAULT 0`); } catch (_) {}
+    try { await mysqlPool.query(`ALTER TABLE ADMINISTRATOR ADD COLUMN Mobile_Verified_At DATETIME NULL`); } catch (_) {}
 
     try { await mysqlPool.query(`ALTER TABLE ORGANIZATION ADD COLUMN Deletion_Scheduled_At DATETIME NULL`); } catch (_) {}
     try { await mysqlPool.query(`ALTER TABLE ORGANIZATION ADD COLUMN Deletion_Effective_At DATETIME NULL`); } catch (_) {}

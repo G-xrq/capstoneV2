@@ -18,6 +18,7 @@ const { logActivity } = require('./services/activityLogger');
 const analyticsService = require('./services/analyticsService');
 const realtimeBus = require('./services/realtimeBus');
 const facePrivacyDetector = require('./services/facePrivacyDetector');
+const smsService = require('./services/smsService');
 
 const app = express();
 
@@ -645,6 +646,8 @@ const formatUserObj = (user, role, idCol) => {
     role: role,
     is_anonymous: isAnon,
     phone: user.Mobile_Number || null,
+    mobile_verified: Boolean(user.Mobile_Verified),
+    mobile_verified_at: user.Mobile_Verified_At || null,
     location: user.Location || null,
     bio: user.Bio || null,
     avatar_url: user.Avatar_Url || null,
@@ -3517,7 +3520,17 @@ app.post('/api/auth/profile', authenticateToken, async (req, res) => {
 
     // Fetch refreshed user
     const [rows] = await db.query(`SELECT * FROM ${tableName} WHERE ${idCol} = ?`, [id]);
-    const updatedUser = rows[0] || {};
+    let updatedUser = rows[0] || {};
+
+    // If mobile number was changed or cleared outside SMS OTP flow, reset Mobile_Verified flag
+    const beforeNormPhone = smsService.normalizePhilippineMobile(beforeUser.Mobile_Number)?.local || (beforeUser.Mobile_Number || '').replace(/\D/g, '');
+    const afterNormPhone = smsService.normalizePhilippineMobile(updatedUser.Mobile_Number)?.local || (updatedUser.Mobile_Number || '').replace(/\D/g, '');
+    if (beforeNormPhone !== afterNormPhone && updatedUser.Mobile_Verified) {
+      try {
+        await db.query(`UPDATE ${tableName} SET Mobile_Verified = 0, Mobile_Verified_At = NULL WHERE ${idCol} = ?`, [id]);
+        updatedUser = { ...updatedUser, Mobile_Verified: 0, Mobile_Verified_At: null };
+      } catch (_) {}
+    }
 
     // Calculate granular field-by-field diff
     const changes = [];
@@ -3656,6 +3669,179 @@ app.post('/api/auth/profile', authenticateToken, async (req, res) => {
   } catch (err) {
     console.error('Profile update failed:', err);
     res.status(500).json({ error: 'Failed to update profile: ' + err.message });
+  }
+});
+
+// ── Real SMS OTP Verification for Profile Mobile Numbers (TextBee Android SIM Gateway) ──
+const mobileVerificationOtps = new Map();
+const MOBILE_OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const MOBILE_OTP_COOLDOWN_MS = 60 * 1000; // 60 seconds between sends
+const MOBILE_OTP_MAX_ATTEMPTS = 5;
+
+const hashMobileOtp = (code) => crypto.createHash('sha256').update(`bbdrts-sms-otp:${code}`).digest('hex');
+
+app.post('/api/profile/mobile-otp/send', authenticateToken, rateLimiter(10, 15 * 60 * 1000), async (req, res) => {
+  try {
+    const { id, role } = req.user;
+    const rawPhone = String(req.body?.phone || '').trim();
+    const normalized = smsService.normalizePhilippineMobile(rawPhone);
+
+    if (!normalized) {
+      return res.status(400).json({
+        error: 'Please enter a valid 11-digit Philippine mobile number (09XX XXX XXXX).'
+      });
+    }
+
+    const otpKey = `${role}:${id}`;
+    const existing = mobileVerificationOtps.get(otpKey);
+    const now = Date.now();
+    if (existing && now - existing.sentAt < MOBILE_OTP_COOLDOWN_MS) {
+      const retryAfterSec = Math.max(1, Math.ceil((MOBILE_OTP_COOLDOWN_MS - (now - existing.sentAt)) / 1000));
+      return res.status(429).json({
+        error: `Please wait ${retryAfterSec}s before requesting another SMS code.`,
+        retryAfterSec
+      });
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    const smsText = `BBDRTS: Your 6-digit phone verification code is ${code}. Valid for 5 minutes. Do not share this code with anyone.`;
+
+    const dispatch = await smsService.sendRealSms({
+      to: normalized.e164,
+      message: smsText
+    });
+
+    if (!dispatch.ok) {
+      return res.status(dispatch.notConfigured ? 503 : 502).json({
+        error: dispatch.error,
+        notConfigured: Boolean(dispatch.notConfigured),
+        provider: dispatch.provider || 'TextBee Android SIM Gateway'
+      });
+    }
+
+    mobileVerificationOtps.set(otpKey, {
+      codeHash: hashMobileOtp(code),
+      local: normalized.local,
+      display: normalized.display,
+      e164: normalized.e164,
+      expiresAt: now + MOBILE_OTP_TTL_MS,
+      sentAt: now,
+      attempts: 0
+    });
+
+    // Periodically prune expired entries
+    if (mobileVerificationOtps.size > 500) {
+      for (const [k, v] of mobileVerificationOtps.entries()) {
+        if (now > v.expiresAt) mobileVerificationOtps.delete(k);
+      }
+    }
+
+    res.json({
+      success: true,
+      provider: dispatch.provider,
+      recipient: normalized.display,
+      e164: normalized.e164,
+      expiresInSec: Math.round(MOBILE_OTP_TTL_MS / 1000),
+      cooldownSec: Math.round(MOBILE_OTP_COOLDOWN_MS / 1000),
+      message: `A 6-digit SMS verification code was sent to ${normalized.display}.`
+    });
+  } catch (err) {
+    console.error('Mobile OTP send error:', err);
+    res.status(500).json({ error: 'Failed to dispatch SMS verification code: ' + err.message });
+  }
+});
+
+app.post('/api/profile/mobile-otp/verify', authenticateToken, rateLimiter(15, 15 * 60 * 1000), async (req, res) => {
+  try {
+    const { id, role } = req.user;
+    const rawPhone = String(req.body?.phone || '').trim();
+    const rawCode = String(req.body?.code || '').replace(/\D/g, '').trim();
+
+    if (rawCode.length !== 6) {
+      return res.status(400).json({ error: 'Please enter the 6-digit SMS code sent to your phone.' });
+    }
+
+    const normalized = smsService.normalizePhilippineMobile(rawPhone);
+    if (!normalized) {
+      return res.status(400).json({ error: 'Invalid Philippine mobile number.' });
+    }
+
+    const otpKey = `${role}:${id}`;
+    const record = mobileVerificationOtps.get(otpKey);
+    if (!record) {
+      return res.status(400).json({ error: 'No active SMS code found. Please tap Send OTP to request a new code.' });
+    }
+
+    if (Date.now() > record.expiresAt) {
+      mobileVerificationOtps.delete(otpKey);
+      return res.status(400).json({ error: 'That SMS code has expired. Please request a new code.' });
+    }
+
+    if (record.local !== normalized.local) {
+      return res.status(400).json({
+        error: `This code was sent to ${record.display}. Please send a new OTP for ${normalized.display}.`
+      });
+    }
+
+    record.attempts += 1;
+    if (record.attempts > MOBILE_OTP_MAX_ATTEMPTS) {
+      mobileVerificationOtps.delete(otpKey);
+      return res.status(429).json({ error: 'Too many incorrect attempts. Please request a new SMS code.' });
+    }
+
+    const candidateBuf = Buffer.from(hashMobileOtp(rawCode), 'hex');
+    const storedBuf = Buffer.from(record.codeHash, 'hex');
+    const isMatch = candidateBuf.length === storedBuf.length && crypto.timingSafeEqual(candidateBuf, storedBuf);
+
+    if (!isMatch) {
+      const remaining = Math.max(0, MOBILE_OTP_MAX_ATTEMPTS - record.attempts);
+      return res.status(400).json({
+        error: remaining > 0
+          ? `Incorrect 6-digit code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`
+          : 'Incorrect code. Please request a new SMS code.'
+      });
+    }
+
+    // Valid! Consume OTP (single-use) and persist verified mobile number to DB
+    mobileVerificationOtps.delete(otpKey);
+
+    const tableName = getRoleTable(role);
+    const idCol = getRoleIDColumn(role);
+    const verifiedAtIso = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    await db.query(
+      `UPDATE ${tableName} SET Mobile_Number = ?, Mobile_Verified = 1, Mobile_Verified_At = ? WHERE ${idCol} = ?`,
+      [normalized.display, verifiedAtIso, id]
+    );
+
+    const [rows] = await db.query(`SELECT * FROM ${tableName} WHERE ${idCol} = ?`, [id]);
+    const updatedUser = rows[0] || {};
+    const formattedUser = formatUserObj(updatedUser, role, idCol);
+
+    const resolvedDisplayName = role === 'organization'
+      ? (updatedUser.Org_Name || 'Relief Organization')
+      : (updatedUser.Display_Name || updatedUser.Name || updatedUser.Legal_Name || updatedUser.Username);
+
+    logActivity({
+      req,
+      activity: `${resolvedDisplayName} (${role === 'organization' ? 'NGO' : role.toUpperCase()}) verified mobile number ${normalized.display} via SMS OTP`,
+      userName: resolvedDisplayName,
+      userEmail: updatedUser.Username,
+      role: role === 'organization' ? 'NGO' : role.toUpperCase(),
+      target: `Mobile Verification: ${normalized.display}`,
+      category: role === 'organization' ? 'NGO' : 'USER_MANAGEMENT',
+      status: 'SUCCESS',
+      details: { action: 'MOBILE_SMS_OTP_VERIFIED', phone: normalized.display }
+    }).catch(() => {});
+
+    res.json({
+      success: true,
+      message: `${normalized.display} has been verified via SMS.`,
+      user: formattedUser
+    });
+  } catch (err) {
+    console.error('Mobile OTP verify error:', err);
+    res.status(500).json({ error: 'Failed to verify SMS code: ' + err.message });
   }
 });
 
