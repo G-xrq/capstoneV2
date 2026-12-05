@@ -974,6 +974,8 @@ async function initializeDatabase() {
         Donor_Email VARCHAR(255) NULL,
         Payment_Method VARCHAR(50) NOT NULL DEFAULT 'GCash',
         Amount_Php DECIMAL(18, 2) NOT NULL,
+        Gateway_Fee_Php DECIMAL(18, 2) DEFAULT 0,
+        Total_Charged_Php DECIMAL(18, 2) DEFAULT 0,
         Amount_Eth DECIMAL(36, 18) NOT NULL,
         Is_Anonymous BOOLEAN DEFAULT 0,
         Gateway_Session_ID VARCHAR(255) NULL,
@@ -988,6 +990,8 @@ async function initializeDatabase() {
         INDEX idx_pi_session (Gateway_Session_ID)
       )
     `);
+    try { await mysqlPool.query(`ALTER TABLE PAYMENT_INTENT ADD COLUMN Gateway_Fee_Php DECIMAL(18, 2) DEFAULT 0`); } catch (_) {}
+    try { await mysqlPool.query(`ALTER TABLE PAYMENT_INTENT ADD COLUMN Total_Charged_Php DECIMAL(18, 2) DEFAULT 0`); } catch (_) {}
 
     await mysqlPool.query(`
       CREATE TABLE IF NOT EXISTS NOTIFICATIONS (

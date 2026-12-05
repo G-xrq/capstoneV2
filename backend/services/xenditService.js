@@ -238,10 +238,25 @@ function generateTrackingCode() {
   return `BB${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
+/**
+ * Standard Xendit QR Ph gateway processing fee calculation (~1.5%, minimum ₱15).
+ * Returns whole-peso breakdown so QR Ph generation, simulation, and receipts match exactly.
+ */
+function calculateXenditGatewayFee(rawDonationPhp) {
+  const donationPhp = Math.max(0, Math.round(Number(rawDonationPhp) || 0));
+  if (donationPhp <= 0) {
+    return { donationPhp: 0, gatewayFeePhp: 0, totalChargedPhp: 0 };
+  }
+  const gatewayFeePhp = Math.max(15, Math.round(donationPhp * 0.015));
+  const totalChargedPhp = donationPhp + gatewayFeePhp;
+  return { donationPhp, gatewayFeePhp, totalChargedPhp };
+}
+
 module.exports = {
   isXenditConfigured,
   isXenditLive,
   generateTrackingCode,
+  calculateXenditGatewayFee,
   createInvoice,
   getInvoice,
   createDynamicQrPh,

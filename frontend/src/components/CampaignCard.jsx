@@ -1458,6 +1458,14 @@ export default function CampaignCard(props) {
               txHash: row.Tx_Hash,
               trackingCode: row.Tracking_Code,
               amountPhp: Number(row.Amount_Php || activeIntent.amountPhp),
+              gatewayFeePhp: Math.round(Number(row.Gateway_Fee_Php ?? activeIntent.gatewayFeePhp ?? 0)),
+              totalChargedPhp: Math.round(
+                Number(
+                  row.Total_Charged_Php ??
+                  activeIntent.totalChargedPhp ??
+                  (Number(row.Amount_Php || activeIntent.amountPhp) + Number(row.Gateway_Fee_Php ?? activeIntent.gatewayFeePhp ?? 0))
+                )
+              ),
               paymentMethod: row.Payment_Method || activeIntent.paymentMethod
             });
             setTxHash(row.Tx_Hash);
@@ -5189,6 +5197,11 @@ export default function CampaignCard(props) {
                 const isInstant = Boolean(xenditEnabled && checkoutMode === 'instant');
                 const parsedAmount = parseFloat(amount || 0);
                 const hasAmount = !isNaN(parsedAmount) && parsedAmount > 0;
+                const donationPhpRounded = hasAmount ? Math.round(parsedAmount) : 0;
+                const xenditFeePhp = (isInstant && donationPhpRounded > 0)
+                  ? Math.max(15, Math.round(donationPhpRounded * 0.015))
+                  : 0;
+                const totalToPayPhp = donationPhpRounded + xenditFeePhp;
                 const channelLabel = selectedChannel === 'Bank Transfer'
                   ? 'Bank / InstaPay'
                   : (selectedChannel === 'Card' || selectedChannel === 'Bank / Card')
@@ -5524,6 +5537,12 @@ export default function CampaignCard(props) {
                               <span className="vc-summary-k">Visibility</span>
                               <span className="vc-summary-v">{isAnonymous ? 'Anonymous' : 'Public Ledger'}</span>
                             </div>
+                            {isInstant && hasAmount && (
+                              <div className="vc-summary-row">
+                                <span className="vc-summary-k">Donation to NGO</span>
+                                <span className="vc-summary-v">₱{donationPhpRounded.toLocaleString('en-US')}</span>
+                              </div>
+                            )}
                             <div className="vc-summary-row">
                               <span className="vc-summary-k">BBDRTS fee</span>
                               <span className="vc-summary-v free">₱0.00</span>
@@ -5531,7 +5550,11 @@ export default function CampaignCard(props) {
                             <div className="vc-summary-row">
                               <span className="vc-summary-k">Gateway fee</span>
                               <span className={`vc-summary-v ${isInstant ? 'fee-warn' : 'free'}`}>
-                                {isInstant ? 'Xendit (~1.5% · min ₱15)' : '₱0.00 (Direct)'}
+                                {isInstant
+                                  ? (hasAmount
+                                      ? `+₱${xenditFeePhp.toLocaleString('en-US')} (1.5% · min ₱15)`
+                                      : 'Xendit (1.5% · min ₱15)')
+                                  : '₱0.00 (Direct)'}
                               </span>
                             </div>
                             <div className="vc-summary-row">
@@ -5541,12 +5564,14 @@ export default function CampaignCard(props) {
                           </div>
 
                           <div className="vc-summary-total">
-                            <span className="vc-summary-total-label">Your donation</span>
+                            <span className="vc-summary-total-label">
+                              {isInstant ? 'Total to pay' : 'Your donation'}
+                            </span>
                             <span className={`vc-summary-total-val${hasAmount ? '' : ' empty'}`}>
                               {hasAmount ? (
                                 <>
-                                  ₱{parsedAmount.toLocaleString('en-US', {
-                                    minimumFractionDigits: parsedAmount % 1 ? 2 : 0,
+                                  ₱{(isInstant ? totalToPayPhp : parsedAmount).toLocaleString('en-US', {
+                                    minimumFractionDigits: !isInstant && (parsedAmount % 1) ? 2 : 0,
                                     maximumFractionDigits: 2
                                   })}
                                   <span className="vc-summary-total-unit">PHP</span>
@@ -6538,6 +6563,20 @@ export default function CampaignCard(props) {
                 const payMethodLow = String(payMethod).toLowerCase();
                 const payBadgeClass = payMethodLow.includes('maya') ? 'maya' : (payMethodLow.includes('gcash') ? 'gcash' : 'bank');
                 const payAmountNum = Math.round(Number(instantReceipt?.amountPhp || activeIntent.amountPhp || 0));
+                const gatewayFeeNum = Math.round(
+                  Number(
+                    instantReceipt?.gatewayFeePhp ??
+                    activeIntent.gatewayFeePhp ??
+                    (payAmountNum > 0 ? Math.max(15, Math.round(payAmountNum * 0.015)) : 0)
+                  )
+                );
+                const totalChargedNum = Math.round(
+                  Number(
+                    instantReceipt?.totalChargedPhp ??
+                    activeIntent.totalChargedPhp ??
+                    (payAmountNum + gatewayFeeNum)
+                  )
+                );
                 const trackCode = instantReceipt?.trackingCode || activeIntent.trackingCode || '';
                 const handleCloseStep8 = () => {
                   if (instantReceipt) {
@@ -6618,6 +6657,18 @@ export default function CampaignCard(props) {
                             <span className="qr8-meta-k">Channel</span>
                             <span className="qr8-meta-v">{payMethod} · QR Ph</span>
                           </div>
+                          {gatewayFeeNum > 0 && (
+                            <>
+                              <div className="qr8-meta-row">
+                                <span className="qr8-meta-k">Xendit Fee</span>
+                                <span className="qr8-meta-v">₱{gatewayFeeNum.toLocaleString('en-US')} (1.5% · min ₱15)</span>
+                              </div>
+                              <div className="qr8-meta-row">
+                                <span className="qr8-meta-k">Total Paid</span>
+                                <span className="qr8-meta-v">₱{totalChargedNum.toLocaleString('en-US')} PHP</span>
+                              </div>
+                            </>
+                          )}
                           {trackCode && (
                             <div className="qr8-meta-row">
                               <span className="qr8-meta-k">Reference</span>
@@ -6872,9 +6923,9 @@ export default function CampaignCard(props) {
                       <div className="qr8-panel">
                         <div className="qr8-panel-top">
                           <div className="qr8-amt-block">
-                            <span className="qr8-amt-lbl">Total Contribution</span>
+                            <span className="qr8-amt-lbl">Total to Pay</span>
                             <div className="qr8-amt-row">
-                              <span className="qr8-amt-val">₱{payAmountNum.toLocaleString('en-US')}</span>
+                              <span className="qr8-amt-val">₱{totalChargedNum.toLocaleString('en-US')}</span>
                               <span className="qr8-amt-unit">PHP</span>
                             </div>
                           </div>
@@ -6884,6 +6935,18 @@ export default function CampaignCard(props) {
                               <span className="qr8-meta-k">Campaign</span>
                               <span className="qr8-meta-v qr8-meta-v--clamp" title={camp.title}>{camp.title}</span>
                             </div>
+                            <div className="qr8-meta-row">
+                              <span className="qr8-meta-k">Donation to NGO</span>
+                              <span className="qr8-meta-v">₱{payAmountNum.toLocaleString('en-US')}</span>
+                            </div>
+                            {gatewayFeeNum > 0 && (
+                              <div className="qr8-meta-row">
+                                <span className="qr8-meta-k">Xendit Fee</span>
+                                <span className="qr8-meta-v" style={{ color: '#f59e0b' }}>
+                                  +₱{gatewayFeeNum.toLocaleString('en-US')} (1.5% · min ₱15)
+                                </span>
+                              </div>
+                            )}
                             <div className="qr8-meta-row">
                               <span className="qr8-meta-k">Channel</span>
                               <span className="qr8-meta-v">{payMethod} · QR Ph</span>

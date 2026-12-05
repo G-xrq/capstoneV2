@@ -3715,7 +3715,7 @@ app.post('/api/profile/mobile-otp/send', authenticateToken, rateLimiter(10, 15 *
       return res.status(dispatch.notConfigured ? 503 : 502).json({
         error: dispatch.error,
         notConfigured: Boolean(dispatch.notConfigured),
-        provider: dispatch.provider || 'Cloud SMS Gateway'
+        provider: dispatch.provider || 'TextBee Android SIM Gateway'
       });
     }
 
@@ -9072,7 +9072,8 @@ app.post('/api/payments/checkout-session', async (req, res) => {
     }
 
     const trackingCode = xenditService.generateTrackingCode();
-    const amountEth = Number((amountPhp / 170000).toFixed(8));
+    const { donationPhp, gatewayFeePhp, totalChargedPhp } = xenditService.calculateXenditGatewayFee(amountPhp);
+    const amountEth = Number((donationPhp / 170000).toFixed(8));
     const cleanMethod = /maya/i.test(String(payment_method))
       ? 'Maya'
       : /card|bank/i.test(String(payment_method))
@@ -9081,9 +9082,9 @@ app.post('/api/payments/checkout-session', async (req, res) => {
 
     const [ins] = await db.query(
       `INSERT INTO PAYMENT_INTENT
-        (Tracking_Code, Mode, Campaign_ID, Org_ID, Donor_ID, Donor_Name, Donor_Email, Payment_Method, Amount_Php, Amount_Eth, Is_Anonymous, Status)
-       VALUES (?, 'GATEWAY', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT')`,
-      [trackingCode, campaignId, camp.Org_ID || null, donorId, resolvedName || null, resolvedEmail || null, cleanMethod, amountPhp, amountEth, is_anonymous ? 1 : 0]
+        (Tracking_Code, Mode, Campaign_ID, Org_ID, Donor_ID, Donor_Name, Donor_Email, Payment_Method, Amount_Php, Gateway_Fee_Php, Total_Charged_Php, Amount_Eth, Is_Anonymous, Status)
+       VALUES (?, 'GATEWAY', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT')`,
+      [trackingCode, campaignId, camp.Org_ID || null, donorId, resolvedName || null, resolvedEmail || null, cleanMethod, donationPhp, gatewayFeePhp, totalChargedPhp, amountEth, is_anonymous ? 1 : 0]
     );
     const intentId = ins.insertId;
 
@@ -9091,7 +9092,7 @@ app.post('/api/payments/checkout-session', async (req, res) => {
       intentId,
       trackingCode,
       campaignId,
-      amountPhp,
+      amountPhp: totalChargedPhp,
       paymentMethod: cleanMethod
     });
 
@@ -9119,7 +9120,9 @@ app.post('/api/payments/checkout-session', async (req, res) => {
       expiresAt: session.expiresAt || null,
       liveMode: Boolean(session.liveMode),
       checkoutUrl: session.checkoutUrl || null,
-      amountPhp,
+      amountPhp: donationPhp,
+      gatewayFeePhp,
+      totalChargedPhp,
       paymentMethod: cleanMethod,
       campaignTitle: camp.Campaign_Title
     });
@@ -9186,7 +9189,10 @@ app.post('/api/payments/xendit-qrph/simulate/:intentId', async (req, res) => {
     if (!intent.Gateway_Session_ID || !String(intent.Gateway_Session_ID).startsWith('qr_')) {
       return res.status(400).json({ error: 'This intent is not a Xendit Dynamic QR Ph session.' });
     }
-    const sim = await xenditService.simulateQrPhPayment(intent.Gateway_Session_ID, intent.Amount_Php);
+    const chargeAmt = Number(intent.Total_Charged_Php || 0) > 0
+      ? Number(intent.Total_Charged_Php)
+      : Number(intent.Amount_Php || 0);
+    const sim = await xenditService.simulateQrPhPayment(intent.Gateway_Session_ID, chargeAmt);
     const settled = await settleGatewayIntent(intent, sim.id || intent.Gateway_Session_ID);
     res.json({ success: true, simulated: true, ...settled });
   } catch (err) {
@@ -9233,13 +9239,17 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
     );
     if (!rows || rows.length === 0) return res.status(404).send('Payment session not found.');
     const row = rows[0];
-    const amt = Math.round(Number(row.Amount_Php || 0)).toLocaleString('en-US');
+    const donationAmtNum = Math.round(Number(row.Amount_Php || 0));
+    const feeAmtNum = Math.round(Number(row.Gateway_Fee_Php || 0));
+    const rawAmt = Math.round(Number(row.Total_Charged_Php || 0)) || (donationAmtNum + feeAmtNum);
+    const amt = rawAmt.toLocaleString('en-US');
+    const donationAmtStr = donationAmtNum.toLocaleString('en-US');
+    const feeAmtStr = feeAmtNum.toLocaleString('en-US');
     const alreadyPaid = row.Status === 'COMPLETED';
     const title = String(row.campaignTitle || `Campaign #${row.Campaign_ID}`).replace(/[<>&"]/g, '');
     const method = String(row.Payment_Method || 'GCash').replace(/[<>&"]/g, '');
     const code = String(row.Tracking_Code || '').replace(/[<>&"]/g, '');
 
-    const rawAmt = Math.round(Number(row.Amount_Php || 0));
     const isGcash = /gcash/i.test(method);
     const isMaya = /maya/i.test(method);
     const accent = isGcash ? '#007DFE' : isMaya ? '#00D68F' : '#a855f7';
@@ -9304,6 +9314,9 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
 
     <div class="table">
       <div class="row"><span class="k">Campaign</span><span class="v">${title}</span></div>
+      <div class="row"><span class="k">Donation to NGO</span><span class="v">₱${donationAmtStr}</span></div>
+      ${feeAmtNum > 0 ? `<div class="row"><span class="k">Xendit Gateway Fee</span><span class="v" style="color:#fbbf24;">+₱${feeAmtStr}</span></div>` : ''}
+      <div class="row"><span class="k">BBDRTS Fee</span><span class="v" style="color:#34d399;">₱0.00</span></div>
       <div class="row"><span class="k">Channel</span><span class="v">${method} · QR Ph</span></div>
       <div class="row"><span class="k">Reference</span><span class="v mono">${code}</span></div>
     </div>
