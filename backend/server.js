@@ -3715,7 +3715,7 @@ app.post('/api/profile/mobile-otp/send', authenticateToken, rateLimiter(10, 15 *
       return res.status(dispatch.notConfigured ? 503 : 502).json({
         error: dispatch.error,
         notConfigured: Boolean(dispatch.notConfigured),
-        provider: dispatch.provider || 'TextBee Android SIM Gateway'
+        provider: dispatch.provider || 'Cloud SMS Gateway'
       });
     }
 

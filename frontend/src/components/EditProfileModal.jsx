@@ -527,7 +527,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
       setOtpStep('sent');
       setOtpCode('');
       setOtpTargetDisplay(data.recipient || formatPhMobileDisplay(phone));
-      setOtpProvider(data.provider || 'TextBee Android SIM Gateway');
+      setOtpProvider(data.provider || 'Cloud SMS Gateway');
       setOtpCooldown(Number(data.cooldownSec || 60));
       showSuccess(`6-digit SMS code sent to ${data.recipient || formatPhMobileDisplay(phone)}.`, 'SMS Sent');
     } catch (err) {
@@ -629,7 +629,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                   Enter 6-digit SMS code sent to <strong className="epm2-mono">{otpTargetDisplay}</strong>
                 </div>
                 <div className="epm2-otp-card-sub">
-                  Delivered via {otpProvider || 'TextBee SMS Gateway'} · Expires in 5 minutes
+                  Delivered via {otpProvider || 'Cloud SMS Gateway'} · Expires in 5 minutes
                 </div>
               </div>
               <button

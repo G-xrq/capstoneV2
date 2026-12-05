@@ -1,7 +1,12 @@
 /**
- * BBDRTS Real Cellular SMS Dispatch Service
- * Primary: TextBee (https://textbee.dev) — Free Android SIM Gateway (uses your own PH SIM)
- * Optional Cloud Fallbacks: Semaphore PH (semaphore.co), PhilSMS (philsms.com)
+ * BBDRTS Real Cellular SMS Dispatch Service (Multi-Provider)
+ * Cloud No-App Providers (Free Trial / Prepaid):
+ *   1. MoceanAPI (https://moceanapi.com)   -> MOCEAN_API_TOKEN (or MOCEAN_API_KEY + MOCEAN_API_SECRET)
+ *   2. SMS.to    (https://sms.to)          -> SMSTO_API_KEY
+ *   3. Semaphore (https://semaphore.co)    -> SEMAPHORE_API_KEY
+ *   4. PhilSMS   (https://app.philsms.com) -> PHILSMS_API_TOKEN
+ * Android SIM Gateway (Optional):
+ *   5. TextBee   (https://textbee.dev)     -> TEXTBEE_API_KEY (+ optional TEXTBEE_DEVICE_ID)
  */
 
 function normalizePhilippineMobile(raw) {
@@ -21,11 +26,21 @@ function normalizePhilippineMobile(raw) {
   return {
     local, // e.g. 09929824615
     e164: '+63' + local.slice(1), // e.g. +639929824615
+    intlDigits: '63' + local.slice(1), // e.g. 639929824615
     display: `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}` // e.g. 0992 982 4615
   };
 }
 
 function getConfiguredSmsProvider() {
+  if (
+    (process.env.MOCEAN_API_TOKEN && process.env.MOCEAN_API_TOKEN.trim()) ||
+    (process.env.MOCEAN_API_KEY && process.env.MOCEAN_API_KEY.trim() && process.env.MOCEAN_API_SECRET && process.env.MOCEAN_API_SECRET.trim())
+  ) {
+    return 'mocean';
+  }
+  if (process.env.SMSTO_API_KEY && process.env.SMSTO_API_KEY.trim()) {
+    return 'smsto';
+  }
   if (process.env.TEXTBEE_API_KEY && process.env.TEXTBEE_API_KEY.trim()) {
     return 'textbee';
   }
@@ -55,6 +70,110 @@ async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 15000) {
   }
 }
 
+async function sendViaMocean({ normalized, message }) {
+  const token = (process.env.MOCEAN_API_TOKEN || '').trim();
+  const apiKey = (process.env.MOCEAN_API_KEY || '').trim();
+  const apiSecret = (process.env.MOCEAN_API_SECRET || '').trim();
+  const sender = (process.env.MOCEAN_FROM || 'BBDRTS').trim().slice(0, 11);
+
+  const params = new URLSearchParams({
+    'mocean-from': sender,
+    'mocean-to': normalized.intlDigits, // 639XXXXXXXXX (no +)
+    'mocean-text': message,
+    'mocean-resp-format': 'json'
+  });
+
+  const headers = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Accept: 'application/json'
+  };
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  } else {
+    params.set('mocean-api-key', apiKey);
+    params.set('mocean-api-secret', apiSecret);
+  }
+
+  const { res, data } = await fetchJsonWithTimeout(
+    'https://rest.moceanapi.com/rest/2/sms',
+    {
+      method: 'POST',
+      headers,
+      body: params.toString()
+    },
+    15000
+  );
+
+  const firstMsg = Array.isArray(data?.messages) ? data.messages[0] : null;
+  const msgStatus = firstMsg?.status !== undefined ? Number(firstMsg.status) : (data?.status !== undefined ? Number(data.status) : -1);
+
+  if (res.ok && msgStatus === 0) {
+    const batchId = firstMsg?.msgid || null;
+    console.log(`✅ [MOCEAN SMS SENT] Dispatched OTP SMS to ${normalized.intlDigits}${batchId ? ` (msgid: ${batchId})` : ''}`);
+    return {
+      ok: true,
+      provider: 'MoceanAPI Cloud SMS',
+      batchId,
+      normalized
+    };
+  }
+
+  const upstreamMsg =
+    firstMsg?.err_msg ||
+    data?.err_msg ||
+    data?.message ||
+    `MoceanAPI returned HTTP ${res.status} (status ${msgStatus})`;
+  console.warn(`⚠️ [MOCEAN SMS FAILED] ${upstreamMsg}`);
+  return {
+    ok: false,
+    provider: 'MoceanAPI Cloud SMS',
+    error: `MoceanAPI could not deliver the SMS (${upstreamMsg}). Check your API token and remaining trial/credit balance.`
+  };
+}
+
+async function sendViaSmsTo({ normalized, message }) {
+  const apiKey = process.env.SMSTO_API_KEY.trim();
+  const senderId = (process.env.SMSTO_SENDER_ID || 'BBDRTS').trim().slice(0, 11);
+
+  const { res, data } = await fetchJsonWithTimeout(
+    'https://api.sms.to/sms/send',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        to: normalized.e164, // +639XXXXXXXXX
+        message,
+        sender_id: senderId
+      })
+    },
+    15000
+  );
+
+  if (res.ok && data?.success !== false) {
+    const batchId = data?.data?.message_id || data?.message_id || null;
+    console.log(`✅ [SMS.TO SENT] Dispatched OTP SMS to ${normalized.e164}${batchId ? ` (id: ${batchId})` : ''}`);
+    return {
+      ok: true,
+      provider: 'SMS.to Cloud Gateway',
+      batchId,
+      normalized
+    };
+  }
+
+  const upstreamMsg = data?.message || data?.error || `SMS.to returned HTTP ${res.status}`;
+  console.warn(`⚠️ [SMS.TO FAILED] (${res.status}) ${upstreamMsg}`);
+  return {
+    ok: false,
+    provider: 'SMS.to Cloud Gateway',
+    error: `SMS.to could not deliver the SMS (${upstreamMsg}). Check your SMSTO_API_KEY and remaining balance.`
+  };
+}
+
 async function sendViaTextBee({ normalized, message }) {
   const apiKey = process.env.TEXTBEE_API_KEY.trim();
   const deviceId = (process.env.TEXTBEE_DEVICE_ID || '').trim();
@@ -78,7 +197,6 @@ async function sendViaTextBee({ normalized, message }) {
     'Content-Type': 'application/json'
   };
 
-  // Primary modern TextBee v1 endpoint (supports explicit deviceId or auto-selects active device)
   let { res, data } = await fetchJsonWithTimeout(
     'https://api.textbee.dev/api/v1/gateway/send-sms',
     {
@@ -89,7 +207,6 @@ async function sendViaTextBee({ normalized, message }) {
     15000
   );
 
-  // Fallback to device-scoped TextBee v1 endpoint if explicit deviceId is set and primary returned 404
   if (res.status === 404 && deviceId) {
     const devicePayload = {
       recipients: [normalized.e164],
@@ -109,7 +226,7 @@ async function sendViaTextBee({ normalized, message }) {
     ));
   }
 
-  if (res.ok && (data?.data?.success !== false && data?.success !== false)) {
+  if (res.ok && data?.data?.success !== false && data?.success !== false) {
     const batchId = data?.data?.smsBatchId || data?.smsBatchId || data?.data?._id || null;
     console.log(`✅ [TEXTBEE SMS SENT] Dispatched OTP SMS to ${normalized.e164}${batchId ? ` (batch: ${batchId})` : ''}`);
     return {
@@ -175,7 +292,7 @@ async function sendViaSemaphore({ normalized, message }) {
 async function sendViaPhilSms({ normalized, message }) {
   const token = process.env.PHILSMS_API_TOKEN.trim();
   const payload = {
-    recipient: normalized.e164.replace(/^\+/, ''), // 639XXXXXXXXX
+    recipient: normalized.intlDigits, // 639XXXXXXXXX
     sender_id: (process.env.PHILSMS_SENDER_ID || 'PhilSMS').trim(),
     type: 'plain',
     message
@@ -228,11 +345,17 @@ async function sendRealSms({ to, message }) {
       ok: false,
       notConfigured: true,
       error:
-        'Real SMS gateway is not configured on the backend yet. Add TEXTBEE_API_KEY (and optional TEXTBEE_DEVICE_ID) in backend/.env, restart the backend, and keep the TextBee Android app online.'
+        'Real SMS gateway is not configured yet. Add MOCEAN_API_TOKEN or SMSTO_API_KEY (or SEMAPHORE_API_KEY / PHILSMS_API_TOKEN) in Render Environment variables or backend/.env and restart.'
     };
   }
 
   try {
+    if (provider === 'mocean') {
+      return await sendViaMocean({ normalized, message });
+    }
+    if (provider === 'smsto') {
+      return await sendViaSmsTo({ normalized, message });
+    }
     if (provider === 'textbee') {
       return await sendViaTextBee({ normalized, message });
     }
@@ -247,7 +370,7 @@ async function sendRealSms({ to, message }) {
     return {
       ok: false,
       error: isTimeout
-        ? 'SMS gateway timed out after 15 seconds. Make sure your Android gateway phone has internet access.'
+        ? 'SMS gateway timed out after 15 seconds. Please try again.'
         : `SMS gateway request failed: ${err.message}`
     };
   }
