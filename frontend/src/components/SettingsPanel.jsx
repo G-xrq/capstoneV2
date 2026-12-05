@@ -2389,15 +2389,7 @@ export default function SettingsPanel({
                   {(() => {
                     const activePal = ACCENT_THEMES.find((p) => p.id === activeAccentTheme) || ACCENT_THEMES[0];
                     return (
-                      <span
-                        className="vs-accent-current-pill"
-                        data-accent-static="true"
-                        style={{
-                          borderColor: `rgba(${activePal.rgb}, 0.35)`,
-                          background: `rgba(${activePal.rgb}, 0.10)`,
-                          color: activePal.primary
-                        }}
-                      >
+                      <span className="vs-accent-current-pill" data-accent-static="true">
                         <span
                           className="vs-accent-current-dot"
                           data-accent-static="true"
@@ -2426,20 +2418,19 @@ export default function SettingsPanel({
                       title={`${pal.name} — ${pal.desc}`}
                       data-accent-static="true"
                       className={`vs-accent-swatch-btn ${isActive ? 'active' : ''}`}
-                      style={{
-                        background: `linear-gradient(135deg, ${pal.light}, ${pal.primary})`,
-                        boxShadow: isActive ? `0 0 0 2px var(--bg-card, #0a0a0a), 0 0 0 4px ${pal.primary}` : 'none'
-                      }}
                       onClick={() => {
                         if (setAccentTheme) setAccentTheme(pal.id);
                         showSuccess(`${pal.name} accent theme applied.`, 'Accent Color Updated');
                       }}
                     >
-                      {isActive && (
-                        <span className="material-symbols-outlined vs-accent-swatch-check" data-accent-static="true">
-                          check
-                        </span>
-                      )}
+                      <span
+                        className="vs-accent-swatch-dot"
+                        data-accent-static="true"
+                        style={{
+                          background: pal.primary,
+                          boxShadow: isActive ? `0 0 0 3px rgba(${pal.rgb}, 0.26)` : 'none'
+                        }}
+                      />
                     </button>
                   );
                 })}
