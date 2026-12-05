@@ -3353,8 +3353,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 20px;
+  flex-wrap: nowrap;
+}
+
+.vs-inline-control-row > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.vs-inline-control-row > :last-child {
+  flex-shrink: 0;
+}
+
+@media (max-width: 780px) {
+  .vs-inline-control-row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .vs-inline-control-row > :first-child {
+    flex: 1 1 100%;
+  }
 }
 
 /* Mini Visual Theme Preview Tiles */
