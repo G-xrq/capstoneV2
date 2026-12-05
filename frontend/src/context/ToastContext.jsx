@@ -25,9 +25,9 @@ export function ToastProvider({ children }) {
     const newToast = { id, type, title: toastTitle, message, duration, action, icon };
 
     setToasts((prevToasts) => {
-      // Prevent duplicate stacked alerts for the same message (e.g. clicking MetaMask button repeatedly)
-      const deduplicated = prevToasts.filter(t => !(t.title === toastTitle && t.message === message));
-      return [...deduplicated.slice(-3), newToast];
+      // Replace any active toast with the same type + title so rapid actions never stack duplicates
+      const deduplicated = prevToasts.filter(t => !(t.type === type && t.title === toastTitle));
+      return [...deduplicated.slice(-1), newToast];
     });
 
     if (duration > 0) {

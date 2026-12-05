@@ -409,8 +409,6 @@ export default function SettingsPanel({
     if (setTextSize) {
       setTextSize(sizeId);
     }
-    const match = TEXT_SIZE_OPTIONS.find(o => o.id === sizeId);
-    showSuccess(`Interface text size set to ${match?.name || sizeId} (${match?.scale || '100%'}).`, 'Text Size Updated');
   };
 
   // Password Change State & Handler
@@ -2355,7 +2353,6 @@ export default function SettingsPanel({
                       className={`vs-theme-tile ${isActive ? 'active' : ''}`}
                       onClick={() => {
                         if (setTheme) setTheme(opt.id);
-                        showSuccess(`${opt.title} theme enabled.`, 'Theme Updated');
                       }}
                     >
                       <div className={`vs-theme-mini ${opt.previewClass}`}>
@@ -2432,7 +2429,6 @@ export default function SettingsPanel({
                       }}
                       onClick={() => {
                         if (setAccentTheme) setAccentTheme(pal.id);
-                        showSuccess(`${pal.name} accent theme applied.`, 'Accent Color Updated');
                       }}
                     >
                       {isActive && (
@@ -2461,7 +2457,6 @@ export default function SettingsPanel({
                   className={`vs-mode-card ${interfaceMode === 'standard' ? 'active' : ''}`}
                   onClick={() => {
                     if (setInterfaceMode) setInterfaceMode('standard');
-                    showSuccess('Standard Mode enabled with full operational telemetry.', 'Interface Updated');
                   }}
                 >
                   <div className="vs-mode-top">
@@ -2478,7 +2473,6 @@ export default function SettingsPanel({
                   className={`vs-mode-card ${interfaceMode === 'simplified' ? 'active' : ''}`}
                   onClick={() => {
                     if (setInterfaceMode) setInterfaceMode('simplified');
-                    showSuccess('Simplified Mode enabled — all features remain active with clearer labels & spacing.', 'Interface Updated');
                   }}
                 >
                   <div className="vs-mode-top">
@@ -2535,7 +2529,6 @@ export default function SettingsPanel({
                     className={`vs-seg-btn ${language === opt.id ? 'active' : ''}`}
                     onClick={() => {
                       if (setLanguage) setLanguage(opt.id);
-                      showSuccess(`${opt.label} selected.`, 'Language Updated');
                     }}
                   >
                     <span>{opt.label}</span>
@@ -2567,7 +2560,6 @@ export default function SettingsPanel({
                   onClick={() => {
                     const next = !reducedMotion;
                     if (setReducedMotion) setReducedMotion(next);
-                    showSuccess(`Reduced Motion ${next ? 'enabled' : 'disabled'}.`, 'Workspace Updated');
                   }}
                 >
                   <div className="vs-toggle-info">
@@ -2587,7 +2579,6 @@ export default function SettingsPanel({
                   onClick={() => {
                     const next = !highContrast;
                     if (setHighContrast) setHighContrast(next);
-                    showSuccess(`High Contrast Mode ${next ? 'enabled' : 'disabled'}.`, 'Workspace Updated');
                   }}
                 >
                   <div className="vs-toggle-info">
@@ -2607,7 +2598,6 @@ export default function SettingsPanel({
                   onClick={() => {
                     const next = !lowBandwidthMode;
                     if (setLowBandwidthMode) setLowBandwidthMode(next);
-                    showSuccess(`Data Saver Mode ${next ? 'enabled' : 'disabled'}.`, 'Workspace Updated');
                   }}
                 >
                   <div className="vs-toggle-info">

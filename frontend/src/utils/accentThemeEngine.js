@@ -11,10 +11,10 @@ const ACTIVE_HTML_PREFIX = 'html[data-dashboard-active="true"]:not([data-accent-
  * - Static swatch previews & dynamic vector logo (which reads CSS vars natively)
  */
 const EXCLUDED_SELECTOR_RE =
-  /(\.bbdrts-landing-|\.landing-|\.auth-|\.leaflet-|\.radar-severity-|\.maya-dot|\.rail-badge-maya|\.rail-maya|\.vs-accent-swatch|\.vs-accent-box|\.vs-accent-chip|\.bbdrts-brand-logo-svg|data-accent-static|:root)/i;
+  /(\.bbdrts-landing-|\.landing-|\.auth-|\.leaflet-|\.radar-severity-|\.maya-dot|\.rail-badge-maya|\.rail-maya|\.vs-accent-swatch|\.vs-accent-box|\.vs-accent-chip|\.bbdrts-brand-logo-svg|\.toast-|data-accent-static|:root)/i;
 
 const EXCLUDED_DOM_ANCESTOR =
-  '[data-accent-static], .vs-accent-box, .vs-accent-swatch, .bbdrts-brand-logo-svg, .leaflet-container, .maya-dot, .rail-badge-maya, .rail-maya, .bbdrts-landing-root';
+  '[data-accent-static], .vs-accent-box, .vs-accent-swatch, .bbdrts-brand-logo-svg, .toast-container, .leaflet-container, .maya-dot, .rail-badge-maya, .rail-maya, .bbdrts-landing-root';
 
 // Full emerald / teal / green palette found across BBDRTS (hex + computed rgb/rgba)
 const HAS_ACCENT_TOKEN_RE =
