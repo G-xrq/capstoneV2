@@ -4973,7 +4973,7 @@ export default function CampaignCard(props) {
           background: 'rgba(5, 7, 12, 0.82)', backdropFilter: 'blur(10px)',
           overscrollBehavior: 'contain',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999
-        }} className="fade-in">
+        }} className="bbdrts-modal-backdrop fade-in">
 
           {/* Sibling container wrapper so outside button floats truly outside the card */}
           <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', maxWidth: '94vw', minWidth: 0 }}>
@@ -7689,7 +7689,7 @@ export default function CampaignCard(props) {
           background: 'rgba(5, 7, 12, 0.75)', backdropFilter: 'blur(10px)',
           overscrollBehavior: 'contain',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999
-        }} className="fade-in">
+        }} className="bbdrts-modal-backdrop fade-in">
 
           <div className="card bounce-in" style={{ width: '420px', padding: '24px', background: 'var(--surface)', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 20px 40px rgba(0,0,0,0.4)', borderRadius: '16px' }}>
 

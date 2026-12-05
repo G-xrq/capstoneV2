@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 /**
  * Canonical list of full-screen modal & lightbox backdrops across BBDRTS.
  * Whenever any matching element (or any full-viewport fixed portal backdrop) is mounted
- * and visible in the DOM, background page scrolling is locked on both <html> and <body>
+ * in the DOM, background page scrolling is locked on both <html> and <body>
  * with automatic scrollbar-width compensation to prevent horizontal layout shift.
  */
 const MODAL_BACKDROP_SELECTOR = [
@@ -72,10 +72,14 @@ const IGNORED_OVERLAY_SELECTOR = [
   '[data-scroll-lock-ignore]'
 ].join(', ');
 
-function isElementVisible(el) {
+function isElementRendered(el) {
   if (!el || el.nodeType !== 1) return false;
+  if (el.hidden) return false;
   const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+  // IMPORTANT: Do NOT reject opacity === '0' here — almost every modal mounts with a
+  // CSS fade-in keyframe (`from { opacity: 0; } to { opacity: 1; }`), so at t=0ms its
+  // computed opacity is 0 even though the modal is open and active.
+  if (style.display === 'none' || style.visibility === 'hidden') {
     return false;
   }
   return true;
@@ -83,31 +87,50 @@ function isElementVisible(el) {
 
 function isFullViewportFixedOverlay(el) {
   if (!el || el.nodeType !== 1) return false;
-  if (el.matches(IGNORED_OVERLAY_SELECTOR)) return false;
+  if (el.hidden || el.matches(IGNORED_OVERLAY_SELECTOR)) return false;
   const style = window.getComputedStyle(el);
   if (style.position !== 'fixed') return false;
-  if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
   if (style.pointerEvents === 'none') return false;
   const rect = el.getBoundingClientRect();
   return rect.width >= window.innerWidth * 0.85 && rect.height >= window.innerHeight * 0.85;
 }
 
-function hasActiveModalInDom() {
-  if (typeof document === 'undefined' || !document.body) return false;
+function findActiveModalBackdrops() {
+  if (typeof document === 'undefined' || !document.body) return [];
+  const active = [];
 
   // 1. Check all known modal backdrops anywhere in the document (portals + in-tree modals)
   const matched = document.querySelectorAll(MODAL_BACKDROP_SELECTOR);
   for (let i = 0; i < matched.length; i += 1) {
-    if (isElementVisible(matched[i])) return true;
+    if (isElementRendered(matched[i])) active.push(matched[i]);
   }
 
   // 2. Fallback: catch any inline-styled full-viewport fixed portal backdrop on document.body
   const bodyChildren = document.body.children;
   for (let i = 0; i < bodyChildren.length; i += 1) {
     const child = bodyChildren[i];
-    if (isFullViewportFixedOverlay(child)) return true;
+    if (!active.includes(child) && isFullViewportFixedOverlay(child)) {
+      active.push(child);
+    }
   }
 
+  return active;
+}
+
+function hasScrollableAncestorBeforeBackdrop(target, backdrop) {
+  let node = target;
+  while (node && node !== backdrop && node !== document.body && node !== document.documentElement) {
+    if (node.nodeType === 1) {
+      const style = window.getComputedStyle(node);
+      const oy = style.overflowY;
+      const ox = style.overflowX;
+      const canScrollY = (oy === 'auto' || oy === 'scroll' || oy === 'overlay') && node.scrollHeight > node.clientHeight + 1;
+      const canScrollX = (ox === 'auto' || ox === 'scroll' || ox === 'overlay') && node.scrollWidth > node.clientWidth + 1;
+      if (canScrollY || canScrollX) return true;
+    }
+    node = node.parentNode;
+  }
   return false;
 }
 
@@ -115,7 +138,8 @@ const LOCK_CLASS = 'bbdrts-modal-scroll-locked';
 
 /**
  * Automatically locks background page scrolling whenever ANY modal or lightbox is open,
- * and restores scrolling cleanly once the last modal closes.
+ * prevents wheel/touch scrolling on the backdrop outside modal cards, and restores
+ * scrolling cleanly once the last modal closes.
  */
 export function useGlobalModalScrollLock() {
   useEffect(() => {
@@ -126,7 +150,8 @@ export function useGlobalModalScrollLock() {
 
     const applyLockState = () => {
       rafId = null;
-      const shouldLock = hasActiveModalInDom();
+      const activeBackdrops = findActiveModalBackdrops();
+      const shouldLock = activeBackdrops.length > 0;
 
       if (shouldLock && !isLocked) {
         const sbw = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
@@ -151,6 +176,55 @@ export function useGlobalModalScrollLock() {
       rafId = window.requestAnimationFrame(applyLockState);
     };
 
+    // Guard wheel & touchmove when cursor/finger is directly on the backdrop outside a scrollable card body
+    const handleBackdropScrollAttempt = (e) => {
+      if (!isLocked) return;
+      const target = e.target;
+      if (!target || target.nodeType !== 1) return;
+
+      // Allow scrolling inside portaled dropdown popovers (e.g. GeistSelect inside a modal)
+      if (target.closest('.gs-dd-popover, .leaflet-container')) return;
+
+      const activeBackdrops = findActiveModalBackdrops();
+      if (activeBackdrops.length === 0) return;
+
+      // Find the backdrop containing this event target (if any)
+      const containingBackdrop = activeBackdrops.find((b) => b === target || b.contains(target));
+
+      // If cursor is outside all modals OR directly on the backdrop itself (not inside a scrollable dialog section)
+      if (!containingBackdrop) {
+        e.preventDefault();
+        return;
+      }
+
+      if (target === containingBackdrop) {
+        // Only allow backdrop itself to scroll if it is intentionally a scrollable outer wrapper AND taller than viewport
+        const bStyle = window.getComputedStyle(containingBackdrop);
+        const backdropScrollable =
+          (bStyle.overflowY === 'auto' || bStyle.overflowY === 'scroll') &&
+          containingBackdrop.scrollHeight > containingBackdrop.clientHeight + 2;
+        if (!backdropScrollable) {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      // On touchscreens, never intercept touchmove inside modal cards (preserves sliders, croppers & drags)
+      if (e.type === 'touchmove') return;
+
+      // Cursor is on non-scrollable chrome inside the modal (e.g. modal header/footer):
+      // prevent wheel from bubbling to background if no scrollable ancestor exists
+      if (!hasScrollableAncestorBeforeBackdrop(target, containingBackdrop)) {
+        const bStyle = window.getComputedStyle(containingBackdrop);
+        const backdropScrollable =
+          (bStyle.overflowY === 'auto' || bStyle.overflowY === 'scroll') &&
+          containingBackdrop.scrollHeight > containingBackdrop.clientHeight + 2;
+        if (!backdropScrollable) {
+          e.preventDefault();
+        }
+      }
+    };
+
     // Initial check in case a modal is already mounted on first render
     applyLockState();
 
@@ -161,10 +235,14 @@ export function useGlobalModalScrollLock() {
     });
 
     window.addEventListener('resize', scheduleCheck, { passive: true });
+    document.addEventListener('wheel', handleBackdropScrollAttempt, { passive: false, capture: true });
+    document.addEventListener('touchmove', handleBackdropScrollAttempt, { passive: false, capture: true });
 
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', scheduleCheck);
+      document.removeEventListener('wheel', handleBackdropScrollAttempt, { capture: true });
+      document.removeEventListener('touchmove', handleBackdropScrollAttempt, { capture: true });
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
       }
