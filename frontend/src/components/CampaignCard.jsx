@@ -1785,17 +1785,17 @@ export default function CampaignCard(props) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [ledgerOpen]);
 
-  // Optical True-Zoom Magnifier Lens (Adjustable 1.5x–3.0x, Compact/Large Lens, Symmetrical Invariance)
+  // Optical True-Zoom Magnifier Lens (Single-Aperture 1:1 DOM Clone, 1.5x–3.0x, Compact/Large Lens)
   const MAGNIFIER_ZOOM_STEPS = [1.5, 2, 2.5, 3];
   const [magnifierActive, setMagnifierActive] = useState(false);
   const [magnifierZoom, setMagnifierZoom] = useState(2);
   const [magnifierLarge, setMagnifierLarge] = useState(false);
   const modalCardRef = useRef(null);
   const magnifierOverlayRef = useRef(null);
-  const clipViewportRef = useRef(null);
+  const apertureRef = useRef(null);
   const scaledCardContainerRef = useRef(null);
-  const zoomedViewRef = useRef(null);
-  const lensRef = useRef(null);
+  const zoomedHostRef = useRef(null);
+  const zoomedCardElRef = useRef(null);
   const outsideButtonRef = useRef(null);
   const lastPointerRef = useRef({ x: -1, y: -1 });
   const magnifierLensSize = magnifierLarge ? 320 : 256;
@@ -1829,34 +1829,35 @@ export default function CampaignCard(props) {
     let syncRafId = 0;
     let moveRafId = 0;
     let lastHoveredIdx = -1;
-    const interactiveSelector = '.payment-option-btn, button, .btn, a, input, [role="button"]';
+    const interactiveSelector =
+      '.vc-preset-btn, .vc-mode-tab, .vc-channel-row, .vc-donate-cta, .vc-donate-close-btn, .vc-text-action, .vc-fee-switch-link, .vc-anon-row, .vc-amount-field, .payment-option-btn, button, .btn, a, [role="button"]';
 
-    const syncNestedScrolls = (card, zoomed) => {
-      zoomed.scrollTop = card.scrollTop;
-      zoomed.scrollLeft = card.scrollLeft;
-      const liveAll = card.querySelectorAll('*');
-      const zoomedAll = zoomed.querySelectorAll('*');
-      const len = Math.min(liveAll.length, zoomedAll.length);
+    const syncScrollPositions = (card, cloned) => {
+      if (!card || !cloned) return;
+      cloned.scrollTop = card.scrollTop;
+      cloned.scrollLeft = card.scrollLeft;
+      const liveNodes = card.querySelectorAll('*');
+      const clonedNodes = cloned.querySelectorAll('*');
+      const len = Math.min(liveNodes.length, clonedNodes.length);
       for (let i = 0; i < len; i++) {
-        const src = liveAll[i];
+        const src = liveNodes[i];
         if (src.scrollTop > 0 || src.scrollLeft > 0) {
-          zoomedAll[i].scrollTop = src.scrollTop;
-          zoomedAll[i].scrollLeft = src.scrollLeft;
+          clonedNodes[i].scrollTop = src.scrollTop;
+          clonedNodes[i].scrollLeft = src.scrollLeft;
         }
       }
     };
 
-    // Mirror native text selection into the zoomed view with identical font metrics
+    // Mirror native text selection inside the cloned modal with identical typography metrics
     const syncSelectionHighlight = () => {
       const card = modalCardRef.current;
-      const zoomed = zoomedViewRef.current;
-      if (!card || !zoomed) return;
+      const cloned = zoomedCardElRef.current;
+      if (!card || !cloned) return;
 
       const selection = window.getSelection();
       const selectedText = selection ? selection.toString() : '';
 
-      // Reset previous mirror highlights
-      const oldMarks = zoomed.querySelectorAll('.magnifier-highlight-mirror');
+      const oldMarks = cloned.querySelectorAll('.magnifier-highlight-mirror');
       oldMarks.forEach((mark) => {
         const parent = mark.parentNode;
         if (parent) {
@@ -1868,7 +1869,7 @@ export default function CampaignCard(props) {
       if (!selectedText || !selectedText.trim()) return;
 
       const trimmed = selectedText.trim();
-      const walker = document.createTreeWalker(zoomed, NodeFilter.SHOW_TEXT, null, false);
+      const walker = document.createTreeWalker(cloned, NodeFilter.SHOW_TEXT, null, false);
       const textNodes = [];
       let node;
       while ((node = walker.nextNode())) {
@@ -1901,54 +1902,77 @@ export default function CampaignCard(props) {
       });
     };
 
-    // Synchronize live DOM, exact shell classes, computed geometry, inputs, canvases, and scroll state
+    // Build an exact 1:1 deep clone of the live modal card so layout, scrollbar gutter,
+    // fonts, colors, inputs, canvases, and focus rings match pixel-for-pixel.
     const syncLiveView = () => {
       const card = modalCardRef.current;
-      const zoomed = zoomedViewRef.current;
-      if (!card || !zoomed) return;
+      const host = zoomedHostRef.current;
+      if (!card || !host) return;
 
-      // Preserve exact modal classes (vc-donate-shell, vc-donate-shell--qr, etc.) without entrance animations
-      const cleanCardClasses = (card.className || '')
-        .split(/\s+/)
-        .filter((cls) => cls && cls !== 'bounce-in' && cls !== 'fade-in')
-        .join(' ');
-      zoomed.className = `${cleanCardClasses} optical-magnifier-scaled-card`.trim();
-
-      // Mirror exact computed box metrics so Symmetrical Invariance is 100% pixel-locked
+      const rect = card.getBoundingClientRect();
       const cs = window.getComputedStyle(card);
-      zoomed.style.paddingTop = cs.paddingTop;
-      zoomed.style.paddingRight = cs.paddingRight;
-      zoomed.style.paddingBottom = cs.paddingBottom;
-      zoomed.style.paddingLeft = cs.paddingLeft;
-      zoomed.style.borderRadius = cs.borderRadius;
-      zoomed.style.borderWidth = cs.borderWidth;
-      zoomed.style.borderStyle = cs.borderStyle;
-      zoomed.style.borderColor = cs.borderColor;
-      zoomed.style.backgroundColor = cs.backgroundColor;
-      zoomed.style.color = cs.color;
-      zoomed.style.fontFamily = cs.fontFamily;
-      zoomed.style.fontSize = cs.fontSize;
 
-      zoomed.innerHTML = card.innerHTML;
+      const cloned = card.cloneNode(true);
 
-      // Copy values of all input fields, textareas, and selects
+      // Remove entrance animations so cloned nodes never replay fade/bounce keyframes
+      cloned.classList.remove('bounce-in', 'fade-in');
+      cloned.classList.add('optical-magnifier-scaled-card');
+      cloned.querySelectorAll('.bounce-in, .fade-in').forEach((el) => {
+        el.classList.remove('bounce-in', 'fade-in');
+      });
+
+      // Avoid duplicate DOM IDs or radio group name collisions with the live modal
+      if (cloned.hasAttribute('id')) cloned.removeAttribute('id');
+      cloned.querySelectorAll('[id]').forEach((el) => {
+        if (!(el instanceof SVGElement)) {
+          el.removeAttribute('id');
+        }
+      });
+      cloned.querySelectorAll('input[type="radio"][name]').forEach((radio) => {
+        radio.setAttribute('name', `__mag_${radio.getAttribute('name')}`);
+      });
+
+      // Ensure floating magnifier controls never appear inside the clone
+      cloned.querySelectorAll('.magnifier-outside-btn, .magnifier-outside-dock').forEach((b) => b.remove());
+
+      // Lock exact visual box geometry & overflow (preserving scrollbar gutter width!)
+      cloned.style.position = 'relative';
+      cloned.style.top = '0px';
+      cloned.style.left = '0px';
+      cloned.style.margin = '0px';
+      cloned.style.width = `${rect.width}px`;
+      cloned.style.height = `${rect.height}px`;
+      cloned.style.minWidth = `${rect.width}px`;
+      cloned.style.maxWidth = 'none';
+      cloned.style.maxHeight = 'none';
+      cloned.style.boxSizing = 'border-box';
+      cloned.style.overflowX = cs.overflowX;
+      cloned.style.overflowY = cs.overflowY;
+      cloned.style.transition = 'none';
+      cloned.style.animation = 'none';
+      cloned.style.transform = 'none';
+      cloned.style.boxShadow = 'none';
+      cloned.style.pointerEvents = 'none';
+
+      // Copy live values & checked states of all inputs, textareas, and selects
       const liveInputs = card.querySelectorAll('input, textarea, select');
-      const zoomedInputs = zoomed.querySelectorAll('input, textarea, select');
+      const clonedInputs = cloned.querySelectorAll('input, textarea, select');
       liveInputs.forEach((inp, i) => {
-        if (zoomedInputs[i]) {
-          if (inp.type === 'checkbox' || inp.type === 'radio') {
-            zoomedInputs[i].checked = inp.checked;
-          } else {
-            zoomedInputs[i].value = inp.value;
-          }
+        const dst = clonedInputs[i];
+        if (!dst) return;
+        if (inp.type === 'checkbox' || inp.type === 'radio') {
+          dst.checked = inp.checked;
+        } else {
+          dst.value = inp.value;
+          if (inp.tagName === 'TEXTAREA') dst.textContent = inp.value;
         }
       });
 
       // Mirror live <canvas> bitmaps (such as canvas-rendered QR codes)
       const liveCanvases = card.querySelectorAll('canvas');
-      const zoomedCanvases = zoomed.querySelectorAll('canvas');
+      const clonedCanvases = cloned.querySelectorAll('canvas');
       liveCanvases.forEach((srcCanvas, i) => {
-        const dstCanvas = zoomedCanvases[i];
+        const dstCanvas = clonedCanvases[i];
         if (dstCanvas && srcCanvas.width > 0 && srcCanvas.height > 0) {
           dstCanvas.width = srcCanvas.width;
           dstCanvas.height = srcCanvas.height;
@@ -1957,47 +1981,40 @@ export default function CampaignCard(props) {
         }
       });
 
-      // Mirror focused element outline
+      // Mirror active focus cleanly (use container focus-within for borderless amount input)
       if (document.activeElement && card.contains(document.activeElement)) {
+        const liveFocusField = document.activeElement.closest('.vc-amount-field');
         const allLive = Array.from(card.querySelectorAll('*'));
-        const activeIndex = allLive.indexOf(document.activeElement);
-        if (activeIndex !== -1) {
-          const allZoomed = Array.from(zoomed.querySelectorAll('*'));
-          if (allZoomed[activeIndex]) {
-            allZoomed[activeIndex].classList.add('is-magnified-focus');
+        const allCloned = Array.from(cloned.querySelectorAll('*'));
+        if (liveFocusField) {
+          const fieldIdx = allLive.indexOf(liveFocusField);
+          if (fieldIdx !== -1 && allCloned[fieldIdx]) {
+            allCloned[fieldIdx].classList.add('is-magnified-focus-within');
+          }
+        } else {
+          const activeIdx = allLive.indexOf(document.activeElement);
+          if (activeIdx !== -1 && allCloned[activeIdx]) {
+            allCloned[activeIdx].classList.add('is-magnified-focus');
           }
         }
       }
 
-      // Ensure floating magnifier controls are never rendered inside the lens
-      const extraBtns = zoomed.querySelectorAll('.magnifier-outside-btn, .magnifier-outside-dock');
-      extraBtns.forEach((b) => b.remove());
-
-      syncNestedScrolls(card, zoomed);
+      // Mount clone into unmanaged host and sync scroll positions before selection spans
+      host.replaceChildren(cloned);
+      zoomedCardElRef.current = cloned;
+      syncScrollPositions(card, cloned);
       syncSelectionHighlight();
       lastHoveredIdx = -1;
-    };
-
-    const scheduleSync = () => {
-      if (syncRafId) return;
-      syncRafId = window.requestAnimationFrame(() => {
-        syncRafId = 0;
-        syncLiveView();
-        if (lastPointerRef.current.x >= 0 && lastPointerRef.current.y >= 0) {
-          updateLensPosition(lastPointerRef.current.x, lastPointerRef.current.y);
-        }
-      });
     };
 
     const updateLensPosition = (mouseX, mouseY) => {
       const card = modalCardRef.current;
       const overlay = magnifierOverlayRef.current;
-      const clipViewport = clipViewportRef.current;
+      const aperture = apertureRef.current;
       const cardContainer = scaledCardContainerRef.current;
-      const zoomedCard = zoomedViewRef.current;
-      const bezel = lensRef.current;
+      const cloned = zoomedCardElRef.current;
 
-      if (!card || !overlay || !clipViewport || !cardContainer || !zoomedCard || !bezel) return;
+      if (!card || !overlay || !aperture || !cardContainer || !cloned) return;
 
       const rect = card.getBoundingClientRect();
 
@@ -2014,35 +2031,35 @@ export default function CampaignCard(props) {
 
       overlay.classList.add('is-visible');
 
-      // 1. Position card container at the exact viewport rect of the live modal
-      cardContainer.style.left = `${rect.left}px`;
-      cardContainer.style.top = `${rect.top}px`;
+      const radius = magnifierLensSize / 2;
+
+      // 1. Center the single circular lens aperture (bezel + clipped view together) at the cursor
+      aperture.style.width = `${magnifierLensSize}px`;
+      aperture.style.height = `${magnifierLensSize}px`;
+      aperture.style.transform = `translate3d(${mouseX - radius}px, ${mouseY - radius}px, 0)`;
+
+      // 2. Keep cloned modal box size & scroll offsets locked to live modal
+      if (cloned.style.width !== `${rect.width}px` || cloned.style.height !== `${rect.height}px`) {
+        cloned.style.width = `${rect.width}px`;
+        cloned.style.minWidth = `${rect.width}px`;
+        cloned.style.height = `${rect.height}px`;
+      }
+      syncScrollPositions(card, cloned);
+
+      // 3. Exact 1:1 Symmetrical Invariance with fixed transform-origin (0, 0):
+      //    Maps modal local point (localX, localY) under the pointer directly to
+      //    aperture center (radius, radius) with 0.0px drift and zero layer lag.
+      const localX = mouseX - rect.left;
+      const localY = mouseY - rect.top;
+      const tx = radius - localX * magnifierZoom;
+      const ty = radius - localY * magnifierZoom;
+
       cardContainer.style.width = `${rect.width}px`;
       cardContainer.style.height = `${rect.height}px`;
+      cardContainer.style.transformOrigin = '0 0';
+      cardContainer.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${magnifierZoom})`;
 
-      // 2. Mirror dimensions and scroll state
-      zoomedCard.style.width = `${rect.width}px`;
-      zoomedCard.style.height = `${rect.height}px`;
-      syncNestedScrolls(card, zoomedCard);
-
-      // 3. Symmetrical Invariance Scaling:
-      // Setting transform origin directly at (mouseX - rect.left, mouseY - rect.top)
-      // keeps the exact pixel under the pointer locked at the center of the lens.
-      const originX = mouseX - rect.left;
-      const originY = mouseY - rect.top;
-      cardContainer.style.transformOrigin = `${originX}px ${originY}px`;
-      cardContainer.style.transform = `scale(${magnifierZoom})`;
-
-      // 4. Circular Clip-Path around mouseX, mouseY
-      const radius = magnifierLensSize / 2;
-      clipViewport.style.clipPath = `circle(${radius}px at ${mouseX}px ${mouseY}px)`;
-
-      // 5. GPU-composited Bezel Ring centered exactly at mouseX, mouseY
-      bezel.style.width = `${magnifierLensSize}px`;
-      bezel.style.height = `${magnifierLensSize}px`;
-      bezel.style.transform = `translate3d(${mouseX - radius}px, ${mouseY - radius}px, 0)`;
-
-      // 6. Real-Time Hover Reflection (only mutates classes when target changes)
+      // 4. Mirror live hover state for interactive controls inside the lens
       const hoveredElement = document.elementFromPoint(mouseX, mouseY);
       const interactiveTarget = hoveredElement ? hoveredElement.closest(interactiveSelector) : null;
       let targetIndex = -1;
@@ -2052,15 +2069,26 @@ export default function CampaignCard(props) {
       }
 
       if (targetIndex !== lastHoveredIdx) {
-        const zoomedElements = Array.from(zoomedCard.querySelectorAll(interactiveSelector));
-        if (lastHoveredIdx >= 0 && zoomedElements[lastHoveredIdx]) {
-          zoomedElements[lastHoveredIdx].classList.remove('is-magnified-hover');
+        const clonedElements = Array.from(cloned.querySelectorAll(interactiveSelector));
+        if (lastHoveredIdx >= 0 && clonedElements[lastHoveredIdx]) {
+          clonedElements[lastHoveredIdx].classList.remove('is-magnified-hover');
         }
-        if (targetIndex >= 0 && zoomedElements[targetIndex]) {
-          zoomedElements[targetIndex].classList.add('is-magnified-hover');
+        if (targetIndex >= 0 && clonedElements[targetIndex]) {
+          clonedElements[targetIndex].classList.add('is-magnified-hover');
         }
         lastHoveredIdx = targetIndex;
       }
+    };
+
+    const scheduleSync = () => {
+      if (syncRafId) return;
+      syncRafId = window.requestAnimationFrame(() => {
+        syncRafId = 0;
+        syncLiveView();
+        if (lastPointerRef.current.x >= 0 && lastPointerRef.current.y >= 0) {
+          updateLensPosition(lastPointerRef.current.x, lastPointerRef.current.y);
+        }
+      });
     };
 
     const scheduleLensUpdate = () => {
@@ -2077,7 +2105,7 @@ export default function CampaignCard(props) {
       updateLensPosition(lastPointerRef.current.x, lastPointerRef.current.y);
     }
 
-    // Observe dynamic mutations inside the live modal card (step changes, live timers, form typing)
+    // Observe all mutations inside the live modal card (text, children, disabled, aria, class, style)
     let observer = null;
     if (window.MutationObserver && modalCardRef.current) {
       observer = new MutationObserver(() => {
@@ -2087,8 +2115,7 @@ export default function CampaignCard(props) {
         childList: true,
         subtree: true,
         characterData: true,
-        attributes: true,
-        attributeFilter: ['class', 'value', 'checked', 'style', 'src']
+        attributes: true
       });
     }
 
@@ -2146,15 +2173,19 @@ export default function CampaignCard(props) {
     window.addEventListener('mousemove', handlePointerMove, { passive: true, capture: true });
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('wheel', handleWheelZoom, { passive: false, capture: true });
-    window.addEventListener('resize', scheduleLensUpdate, { passive: true });
+    window.addEventListener('resize', scheduleSync, { passive: true });
     document.addEventListener('selectionchange', syncSelectionHighlight);
     const cardEl = modalCardRef.current;
     if (cardEl) {
       cardEl.addEventListener('scroll', handleCardScroll, { passive: true, capture: true });
       cardEl.addEventListener('input', scheduleSync, { passive: true });
       cardEl.addEventListener('change', scheduleSync, { passive: true });
+      cardEl.addEventListener('click', scheduleSync, { passive: true });
+      cardEl.addEventListener('keyup', scheduleSync, { passive: true });
       cardEl.addEventListener('focusin', scheduleSync, { passive: true });
       cardEl.addEventListener('focusout', scheduleSync, { passive: true });
+      cardEl.addEventListener('load', scheduleSync, { passive: true, capture: true });
+      cardEl.addEventListener('transitionend', scheduleSync, { passive: true });
     }
     window.addEventListener('mouseleave', handleHideLens);
     window.addEventListener('blur', handleHideLens);
@@ -2166,22 +2197,27 @@ export default function CampaignCard(props) {
       window.removeEventListener('mousemove', handlePointerMove, { capture: true });
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('wheel', handleWheelZoom, { capture: true });
-      window.removeEventListener('resize', scheduleLensUpdate);
+      window.removeEventListener('resize', scheduleSync);
       document.removeEventListener('selectionchange', syncSelectionHighlight);
       if (cardEl) {
         cardEl.removeEventListener('scroll', handleCardScroll, { capture: true });
         cardEl.removeEventListener('input', scheduleSync);
         cardEl.removeEventListener('change', scheduleSync);
+        cardEl.removeEventListener('click', scheduleSync);
+        cardEl.removeEventListener('keyup', scheduleSync);
         cardEl.removeEventListener('focusin', scheduleSync);
         cardEl.removeEventListener('focusout', scheduleSync);
+        cardEl.removeEventListener('load', scheduleSync, { capture: true });
+        cardEl.removeEventListener('transitionend', scheduleSync);
       }
       window.removeEventListener('mouseleave', handleHideLens);
       window.removeEventListener('blur', handleHideLens);
+      zoomedCardElRef.current = null;
       if (magnifierOverlayRef.current) {
         magnifierOverlayRef.current.classList.remove('is-visible');
       }
     };
-  }, [magnifierActive, magnifierZoom, magnifierLensSize, modalOpen, donateStep, gatewayStep]);
+  }, [magnifierActive, magnifierZoom, magnifierLensSize, modalOpen, donateStep, gatewayStep, checkoutMode, amount, isAnonymous]);
 
   const isPublic = role === ROLES.PUBLIC;
 
@@ -7812,45 +7848,40 @@ export default function CampaignCard(props) {
 
           </div>
 
-          {/* Active Optical True-Zoom Magnifier Lens Portal */}
+          {/* Active Optical True-Zoom Magnifier Lens Portal (Single-Aperture 1:1 Clone) */}
           {magnifierActive && modalOpen && !isPaymentProcessing && createPortal(
             <div
               ref={magnifierOverlayRef}
               className="optical-magnifier-overlay"
+              data-no-translate="true"
               aria-hidden="true"
             >
-              {/* 1. Magnified Scaled Content with dynamic circular clip-path */}
+              {/* Single circular lens aperture: zero border offset, bezel + clipped content move as one */}
               <div
-                ref={clipViewportRef}
-                className="optical-magnifier-clip-viewport"
+                ref={apertureRef}
+                className="magnifier-lens-aperture"
               >
-                <div
-                  ref={scaledCardContainerRef}
-                  className="optical-magnifier-scaled-container"
-                >
+                <div className="magnifier-lens-clip-stage">
                   <div
-                    ref={zoomedViewRef}
-                    className="card optical-magnifier-scaled-card"
-                    style={{
-                      margin: 0,
-                      overflowY: 'hidden',
-                      pointerEvents: 'none'
-                    }}
-                  />
+                    ref={scaledCardContainerRef}
+                    className="optical-magnifier-scaled-container"
+                  >
+                    <div
+                      ref={zoomedHostRef}
+                      className="optical-magnifier-clone-host"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              {/* 2. Precision Optical Glass Bezel, Specular Rim, Micro Reticle & Live Zoom Pill */}
-              <div
-                ref={lensRef}
-                className="payment-magnifier-bezel"
-              >
-                <div className="magnifier-lens-glass-sheen" />
-                <div className="magnifier-lens-rim-ring" />
-                <div className="magnifier-lens-reticle" />
-                <div className="magnifier-zoom-badge">
-                  <span className="magnifier-zoom-dot" />
-                  <span>{magnifierZoom.toFixed(1)}×</span>
+                {/* Precision Optical Glass Bezel, Specular Sheen, Micro Reticle & Live Zoom Pill */}
+                <div className="payment-magnifier-bezel">
+                  <div className="magnifier-lens-glass-sheen" />
+                  <div className="magnifier-lens-rim-ring" />
+                  <div className="magnifier-lens-reticle" />
+                  <div className="magnifier-zoom-badge">
+                    <span className="magnifier-zoom-dot" />
+                    <span>{magnifierZoom.toFixed(1)}×</span>
+                  </div>
                 </div>
               </div>
             </div>,

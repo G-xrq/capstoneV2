@@ -6132,7 +6132,7 @@ input:-webkit-autofill:active {
   }
 }
 
-/* ===== OPTICAL TRUE-ZOOM MAGNIFYING LENS (PRECISION GLASS LOUPE) ===== */
+/* ===== OPTICAL TRUE-ZOOM MAGNIFYING LENS (SINGLE-APERTURE 1:1 CLONE) ===== */
 .optical-magnifier-overlay {
   position: fixed !important;
   inset: 0 !important;
@@ -6143,7 +6143,7 @@ input:-webkit-autofill:active {
   z-index: 9999999 !important;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.12s ease, visibility 0.12s ease;
+  transition: opacity 0.1s ease, visibility 0.1s ease;
 }
 
 .optical-magnifier-overlay.is-visible {
@@ -6151,30 +6151,68 @@ input:-webkit-autofill:active {
   visibility: visible;
 }
 
-.optical-magnifier-clip-viewport {
+/* Single circular lens aperture: zero border/padding so origin (0,0) is 100% pixel-exact */
+.magnifier-lens-aperture {
   position: fixed !important;
-  inset: 0 !important;
-  width: 100vw !important;
-  height: 100vh !important;
-  background: rgba(9, 9, 11, 0.92);
+  top: 0 !important;
+  left: 0 !important;
+  width: 256px;
+  height: 256px;
+  border-radius: 50%;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
   pointer-events: none !important;
-  user-select: none !important;
-  will-change: clip-path;
+  will-change: transform;
+  box-shadow:
+    0 0 0 2.5px rgba(9, 9, 11, 0.92),
+    0 0 0 3.5px rgba(255, 255, 255, 0.14),
+    0 22px 54px rgba(0, 0, 0, 0.68);
 }
 
-[data-theme="light"] .optical-magnifier-clip-viewport {
-  background: rgba(244, 244, 245, 0.95);
+[data-theme="light"] .magnifier-lens-aperture {
+  box-shadow:
+    0 0 0 2.5px rgba(255, 255, 255, 0.96),
+    0 0 0 3.5px rgba(0, 0, 0, 0.1),
+    0 20px 50px rgba(0, 0, 0, 0.22);
+}
+
+/* Circular optical clip stage inside the aperture */
+.magnifier-lens-clip-stage {
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: 50%;
+  overflow: hidden !important;
+  background: rgba(9, 9, 11, 0.94);
+  pointer-events: none !important;
+  user-select: none !important;
+  isolation: isolate;
+}
+
+[data-theme="light"] .magnifier-lens-clip-stage {
+  background: rgba(244, 244, 245, 0.96);
 }
 
 .optical-magnifier-scaled-container {
-  position: fixed !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  transform-origin: 0 0 !important;
   pointer-events: none !important;
-  will-change: transform, transform-origin;
+  will-change: transform;
+}
+
+.optical-magnifier-clone-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  pointer-events: none !important;
 }
 
 .optical-magnifier-scaled-card,
 .optical-magnifier-scaled-card * {
-  box-sizing: border-box !important;
   pointer-events: none !important;
   user-select: none !important;
 }
@@ -6193,10 +6231,37 @@ input:-webkit-autofill:active {
   text-rendering: geometricPrecision;
 }
 
-/* Mirror active input focus outline inside the lens using active accent theme */
+/* Mirror active focus states accurately without adding spurious boxes on borderless inputs */
+.optical-magnifier-scaled-card .vc-amount-field.is-magnified-focus-within {
+  border-color: #ededed !important;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="light"] .optical-magnifier-scaled-card .vc-amount-field.is-magnified-focus-within {
+  border-color: #09090b !important;
+  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.08) !important;
+}
+
 .optical-magnifier-scaled-card .is-magnified-focus {
   border-color: var(--ui-accent, #10b981) !important;
   box-shadow: 0 0 0 2px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.28) !important;
+}
+
+/* Mirror live checkout hover states inside the magnifying glass */
+.optical-magnifier-scaled-card .vc-preset-btn.is-magnified-hover:not(.active),
+.optical-magnifier-scaled-card .vc-channel-row.is-magnified-hover:not(.active),
+.optical-magnifier-scaled-card .vc-mode-tab.is-magnified-hover:not(.active),
+.optical-magnifier-scaled-card .vc-donate-close-btn.is-magnified-hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #fafafa !important;
+}
+
+[data-theme="light"] .optical-magnifier-scaled-card .vc-preset-btn.is-magnified-hover:not(.active),
+[data-theme="light"] .optical-magnifier-scaled-card .vc-channel-row.is-magnified-hover:not(.active),
+[data-theme="light"] .optical-magnifier-scaled-card .vc-mode-tab.is-magnified-hover:not(.active),
+[data-theme="light"] .optical-magnifier-scaled-card .vc-donate-close-btn.is-magnified-hover {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
 }
 
 /* Mirror text selection inside magnifying glass with 100% identical typography metrics */
@@ -6221,37 +6286,28 @@ input:-webkit-autofill:active {
 /* Ensure floating dock controls are never rendered inside the lens */
 .optical-magnifier-overlay .magnifier-outside-btn,
 .optical-magnifier-overlay .magnifier-outside-dock,
-.optical-magnifier-clip-viewport .magnifier-outside-btn,
-.optical-magnifier-clip-viewport .magnifier-outside-dock {
+.magnifier-lens-clip-stage .magnifier-outside-btn,
+.magnifier-lens-clip-stage .magnifier-outside-dock {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;
 }
 
-/* Precision Optical Glass Bezel Ring (GPU-composited via translate3d) */
+/* Precision Optical Glass Bezel Overlay (moves as one with the aperture) */
 .payment-magnifier-bezel,
 .payment-magnifier-bezel * {
   pointer-events: none !important;
 }
 
 .payment-magnifier-bezel {
-  position: fixed !important;
-  top: 0 !important;
-  left: 0 !important;
-  width: 256px;
-  height: 256px;
+  position: absolute !important;
+  inset: 0 !important;
   border-radius: 50%;
   border: 1.5px solid rgba(var(--ui-accent-rgb, 16, 185, 129), 0.82);
   box-shadow:
-    0 0 0 2.5px rgba(9, 9, 11, 0.92),
-    0 0 0 3.5px rgba(255, 255, 255, 0.14),
-    0 22px 54px rgba(0, 0, 0, 0.68),
     inset 0 0 0 1px rgba(255, 255, 255, 0.18),
     inset 0 -10px 22px rgba(0, 0, 0, 0.18);
   pointer-events: none !important;
-  transition: width 0.16s ease, height 0.16s ease;
-  animation: none !important;
-  will-change: transform;
   z-index: 10;
   overflow: hidden;
 }
@@ -6259,9 +6315,6 @@ input:-webkit-autofill:active {
 [data-theme="light"] .payment-magnifier-bezel {
   border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.78);
   box-shadow:
-    0 0 0 2.5px rgba(255, 255, 255, 0.96),
-    0 0 0 3.5px rgba(0, 0, 0, 0.1),
-    0 20px 50px rgba(0, 0, 0, 0.22),
     inset 0 0 0 1px rgba(0, 0, 0, 0.06),
     inset 0 -8px 18px rgba(0, 0, 0, 0.05);
 }
