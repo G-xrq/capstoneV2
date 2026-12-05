@@ -26,6 +26,8 @@ import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { useToast } from './context/ToastContext';
 import { useWorkspaceDomTranslator } from './utils/workspaceDomTranslator';
 import { useGlobalModalScrollLock } from './utils/globalModalScrollLock';
+import { useAccentThemeEngine } from './utils/accentThemeEngine';
+import { normalizeAccentTheme } from './data/accentThemes';
 import './App.css';
 import { isLocalhost, API_URL, apiFetch } from './config';
 
@@ -320,6 +322,7 @@ export default function App() {
   const DEFAULT_WORKSPACE_PREFS = {
     experienceMode: 'standard',
     themePreference: null, // null inherits publicTheme until user chooses their own
+    accentTheme: 'emerald',
     language: 'en',
     textSize: 'normal',
     reducedMotion: false,
@@ -361,6 +364,7 @@ export default function App() {
   const sanitizeWorkspacePrefs = (rawObj = {}) => ({
     experienceMode: rawObj.experienceMode === 'simplified' ? 'simplified' : 'standard',
     themePreference: ['light', 'dark', 'system'].includes(rawObj.themePreference) ? rawObj.themePreference : null,
+    accentTheme: normalizeAccentTheme(rawObj.accentTheme),
     language: ['en', 'fil', 'ceb'].includes(rawObj.language) ? rawObj.language : 'en',
     textSize: normalizeTextSize(rawObj.textSize),
     reducedMotion: Boolean(rawObj.reducedMotion),
@@ -397,6 +401,7 @@ export default function App() {
   /* ── Per-User Dashboard Preferences (strictly scoped to the currently logged-in dbUser) ── */
   const [workspacePrefs, setWorkspacePrefs] = useState(() => ({ ...DEFAULT_WORKSPACE_PREFS }));
   const interfaceMode = workspacePrefs.experienceMode;
+  const accentTheme = workspacePrefs.accentTheme || 'emerald';
   const language = workspacePrefs.language;
   const textSize = workspacePrefs.textSize;
   const reducedMotion = workspacePrefs.reducedMotion;
@@ -429,6 +434,7 @@ export default function App() {
   // Global React-safe UI translator for authenticated pages, modals, notifications, dropdowns, and portals
   useWorkspaceDomTranslator(language, isDashboardViewActive);
   useGlobalModalScrollLock();
+  useAccentThemeEngine(accentTheme, isDashboardViewActive);
 
   const runInstantThemeSwitch = (cb) => {
     const css = document.createElement('style');
@@ -548,6 +554,13 @@ export default function App() {
     if (!dbUser) return;
     setWorkspacePrefs(prev => ({ ...prev, textSize: val }));
     persistWorkspacePreferences({ textSize: val });
+  };
+
+  const setAccentTheme = (newAccent) => {
+    const val = normalizeAccentTheme(newAccent);
+    if (!dbUser) return;
+    setWorkspacePrefs(prev => ({ ...prev, accentTheme: val }));
+    persistWorkspacePreferences({ accentTheme: val });
   };
 
   const setLanguage = (newLang) => {
@@ -1152,6 +1165,8 @@ export default function App() {
     theme,
     themeMode,
     setTheme,
+    accentTheme,
+    setAccentTheme,
     textSize,
     setTextSize,
     interfaceMode,
@@ -1260,6 +1275,7 @@ export default function App() {
             className="dashboard-enter-reveal"
             data-dashboard-role={uiRole}
             data-interface-mode={interfaceMode}
+            data-accent-theme={accentTheme}
             data-text-size={textSize}
             data-reduced-motion={String(reducedMotion)}
             data-high-contrast={String(highContrast)}
@@ -1294,6 +1310,8 @@ export default function App() {
               theme={theme}
               themeMode={themeMode}
               setTheme={setTheme}
+              accentTheme={accentTheme}
+              setAccentTheme={setAccentTheme}
               textSize={textSize}
               setTextSize={setTextSize}
               interfaceMode={interfaceMode}

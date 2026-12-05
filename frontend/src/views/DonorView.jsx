@@ -68,7 +68,7 @@ const DbSkeletonCampRow = ({ id }) => (
   </div>
 );
 
-export default function DonorView({ contract, walletAddress, walletAlertBanner, campaigns = [], fetchCampaigns, fetchingCampaigns, currentUser, handleConnectWallet, handleLogout, updateDbWallet, theme = 'default', themeMode, setTheme, textSize, setTextSize, interfaceMode = 'standard', setInterfaceMode, language = 'en', setLanguage, reducedMotion = false, setReducedMotion, highContrast = false, setHighContrast, lowBandwidthMode = false, setLowBandwidthMode, onOpenNgoProfile, onActiveTabChange }) {
+export default function DonorView({ contract, walletAddress, walletAlertBanner, campaigns = [], fetchCampaigns, fetchingCampaigns, currentUser, handleConnectWallet, handleLogout, updateDbWallet, theme = 'default', themeMode, setTheme, accentTheme = 'emerald', setAccentTheme, textSize, setTextSize, interfaceMode = 'standard', setInterfaceMode, language = 'en', setLanguage, reducedMotion = false, setReducedMotion, highContrast = false, setHighContrast, lowBandwidthMode = false, setLowBandwidthMode, onOpenNgoProfile, onActiveTabChange }) {
   const { showSuccess } = useToast();
   const wt = useMemo(() => getWorkspaceStrings(language), [language]);
   const [loadedThumbs, setLoadedThumbs] = useState({});
@@ -3338,6 +3338,8 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                 theme={theme}
                 themeMode={themeMode}
                 setTheme={setTheme}
+                accentTheme={accentTheme}
+                setAccentTheme={setAccentTheme}
                 textSize={textSize}
                 setTextSize={setTextSize}
                 interfaceMode={interfaceMode}

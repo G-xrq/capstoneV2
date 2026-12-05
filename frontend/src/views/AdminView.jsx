@@ -317,6 +317,8 @@ export default function AdminView({
   updateDbWallet,
   theme = 'dark',
   setTheme,
+  accentTheme = 'emerald',
+  setAccentTheme,
   textSize,
   setTextSize,
   onOpenNgoProfile,
@@ -4950,6 +4952,8 @@ export default function AdminView({
                 walletAddress={walletAddress}
                 theme={theme}
                 setTheme={setTheme}
+                accentTheme={accentTheme}
+                setAccentTheme={setAccentTheme}
                 textSize={textSize}
                 setTextSize={setTextSize}
               />

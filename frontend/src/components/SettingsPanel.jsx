@@ -14,6 +14,7 @@ import { autoCropQrScreenshot, extractQrVoucherText } from '../utils/qrCropper';
 import SmartQrUploadModal from './SmartQrUploadModal';
 import OtpPinBoxes from './OtpPinBoxes';
 import { getWorkspaceStrings } from '../data/workspaceTranslations';
+import { ACCENT_THEMES, normalizeAccentTheme } from '../data/accentThemes';
 
 import { API_URL } from '../config';
 import { notifyLocalMutation } from '../utils/realtimeSync';
@@ -29,6 +30,8 @@ export default function SettingsPanel({
   theme,
   themeMode,
   setTheme,
+  accentTheme = 'emerald',
+  setAccentTheme,
   textSize,
   setTextSize,
   interfaceMode = 'standard',
@@ -50,6 +53,7 @@ export default function SettingsPanel({
   const { showSuccess, showError } = useToast();
   const wt = getWorkspaceStrings(language);
   const activeThemeChoice = themeMode || theme || 'dark';
+  const activeAccentTheme = normalizeAccentTheme(accentTheme);
   const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'qr_library' | 'wallet' | 'preferences' | 'security'
 
   // ── Reusable NGO Payment QR Code Library Studio State ──
@@ -2371,6 +2375,62 @@ export default function SettingsPanel({
                         </div>
                         <span className={`vs-radio-dot ${isActive ? 'is-on' : ''}`} />
                       </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Section A2: Accent Color Theme Picker */}
+            <div className="vs-section-block">
+              <div className="vs-section-label-row">
+                <div>
+                  <div className="vs-section-label">Accent Color</div>
+                  <div className="vs-section-hint">
+                    Customize the highlight color used for icons, active indicators, badges, switches, and focus rings.
+                  </div>
+                </div>
+              </div>
+
+              <div className="vs-accent-grid" role="radiogroup" aria-label="Accent color theme">
+                {ACCENT_THEMES.map((pal) => {
+                  const isActive = activeAccentTheme === pal.id;
+                  return (
+                    <button
+                      key={pal.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isActive}
+                      className={`vs-accent-tile ${isActive ? 'active' : ''}`}
+                      style={{
+                        '--swatch-primary': pal.primary,
+                        '--swatch-light': pal.light,
+                        '--swatch-rgb': pal.rgb
+                      }}
+                      onClick={() => {
+                        if (setAccentTheme) setAccentTheme(pal.id);
+                        showSuccess(`${pal.name} accent theme applied.`, 'Accent Color Updated');
+                      }}
+                    >
+                      <span
+                        className="vs-accent-swatch"
+                        data-accent-static="true"
+                        aria-hidden="true"
+                        style={{
+                          background: pal.primary,
+                          boxShadow: `0 0 0 3px rgba(${pal.rgb}, 0.22)`
+                        }}
+                      >
+                        {isActive && (
+                          <span className="material-symbols-outlined vs-accent-swatch-check" data-accent-static="true">
+                            check
+                          </span>
+                        )}
+                      </span>
+                      <span className="vs-accent-copy">
+                        <span className="vs-accent-name">{pal.name}</span>
+                        <span className="vs-accent-desc">{pal.desc}</span>
+                      </span>
                     </button>
                   );
                 })}

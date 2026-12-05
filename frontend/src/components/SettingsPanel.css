@@ -4598,3 +4598,104 @@
 .vs-pwd-callout.is-valid .vs-pwd-callout-icon {
   color: #10b981;
 }
+
+/* ── Accent Color Theme Picker Grid (Settings -> Preferences) ── */
+.vs-accent-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vs-accent-tile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  color: #09090b;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+[data-theme="dark"] .vs-accent-tile {
+  background: #0b0b0d;
+  border-color: #242428;
+  color: #f4f4f5;
+}
+
+.vs-accent-tile:hover {
+  border-color: #a1a1aa;
+  background: #fafafa;
+}
+
+[data-theme="dark"] .vs-accent-tile:hover {
+  border-color: #3f3f46;
+  background: #121215;
+}
+
+.vs-accent-tile.active {
+  border-color: var(--swatch-primary, #10b981);
+  background: rgba(var(--swatch-rgb, 16, 185, 129), 0.07);
+  box-shadow: 0 0 0 1px rgba(var(--swatch-rgb, 16, 185, 129), 0.25);
+}
+
+[data-theme="dark"] .vs-accent-tile.active {
+  border-color: var(--swatch-primary, #10b981);
+  background: rgba(var(--swatch-rgb, 16, 185, 129), 0.10);
+}
+
+.vs-accent-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vs-accent-swatch-check {
+  font-size: 14px !important;
+  font-weight: 800;
+  color: #ffffff !important;
+}
+
+.vs-accent-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.vs-accent-name {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vs-accent-desc {
+  font-size: 0.69rem;
+  color: #71717a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 720px) {
+  .vs-accent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 460px) {
+  .vs-accent-grid {
+    grid-template-columns: 1fr;
+  }
+}

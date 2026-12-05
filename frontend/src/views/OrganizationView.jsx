@@ -94,6 +94,8 @@ export default function OrganizationView({
   theme,
   themeMode,
   setTheme,
+  accentTheme = 'emerald',
+  setAccentTheme,
   textSize,
   setTextSize,
   interfaceMode = 'standard',
@@ -8480,6 +8482,8 @@ export default function OrganizationView({
               theme={theme}
               themeMode={themeMode}
               setTheme={setTheme}
+              accentTheme={accentTheme}
+              setAccentTheme={setAccentTheme}
               textSize={textSize}
               setTextSize={setTextSize}
               interfaceMode={interfaceMode}
