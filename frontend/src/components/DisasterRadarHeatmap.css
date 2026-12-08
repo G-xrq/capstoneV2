@@ -9033,13 +9033,12 @@ path.leaflet-interactive:active,
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
-/* Integrated Rain Radar Timeline Rail (Docked inside the top of the same glass surface) */
+/* Integrated Multi-Day 60 FPS Rain Radar Timeline Rail (Docked inside the top of the same glass surface) */
 .bbdrts-radar-command .radar-dock-timeline-rail {
-  height: 36px;
-  padding: 0 12px 0 8px;
+  padding: 7px 11px 8px;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.025);
   color: #ededed;
@@ -9051,10 +9050,118 @@ path.leaflet-interactive:active,
   color: #09090b;
 }
 
+.bbdrts-radar-command .radar-timeline-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bbdrts-radar-command .radar-day-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bbdrts-radar-command .radar-day-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.bbdrts-radar-command .radar-day-tab {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #8e8e98;
+  font-size: 0.64rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.bbdrts-radar-command .radar-day-tab:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f4f4f5;
+}
+
+.bbdrts-radar-command .radar-day-tab.is-active {
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.16);
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.42);
+  color: var(--ui-accent-light, var(--ui-accent, #34d399));
+}
+
+[data-theme="light"] .bbdrts-radar-command .radar-day-tab {
+  color: #71717a;
+}
+
+[data-theme="light"] .bbdrts-radar-command .radar-day-tab:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #09090b;
+}
+
+[data-theme="light"] .bbdrts-radar-command .radar-day-tab.is-active {
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.12);
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.4);
+  color: var(--ui-accent-text-light, var(--ui-accent, #059669));
+}
+
+.bbdrts-radar-command .radar-timeline-clock-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bbdrts-radar-command .radar-playback-datetime {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.67rem;
+  font-weight: 700;
+  width: 112px;
+  flex-shrink: 0;
+  text-align: right;
+  white-space: nowrap;
+  color: #f4f4f5;
+}
+
+[data-theme="light"] .bbdrts-radar-command .radar-playback-datetime {
+  color: #09090b;
+}
+
+.bbdrts-radar-command .radar-timeline-scrub-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 24px;
+}
+
 .bbdrts-radar-command .radar-dock-timeline-rail .radar-scrubber-wrap {
   flex: 1 1 auto;
   width: auto;
-  min-width: 84px;
+  min-width: 120px;
+}
+
+.bbdrts-radar-command .radar-scrubber-day-tick {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 1px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.2);
+  pointer-events: none;
+  z-index: 1;
+}
+
+[data-theme="light"] .bbdrts-radar-command .radar-scrubber-day-tick {
+  background: rgba(0, 0, 0, 0.18);
 }
 
 /* Main Unified Control Strip */
