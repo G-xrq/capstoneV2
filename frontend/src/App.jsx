@@ -886,6 +886,16 @@ export default function App() {
     });
 
     try {
+      // Terminate server-side active session so signed-out sessions never linger in Active Sessions
+      const activeToken = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
+      if (activeToken) {
+        fetch(`${API_URL}/api/auth/logout`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${activeToken}` },
+          keepalive: true
+        }).catch(() => {});
+      }
+
       // ── Stage 1: Closing active session (~280ms) ──
       await new Promise(r => setTimeout(r, 280));
 

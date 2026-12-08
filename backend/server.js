@@ -297,12 +297,49 @@ function detectClientDeviceInfo(req) {
   return { os, browser, deviceType, ip, location, dateTime, deviceKey };
 }
 
+// ── Active Session Lifecycle Helper (24h JWT TTL + Same-Device Deduplication) ──
+const ACTIVE_SESSION_TTL_MS = 24 * 60 * 60 * 1000; // Matches JWT expiresIn: '24h'
+
+function sanitizeActiveSessions(rawSessions, currentSessionId = null) {
+  if (!Array.isArray(rawSessions)) return [];
+  const now = Date.now();
+  const seenDeviceKeys = new Set();
+  const cleaned = [];
+
+  // Sort current session first, then newest activity first
+  const sorted = [...rawSessions].sort((a, b) => {
+    if (currentSessionId && a?.sessionId === currentSessionId) return -1;
+    if (currentSessionId && b?.sessionId === currentSessionId) return 1;
+    return (b?.lastActiveAt || b?.createdAt || 0) - (a?.lastActiveAt || a?.createdAt || 0);
+  });
+
+  for (const s of sorted) {
+    if (!s || !s.sessionId) continue;
+    const isCurrent = Boolean(currentSessionId && s.sessionId === currentSessionId);
+    const createdTs = Number(s.createdAt || s.lastActiveAt || 0);
+    // Drop sessions whose 24h JWT has already expired
+    if (!isCurrent && (!createdTs || now - createdTs > ACTIVE_SESSION_TTL_MS)) {
+      continue;
+    }
+    // Collapse stale duplicate rows from the exact same device fingerprint (OS + Browser + Device)
+    const dedupeKey = s.deviceKey || `${s.os || ''}|${s.browser || ''}|${s.deviceType || ''}`;
+    if (dedupeKey && seenDeviceKeys.has(dedupeKey)) {
+      continue;
+    }
+    if (dedupeKey) seenDeviceKeys.add(dedupeKey);
+    cleaned.push(s);
+    if (cleaned.length >= 10) break;
+  }
+
+  return cleaned;
+}
+
 // ── Active Session Registration & New Device Telemetry ──────
 async function registerActiveSessionAndDevice(req, user, role, idCol, sessionId) {
   const deviceInfo = detectClientDeviceInfo(req);
   const tableName = getRoleTable(role);
 
-  // 1. Session tracking
+  // 1. Session tracking (prune expired 24h JWTs & replace prior session on the same device/browser)
   let activeSessions = [];
   try {
     if (user.Active_Sessions_Json) {
@@ -313,11 +350,16 @@ async function registerActiveSessionAndDevice(req, user, role, idCol, sessionId)
     activeSessions = [];
   }
 
-  // Filter out expired sessions (> 30 days old)
-  const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
-  activeSessions = activeSessions.filter(s => Date.now() - (s.lastActiveAt || s.createdAt || 0) < THIRTY_DAYS);
+  const now = Date.now();
+  activeSessions = activeSessions.filter(
+    (s) =>
+      s &&
+      s.sessionId &&
+      s.deviceKey !== deviceInfo.deviceKey &&
+      now - (s.createdAt || s.lastActiveAt || 0) <= ACTIVE_SESSION_TTL_MS
+  );
 
-  // Add new session
+  // Add fresh session for this device at the top
   activeSessions.unshift({
     sessionId,
     deviceKey: deviceInfo.deviceKey,
@@ -326,11 +368,11 @@ async function registerActiveSessionAndDevice(req, user, role, idCol, sessionId)
     deviceType: deviceInfo.deviceType,
     ip: deviceInfo.ip,
     location: deviceInfo.location,
-    createdAt: Date.now(),
-    lastActiveAt: Date.now()
+    createdAt: now,
+    lastActiveAt: now
   });
 
-  // Limit to 10 most recent sessions
+  // Limit to 10 most recent distinct-device sessions
   if (activeSessions.length > 10) activeSessions = activeSessions.slice(0, 10);
 
   // 2. Known devices & New Device Alert
@@ -2416,7 +2458,7 @@ app.get('/api/auth/2fa/status', authenticateToken, async (req, res) => {
 
 // ── Feature 5: Active Session Management Endpoints ──────────
 
-// List Active Sessions
+// List Active Sessions (prunes expired >24h JWT sessions & stale same-device duplicates)
 app.get('/api/auth/sessions', authenticateToken, async (req, res) => {
   const tableName = getRoleTable(req.user.role);
   const idCol = getRoleIDColumn(req.user.role);
@@ -2425,23 +2467,65 @@ app.get('/api/auth/sessions', authenticateToken, async (req, res) => {
     const [rows] = await db.query(`SELECT Active_Sessions_Json FROM ${tableName} WHERE ${idCol} = ?`, [req.user.id]);
     if (rows.length === 0) return res.status(404).json({ error: 'User record not found.' });
 
-    let sessions = [];
+    let rawSessions = [];
     try {
       if (rows[0].Active_Sessions_Json) {
-        sessions = JSON.parse(rows[0].Active_Sessions_Json);
-        if (!Array.isArray(sessions)) sessions = [];
+        rawSessions = JSON.parse(rows[0].Active_Sessions_Json);
+        if (!Array.isArray(rawSessions)) rawSessions = [];
       }
     } catch (_) {
-      sessions = [];
+      rawSessions = [];
     }
 
     const currentSessionId = req.user.sessionId;
-    const formatted = sessions.map(s => ({
+    const cleaned = sanitizeActiveSessions(rawSessions, currentSessionId);
+
+    // Persist cleanup back to DB if expired/duplicate ghosts were removed
+    if (cleaned.length !== rawSessions.length) {
+      db.query(`UPDATE ${tableName} SET Active_Sessions_Json = ? WHERE ${idCol} = ?`, [
+        JSON.stringify(cleaned),
+        req.user.id
+      ]).catch(() => {});
+    }
+
+    const formatted = cleaned.map((s) => ({
       ...s,
       isCurrent: s.sessionId === currentSessionId
     }));
 
     res.json({ sessions: formatted });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Explicit Logout — Immediately removes the current session from Active_Sessions_Json
+app.post('/api/auth/logout', authenticateToken, async (req, res) => {
+  const tableName = getRoleTable(req.user.role);
+  const idCol = getRoleIDColumn(req.user.role);
+  const currentSessionId = req.user.sessionId;
+
+  if (!currentSessionId) {
+    return res.json({ success: true });
+  }
+
+  try {
+    const [rows] = await db.query(`SELECT Active_Sessions_Json FROM ${tableName} WHERE ${idCol} = ?`, [req.user.id]);
+    if (rows.length > 0 && rows[0].Active_Sessions_Json) {
+      let sessions = [];
+      try {
+        sessions = JSON.parse(rows[0].Active_Sessions_Json);
+        if (!Array.isArray(sessions)) sessions = [];
+      } catch (_) {
+        sessions = [];
+      }
+      const nextSessions = sessions.filter((s) => s && s.sessionId !== currentSessionId);
+      await db.query(`UPDATE ${tableName} SET Active_Sessions_Json = ? WHERE ${idCol} = ?`, [
+        JSON.stringify(nextSessions),
+        req.user.id
+      ]);
+    }
+    res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

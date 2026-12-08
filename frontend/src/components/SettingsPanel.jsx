@@ -3062,7 +3062,11 @@ export default function SettingsPanel({
                           )}
                         </div>
                         <div className="vs-session-meta">
-                          <span>{session.location || 'Regional Station'}</span>
+                          <span>
+                            {String(session.location || 'Regional Station')
+                              .replace(/\s*\(IP:\s*[^)]+\)\s*/gi, '')
+                              .trim() || 'Philippines'}
+                          </span>
                           <span>·</span>
                           <span className="vs-id-code">{session.ip || '127.0.0.1'}</span>
                           <span>·</span>
