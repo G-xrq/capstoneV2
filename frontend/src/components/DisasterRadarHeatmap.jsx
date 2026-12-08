@@ -4721,6 +4721,12 @@ function DisasterRadarHeatmapInner({
       const firstPinPhoto = Array.isArray(pinDisasterPhotos) && pinDisasterPhotos.length > 0 ? pinDisasterPhotos[0] : null;
       const pinPhotoCount = Array.isArray(pinDisasterPhotos) ? pinDisasterPhotos.length : 0;
 
+      const fullLocationText = subLocation && !subLocation.toLowerCase().includes((focusedProvince || '').toLowerCase())
+        ? `${subLocation}, ${focusedProvince}`
+        : (subLocation || camp.locationRegion || focusedProvince || 'Philippines');
+      const isConcludedPin = String(camp.status || '').toLowerCase() === 'concluded' || camp.is_active === false || camp.isActive === false;
+      const orgLabel = camp.orgName || 'Verified NGO';
+
       const pinHtml = `
         <div class="exact-campaign-tactical-pin ${isThisBeaconSelected ? 'is-beacon-selected' : ''} ${isOtherBeaconSelected ? 'is-beacon-dimmed' : ''}" style="--pin-color: ${catMeta.color}; --glow-color: ${catMeta.glowColor}; animation-delay: ${idx * 90}ms;">
           <!-- Visual Beacon Head, Stem, and Reticle (Scales dynamically on zoom in) -->
@@ -4740,18 +4746,18 @@ function DisasterRadarHeatmapInner({
             <div class="pin-anchor-dot" style="background: ${catMeta.color};"></div>
           </div>
           
-          <!-- Mission HUD Card (Clean, Spacious, Essential Info Only) -->
+          <!-- Mission HUD Card (Editorial Hierarchy, Zero Box Clutter) -->
           <div class="pin-tactical-hud-card">
             <div class="hud-expanded-view">
-              <!-- Header: Category Badge & Live Status -->
+              <!-- Eyebrow: Minimal Category + Status -->
               <div class="hud-exp-header">
-                <div class="hud-exp-cat" style="background: ${catMeta.color}18; color: ${catMeta.color}; border: 1px solid ${catMeta.color}55;">
-                  <span class="material-symbols-outlined" style="font-size: 14px; color: ${catMeta.color};">${catMeta.icon}</span>
+                <div class="hud-exp-cat" style="color: ${catMeta.color};">
+                  <span class="material-symbols-outlined" style="font-size: 13px; color: ${catMeta.color};">${catMeta.icon}</span>
                   <span>${catMeta.shortLabel}</span>
                 </div>
-                <div class="hud-exp-badge">
+                <div class="hud-exp-badge${isConcludedPin ? ' is-concluded' : ''}">
                   <span class="hud-status-pulse-dot"></span>
-                  <span>ACTIVE</span>
+                  <span>${isConcludedPin ? 'Concluded' : 'Active'}</span>
                 </div>
               </div>
 
@@ -4768,36 +4774,35 @@ function DisasterRadarHeatmapInner({
               <!-- Campaign Title -->
               <div class="hud-exp-title" title="${rawTitle}">${rawTitle}</div>
 
-              <!-- Location & Verified Trust Pill -->
-              <div class="hud-exp-meta-row">
-                <div class="hud-exp-location" title="${subLocation && !subLocation.toLowerCase().includes((focusedProvince || '').toLowerCase()) ? `${subLocation}, ${focusedProvince}` : (subLocation || camp.locationRegion || focusedProvince)}">
-                  <span class="material-symbols-outlined" style="font-size: 13px; color: var(--text-muted, #737373);">location_on</span>
-                  <span>${subLocation && !subLocation.toLowerCase().includes((focusedProvince || '').toLowerCase()) ? `${subLocation}, ${focusedProvince}` : (subLocation || camp.locationRegion || focusedProvince)}</span>
+              <!-- Clean 2-Line Metadata Stack (Zero Mid-Word Clipping) -->
+              <div class="hud-exp-meta-stack">
+                <div class="hud-trust-inline" title="${orgLabel}">
+                  <span class="material-symbols-outlined hud-trust-ico">verified</span>
+                  <span class="hud-meta-ellipsis">${orgLabel}</span>
                 </div>
-                <div class="hud-trust-pill" title="${camp.orgName || 'Verified NGO'}">
-                  <span class="material-symbols-outlined" style="font-size: 12px;">verified</span>
-                  <span>${camp.orgName || 'Verified NGO'}</span>
+                <div class="hud-exp-location" title="${fullLocationText}">
+                  <span class="material-symbols-outlined hud-loc-ico">location_on</span>
+                  <span class="hud-meta-ellipsis">${fullLocationText}</span>
                 </div>
               </div>
 
-              <!-- Funding Progress & Amounts (PHP Primary) -->
+              <!-- Streamlined Funding Progress (Hairline Separated, No Box-in-Box) -->
               <div class="hud-exp-funding-box">
                 <div class="hud-exp-stats">
                   <div class="hud-raised-group">
                     <span class="hud-exp-raised">₱${Number(raisedPhp).toLocaleString('en-US')}</span>
-                    <span class="hud-exp-pct-tag">${pct}%</span>
+                    <span class="hud-exp-goal">of ₱${Number(targetPhp).toLocaleString('en-US')}</span>
                   </div>
-                  <span class="hud-exp-goal">Goal: ₱${Number(targetPhp).toLocaleString('en-US')}</span>
+                  <span class="hud-exp-pct-tag">${pct}%</span>
                 </div>
                 <div class="hud-exp-prog-track">
-                  <div class="hud-exp-prog-fill" style="width: ${pct}%; background: linear-gradient(90deg, ${catMeta.color}, #10b981);"></div>
+                  <div class="hud-exp-prog-fill" style="width: ${Math.max(pct, pct > 0 ? 3 : 0)}%; background: ${catMeta.color};"></div>
                 </div>
               </div>
 
-              <!-- Primary Action Button -->
+              <!-- Crisp Borderless Primary Action -->
               <div class="hud-exp-btn-wrap">
                 <button type="button" class="hud-campaign-redirect-btn" data-campaign-id="${camp.id || ''}" data-campaign-title="${encodeURIComponent(rawTitle)}">
-                  <span class="material-symbols-outlined" style="font-size: 15px;">explore</span>
                   <span>View Campaign Details</span>
                   <span class="material-symbols-outlined hud-btn-arrow" style="font-size: 15px;">arrow_forward</span>
                 </button>
