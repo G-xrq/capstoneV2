@@ -1729,7 +1729,7 @@ function DisasterRadarHeatmapInner({
   onSelectCampaign,
   className = '',
   title = 'Philippine Disaster Relief Radar Heatmap',
-  height = 'min(620px, calc(100dvh - 170px))',
+  height = '620px',
   allowFullscreen = true,
   theme: propTheme,
   defaultLayer = 'terrain',
@@ -5363,7 +5363,7 @@ function DisasterRadarHeatmapInner({
         {/* ── Viewport ── */}
         <div
           className={`radar-map-viewport ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${focusedProvince ? 'has-focused-province' : ''} ${selectedBeaconCampaign ? 'has-selected-beacon' : ''}`}
-          style={isFullscreen ? undefined : { height }}
+          style={isFullscreen ? undefined : { '--radar-preferred-height': height }}
           onClick={() => {
             if (isLayersOpen) setIsLayersOpen(false);
             if (isLegendExpanded) setIsLegendExpanded(false);

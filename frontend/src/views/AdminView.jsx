@@ -4414,7 +4414,7 @@ export default function AdminView({
               )}
 
               {campaignsSubTab === 'radar' && (
-            <div className="rr-page fade-in">
+            <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
               {/* Institutional Header Bar */}
               <div className="admin-page-header">
@@ -4433,6 +4433,7 @@ export default function AdminView({
               <div className="vercel-admin-card" style={{ overflow: 'hidden' }}>
                 <DisasterRadarHeatmap
                   campaigns={campaigns}
+                  className="radar-portal-fit"
                   onSelectCampaign={() => setCampaignsSubTab('campaigns')}
                   theme={theme}
                 />

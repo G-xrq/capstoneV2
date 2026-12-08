@@ -5,6 +5,8 @@
 
 .bbdrts-radar-command {
   position: relative;
+  display: flex;
+  flex-direction: column;
   background-color: var(--bg-card, #222222);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
   border-radius: var(--radius-lg, 16px);
@@ -674,10 +676,33 @@
 .radar-map-viewport {
   position: relative;
   width: 100%;
+  height: min(var(--radar-preferred-height, 620px), calc(100dvh - 176px));
+  min-height: 360px;
   overflow: hidden;
   background-color: var(--bg-base, #111111);
   container-type: inline-size;
   container-name: radar-map;
+}
+
+/* Fit the entire map card (top command bar + map + bottom dock) inside the portal viewport without vertical scroll gymnastics */
+@media (min-width: 769px) {
+  .ref-main-content:has(> .rr-page) {
+    padding-bottom: 20px;
+  }
+
+  .rr-page > .bbdrts-radar-command:not(.radar-command-fullscreen),
+  .bbdrts-radar-command.radar-portal-fit:not(.radar-command-fullscreen) {
+    height: clamp(440px, calc(100dvh - 216px), 780px);
+    max-height: calc(100dvh - 84px);
+    margin-bottom: 0;
+  }
+
+  .rr-page > .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-map-viewport,
+  .bbdrts-radar-command.radar-portal-fit:not(.radar-command-fullscreen) .radar-map-viewport {
+    flex: 1 1 0%;
+    height: auto !important;
+    min-height: 320px;
+  }
 }
 
 .radar-map-viewport.is-plain-white-mode,
@@ -8544,7 +8569,7 @@ path.leaflet-interactive:active,
   }
 }
 
-@container radar-bar (max-width: 1080px) {
+@container radar-bar (max-width: 1120px) {
   .bbdrts-radar-command .radar-bar-left {
     flex: 1 1 100%;
     width: 100%;
@@ -8572,32 +8597,6 @@ path.leaflet-interactive:active,
 
   .bbdrts-radar-command .radar-bar-right .radar-telemetry-pill {
     margin-left: auto;
-  }
-}
-
-/* Inside portal .rr-page (where duplicate "Relief Map LIVE" badge is hidden), keep command bar on 1 slim row down to 900px */
-@container radar-bar (min-width: 901px) and (max-width: 1080px) {
-  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-bar-left {
-    flex: 1 1 auto;
-    width: auto;
-  }
-
-  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-bar-search {
-    margin-left: 0;
-    flex: 1 1 115px;
-    min-width: 100px;
-    max-width: 185px;
-  }
-
-  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-bar-right {
-    flex: 0 0 auto;
-    width: auto;
-    padding-top: 0;
-    border-top: none;
-  }
-
-  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-bar-right .radar-telemetry-pill {
-    margin-left: 0;
   }
 }
 
