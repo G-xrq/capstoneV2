@@ -7657,6 +7657,18 @@ path.leaflet-interactive:active,
   filter: saturate(1.18);
 }
 
+.bbdrts-radar-command .radar-rain-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  filter: blur(2.6px) saturate(1.2);
+  opacity: 0.76;
+  will-change: transform;
+}
+
 .bbdrts-radar-command .radar-wind-canvas {
   position: absolute;
   top: 0;
