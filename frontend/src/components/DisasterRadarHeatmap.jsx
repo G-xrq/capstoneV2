@@ -1729,7 +1729,7 @@ function DisasterRadarHeatmapInner({
   onSelectCampaign,
   className = '',
   title = 'Philippine Disaster Relief Radar Heatmap',
-  height = '620px',
+  height = 'min(620px, calc(100dvh - 170px))',
   allowFullscreen = true,
   theme: propTheme,
   defaultLayer = 'terrain',
