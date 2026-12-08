@@ -2559,6 +2559,10 @@
   min-width: 0;
 }
 
+.vs-card:has(.pwd-req-popover) {
+  overflow: visible;
+}
+
 [data-theme="dark"] .vs-card {
   background: #0a0a0a;
   border-color: #262626;

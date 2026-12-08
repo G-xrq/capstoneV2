@@ -538,12 +538,12 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
         setError('Please review and check the agreement box for the User Agreement, Terms of Service, and Privacy Policy (RA 10173).');
         return;
       }
-      if (password !== confirmPassword) {
-        setError('Passwords do not match. Please verify your password confirmation.');
+      if (metRequirementsCount < 5) {
+        setError('Password must meet all 5 requirements: 8+ characters, uppercase (A–Z), lowercase (a–z), number (0–9), and special symbol (@$!%*?).');
         return;
       }
-      if (password.length < 6) {
-        setError('Password must be at least 6 characters long.');
+      if (password !== confirmPassword) {
+        setError('Passwords do not match. Please verify your password confirmation.');
         return;
       }
 
@@ -970,13 +970,18 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
     e.preventDefault();
     setResetError('');
 
-    if (resetNewPassword !== resetConfirmPassword) {
-      setResetError('New passwords do not match.');
+    if (!resetNewPassword) {
+      setResetError('Please enter a new password.');
       return;
     }
 
-    if (resetNewPassword.length < 6) {
-      setResetError('New password must be at least 6 characters long.');
+    if (resetMetRequirementsCount < 5) {
+      setResetError('New password must meet all 5 requirements: 8+ characters, uppercase (A–Z), lowercase (a–z), number (0–9), and special symbol (@$!%*?).');
+      return;
+    }
+
+    if (resetNewPassword !== resetConfirmPassword) {
+      setResetError('New passwords do not match.');
       return;
     }
 
@@ -1020,13 +1025,18 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
     e.preventDefault();
     setSecureError('');
 
-    if (secureNewPassword !== secureConfirmPassword) {
-      setSecureError('New passwords do not match.');
+    if (!secureNewPassword) {
+      setSecureError('Please enter a new password.');
       return;
     }
 
-    if (secureNewPassword.length < 6) {
-      setSecureError('New password must be at least 6 characters long.');
+    if (secureMetRequirementsCount < 5) {
+      setSecureError('New password must meet all 5 requirements: 8+ characters, uppercase (A–Z), lowercase (a–z), number (0–9), and special symbol (@$!%*?).');
+      return;
+    }
+
+    if (secureNewPassword !== secureConfirmPassword) {
+      setSecureError('New passwords do not match.');
       return;
     }
 

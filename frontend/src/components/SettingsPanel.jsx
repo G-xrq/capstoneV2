@@ -2846,6 +2846,8 @@ export default function SettingsPanel({
                         onChange={(e) => setNewPassword(e.target.value)}
                         onFocus={() => setNewPasswordFocused(true)}
                         onBlur={() => setNewPasswordFocused(false)}
+                        required
+                        minLength={8}
                         autoComplete="new-password"
                         aria-describedby={newPasswordFocused ? 'settings-pwd-requirements-panel' : undefined}
                       />

@@ -754,6 +754,25 @@ async function checkMaintenanceGuard(scopeKey, user = null) {
 const registrationOtps = new Map();
 
 // ── Routes: Registration Step 1 (Request Email Verification Code) ──
+// Strict 5-rule password policy enforced across registration, forgot-password reset, secure-account, and Settings change-password
+function validateStrictPasswordPolicy(rawPassword) {
+  const pwd = typeof rawPassword === 'string' ? rawPassword : '';
+  const missing = [];
+  if (pwd.length < 8) missing.push('at least 8 characters');
+  if (!/[A-Z]/.test(pwd)) missing.push('an uppercase letter');
+  if (!/[a-z]/.test(pwd)) missing.push('a lowercase letter');
+  if (!/\d/.test(pwd)) missing.push('a number');
+  if (!/[!@#$%^&*(),.?":{}|<>]/.test(pwd)) missing.push('a special symbol (@$!%*?)');
+
+  if (missing.length > 0) {
+    return {
+      valid: false,
+      error: `Password must include ${missing.join(', ')}.`
+    };
+  }
+  return { valid: true };
+}
+
 app.post('/api/auth/register-request', rateLimiter(10, 15 * 60 * 1000), async (req, res) => {
   const { name, email, password, role } = req.body;
 
@@ -761,8 +780,9 @@ app.post('/api/auth/register-request', rateLimiter(10, 15 * 60 * 1000), async (r
     return res.status(400).json({ error: 'Please provide full name, email, and password.' });
   }
 
-  if (password.length < 6) {
-    return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+  const pwdPolicy = validateStrictPasswordPolicy(password);
+  if (!pwdPolicy.valid) {
+    return res.status(400).json({ error: pwdPolicy.error });
   }
 
   const targetEmail = email.trim().toLowerCase();
@@ -1027,6 +1047,11 @@ app.post('/api/auth/register', rateLimiter(15, 15 * 60 * 1000), async (req, res)
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Please provide all required fields.' });
+  }
+
+  const pwdPolicy = validateStrictPasswordPolicy(password);
+  if (!pwdPolicy.valid) {
+    return res.status(400).json({ error: pwdPolicy.error });
   }
 
   const validRoles = ['donor', 'organization', 'admin'];
@@ -1907,8 +1932,9 @@ app.post('/api/auth/reset-password', rateLimiter(10, 15 * 60 * 1000), async (req
     });
   }
 
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+  const pwdPolicy = validateStrictPasswordPolicy(newPassword);
+  if (!pwdPolicy.valid) {
+    return res.status(400).json({ error: pwdPolicy.error });
   }
 
   let record = passwordResetTokens.get(token);
@@ -1980,8 +2006,9 @@ app.post('/api/auth/secure-account', rateLimiter(10, 15 * 60 * 1000), async (req
     return res.status(400).json({ error: 'Please provide email, security token, and your new password.' });
   }
 
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+  const pwdPolicy = validateStrictPasswordPolicy(newPassword);
+  if (!pwdPolicy.valid) {
+    return res.status(400).json({ error: pwdPolicy.error });
   }
 
   const cleanEmail = email.trim().toLowerCase();
@@ -2102,8 +2129,9 @@ app.post('/api/auth/change-password', authenticateToken, async (req, res) => {
   if (!currentPassword || !newPassword) {
     return res.status(400).json({ error: 'Please provide both your current and new password.' });
   }
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+  const pwdPolicy = validateStrictPasswordPolicy(newPassword);
+  if (!pwdPolicy.valid) {
+    return res.status(400).json({ error: pwdPolicy.error });
   }
 
   const tableName = getRoleTable(req.user.role);
