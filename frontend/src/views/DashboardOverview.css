@@ -5559,15 +5559,6 @@
 }
 
 /* ── 3. Scoped Campaign Card Vercel Geist Polish (Explore Campaigns) ── */
-.ec-campaigns-stage .campaigns-grid:has(.campaign-card:not(.campaign-skeleton-card):hover) .campaign-card:not(:hover),
-.ec-campaigns-stage .campaigns-list:has(.campaign-card:not(.campaign-skeleton-card):hover) .campaign-card:not(:hover),
-.ec-campaigns-stage .campaigns-grid:has(.telemetry-dropdown-active) .campaign-card:not(.telemetry-dropdown-active),
-.ec-campaigns-stage .campaigns-list:has(.telemetry-dropdown-active) .campaign-card:not(.telemetry-dropdown-active) {
-  opacity: 1 !important;
-  filter: none !important;
-  transform: none !important;
-}
-
 [data-theme="dark"] .ec-campaigns-stage .campaign-card {
   background: #0a0a0a;
   border-color: #262626;
@@ -6032,25 +6023,13 @@
   user-select: none;
 }
 
-/* Disable jarring sibling blur globally on campaign listings */
-.campaigns-grid:has(.campaign-card:not(.campaign-skeleton-card):hover) .campaign-card:not(:hover),
-.campaigns-list:has(.campaign-card:not(.campaign-skeleton-card):hover) .campaign-card:not(:hover),
-.dbo-campaigns-grid:has(.campaign-card:not(.campaign-skeleton-card):hover) .campaign-card:not(:hover),
-.ngo-campaigns-grid:has(.campaign-card:not(.campaign-skeleton-card):hover) .campaign-card:not(:hover),
-.campaigns-grid:has(.telemetry-dropdown-active) .campaign-card:not(.telemetry-dropdown-active),
-.campaigns-list:has(.telemetry-dropdown-active) .campaign-card:not(.telemetry-dropdown-active) {
-  opacity: 1 !important;
-  filter: none !important;
-  transform: none !important;
-}
-
-/* Base Card Frame */
+/* Base Card Frame (preserves smooth sibling focus spotlight blur from App.css) */
 .campaign-card {
   background: #0a0a0a;
   border: 1px solid #262626;
   border-radius: 13px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, opacity 0.22s ease, filter 0.22s ease, transform 0.22s ease;
 }
 
 .campaign-card:hover {
