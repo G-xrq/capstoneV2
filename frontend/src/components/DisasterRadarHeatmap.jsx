@@ -1557,8 +1557,8 @@ const PAGASA_PAR_CORNERS = [
   { lat: 21.0, lng: 120.0, label: '21°N 120°E' }
 ];
 
-const PH_WIND_GRID_LATS = [5, 8, 11, 14, 17, 20];
-const PH_WIND_GRID_LNGS = [117, 119, 121, 123, 125, 127];
+const PH_WIND_GRID_LATS = [2.5, 6.3, 10.1, 14.0, 17.8, 21.6, 25.5];
+const PH_WIND_GRID_LNGS = [112.0, 116.1, 120.2, 124.3, 128.4, 132.5, 137.0];
 
 function haversineKm(lat1, lng1, lat2, lng2) {
   const toRad = (d) => (d * Math.PI) / 180;
@@ -1638,8 +1638,8 @@ function getWindSpeedColor(kmh) {
   return 'rgba(45, 212, 191, 0.78)';                 // Light breeze teal
 }
 
-const PH_RAIN_GRID_LATS = Array.from({ length: 10 }, (_, i) => +(4.8 + i * (16.2 / 9)).toFixed(2));
-const PH_RAIN_GRID_LNGS = Array.from({ length: 10 }, (_, j) => +(116.5 + j * (11.5 / 9)).toFixed(2));
+const PH_RAIN_GRID_LATS = Array.from({ length: 8 }, (_, i) => +(2.5 + i * (23.0 / 7)).toFixed(2));
+const PH_RAIN_GRID_LNGS = Array.from({ length: 8 }, (_, j) => +(112.0 + j * (25.0 / 7)).toFixed(2));
 
 function catmullRom1D(p0, p1, p2, p3, t) {
   const t2 = t * t;
@@ -2302,8 +2302,7 @@ function DisasterRadarHeatmapInner({
               continue;
             }
             const ll = mapRef.current.containerPointToLatLng([p.x, p.y]);
-            // Keep streamlines focused inside & around the Philippine archipelago corridor
-            if (ll.lat < 3.5 || ll.lat > 22.0 || ll.lng < 114.5 || ll.lng > 130.0) {
+            if (ll.lat < 1.5 || ll.lat > 26.5 || ll.lng < 110.5 || ll.lng > 138.5) {
               particles[i] = spawnParticle(w, h);
               continue;
             }
@@ -2463,11 +2462,11 @@ function DisasterRadarHeatmapInner({
     }
   }, [hazardOpacity]);
 
-  // Pre-render a silky, bicubic Catmull-Rom + organic cloud-edge PNG data URL for a 10x10 PH precipitation frame
+  // Pre-render a silky, full-PAR bicubic Catmull-Rom + organic cloud-edge PNG data URL for an 8x8 PH precipitation frame
   const buildRainFrameDataUrl = useCallback((matrix, phase = 0) => {
     if (!matrix || !matrix.length) return '';
-    const minLat = 4.8, maxLat = 21.0, minLng = 116.5, maxLng = 128.0;
-    const sw = 160, sh = 224;
+    const minLat = 2.5, maxLat = 25.5, minLng = 112.0, maxLng = 137.0;
+    const sw = 200, sh = 200;
     const raw = document.createElement('canvas');
     raw.width = sw;
     raw.height = sh;
@@ -2478,21 +2477,21 @@ function DisasterRadarHeatmapInner({
 
     for (let y = 0; y < sh; y++) {
       const lat = maxLat - (y / (sh - 1)) * (maxLat - minLat);
-      const edgeY = Math.min(1, Math.min(y, sh - 1 - y) / 18);
+      const edgeY = Math.min(1, Math.min(y, sh - 1 - y) / 14);
       for (let x = 0; x < sw; x++) {
         const lng = minLng + (x / (sw - 1)) * (maxLng - minLng);
-        const edgeX = Math.min(1, Math.min(x, sw - 1 - x) / 18);
+        const edgeX = Math.min(1, Math.min(x, sw - 1 - x) / 14);
         const baseMm = bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, matrix, lat, lng);
         if (baseMm >= 0.03) {
           // Subtle multi-octave meteorological cloud turbulence so edges look organic instead of geometric
-          const driftLng = lng + phase * 0.14;
-          const driftLat = lat + phase * 0.05;
+          const driftLng = lng + phase * 0.16;
+          const driftLat = lat + phase * 0.06;
           const organic =
-            0.09 * Math.sin(driftLat * 3.1 + driftLng * 2.4) +
-            0.06 * Math.cos(driftLat * 6.3 - driftLng * 5.2) +
-            0.04 * Math.sin(driftLat * 11.7 + driftLng * 9.8);
+            0.10 * Math.sin(driftLat * 2.4 + driftLng * 1.9) +
+            0.07 * Math.cos(driftLat * 5.1 - driftLng * 4.3) +
+            0.04 * Math.sin(driftLat * 9.5 + driftLng * 8.2);
           const mm = Math.max(0, baseMm * (1 + organic));
-          const rgba = rainMmToRgba(mm, 0.94);
+          const rgba = rainMmToRgba(mm, 0.96);
           if (rgba) {
             const idx = (y * sw + x) * 4;
             buf[idx] = rgba[0];
@@ -2506,13 +2505,13 @@ function DisasterRadarHeatmapInner({
     rctx.putImageData(img, 0, 0);
 
     const out = document.createElement('canvas');
-    out.width = 320;
-    out.height = 448;
+    out.width = 400;
+    out.height = 400;
     const octx = out.getContext('2d');
     if (!octx) return '';
     octx.imageSmoothingEnabled = true;
     octx.imageSmoothingQuality = 'high';
-    octx.filter = 'blur(2.5px)';
+    octx.filter = 'blur(3px)';
     octx.drawImage(raw, 0, 0, out.width, out.height);
     return out.toDataURL('image/png');
   }, []);
@@ -2641,7 +2640,7 @@ function DisasterRadarHeatmapInner({
         if (builtFrames[startIdx]?.dataUrl && mapRef.current) {
           const overlay = L.imageOverlay(
             builtFrames[startIdx].dataUrl,
-            [[4.8, 116.5], [21.0, 128.0]],
+            [[2.5, 112.0], [25.5, 137.0]],
             {
               pane: 'weatherPane',
               opacity: Math.max(0.25, Math.min(0.95, hazardOpacity * 0.88)),
@@ -6144,7 +6143,7 @@ function DisasterRadarHeatmapInner({
                             </span>
                             <span className="radar-overlay-sub">
                               {windFlowLoading
-                                ? 'Sampling 36-point PH wind vector grid...'
+                                ? 'Sampling 49-point PAR wind vector grid...'
                                 : windFlowError
                                   ? windFlowError
                                   : 'Real-time animated archipelago airflow'}
@@ -6198,7 +6197,7 @@ function DisasterRadarHeatmapInner({
                             </span>
                             <span className="radar-overlay-sub">
                               {weatherRadarLoading
-                                ? 'Building 100-pt PH rain radar...'
+                                ? 'Building 64-pt PAR rain radar...'
                                 : weatherRadarError
                                   ? weatherRadarError
                                   : showWeatherRadar && weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel

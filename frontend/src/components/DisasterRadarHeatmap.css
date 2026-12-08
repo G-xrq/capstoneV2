@@ -7441,10 +7441,22 @@ path.leaflet-interactive:active,
 }
 
 /* ── 60 FPS Live Animated Wind Streamlines Canvas, Silky Bicubic Rain Radar & Himawari-9 IR Satellite Layer ── */
+.radar-leaflet-stage,
+.radar-leaflet-stage img,
+.leaflet-weatherPane-pane,
+.leaflet-weatherPane-pane img,
+.radar-rain-overlay-img,
+.radar-himawari-tile-layer {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  -webkit-user-drag: none !important;
+}
+
 .radar-rain-overlay-img {
   image-rendering: auto;
   pointer-events: none !important;
-  filter: saturate(1.12);
+  filter: saturate(1.18);
 }
 
 .bbdrts-radar-command .radar-playback-scrubber {
