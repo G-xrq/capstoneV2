@@ -1472,9 +1472,13 @@ function DisasterRadarHeatmapInner({
     return propTheme || document.documentElement.getAttribute('data-theme') || 'dark';
   });
 
-  const [activeLayer, setActiveLayer] = useState(() => (lowBandwidthMode ? 'provinces' : defaultLayer)); // 'provinces' | 'satellite' | 'terrain' | 'tactical' | 'osm'
+  const resolveVisibleLayer = (layer) => {
+    if (lowBandwidthMode) return 'tactical';
+    return ['tactical', 'terrain', 'satellite', 'osm'].includes(layer) ? layer : 'terrain';
+  };
+  const [activeLayer, setActiveLayer] = useState(() => resolveVisibleLayer(defaultLayer)); // 'satellite' | 'terrain' | 'tactical' | 'osm'
   useEffect(() => {
-    setActiveLayer(lowBandwidthMode ? 'provinces' : defaultLayer);
+    setActiveLayer(resolveVisibleLayer(defaultLayer));
   }, [lowBandwidthMode, defaultLayer]);
   // Command HUD collapsed state (defaults to true for clean map-first view)
   const [isCommandHudCollapsed, setIsCommandHudCollapsed] = useState(true);
@@ -4369,9 +4373,9 @@ function DisasterRadarHeatmapInner({
             className={`radar-leaflet-stage ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${activeLayer === 'satellite' ? 'is-satellite-mode' : ''} ${currentZoomLevel >= 13 ? 'is-ultra-zoom' : currentZoomLevel >= 11 ? 'is-deep-zoom' : ''}`}
           />
 
-          {/* ── Compact Floating Layers & Live Hazards Control (Bottom-Right Beside Zoom) ── */}
+          {/* ── Segmented Basemap Dock (4 Options — Floating Bottom-Right Beside Zoom Controls) ── */}
           <div
-            className="radar-layers-control-wrap"
+            className="radar-floating-basemap-dock"
             onMouseDown={(e) => {
               e.stopPropagation();
               isProvinceClickRef.current = true;
@@ -4380,193 +4384,230 @@ function DisasterRadarHeatmapInner({
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
           >
-            {isLayersOpen && (
-              <div className="radar-layers-popover" role="dialog" aria-label="Map layers and live hazards">
-                <div className="radar-layers-section">
-                  <div className="radar-layers-sec-title">Map Style</div>
-                  <div className="radar-layers-style-grid">
-                    {[
-                      { id: 'tactical', label: 'Tactical', icon: 'contrast' },
-                      { id: 'terrain', label: 'Terrain', icon: 'terrain' },
-                      { id: 'satellite', label: 'Satellite', icon: 'satellite_alt' },
-                      { id: 'osm', label: 'Street', icon: 'map' },
-                      { id: 'provinces', label: 'Vector', icon: 'eco' }
-                    ].map((layer) => (
-                      <button
-                        key={layer.id}
-                        type="button"
-                        className={`radar-style-tile${activeLayer === layer.id ? ' active' : ''}`}
-                        onClick={() => setActiveLayer(layer.id)}
-                      >
-                        <span className="material-symbols-outlined">{layer.icon}</span>
-                        <span>{layer.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="radar-layers-divider" />
-
-                <div className="radar-layers-section">
-                  <div className="radar-layers-sec-title">Live Hazard Overlays</div>
-
-                  <button
-                    type="button"
-                    className={`radar-overlay-toggle-row${showWeatherRadar ? ' is-on' : ''}`}
-                    onClick={() => setShowWeatherRadar((prev) => !prev)}
-                    disabled={lowBandwidthMode}
-                    title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay live RainViewer precipitation radar'}
-                  >
-                    <span className="radar-overlay-row-left">
-                      <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
-                      <span className="radar-overlay-copy">
-                        <span className="radar-overlay-name">Live Rain Radar</span>
-                        <span className="radar-overlay-sub">
-                          {weatherRadarLoading
-                            ? 'Fetching live frame...'
-                            : showWeatherRadar && weatherRadarMeta?.timeLabel
-                              ? `RainViewer · Updated ${weatherRadarMeta.timeLabel}`
-                              : 'Real-time PH storm & rain bands'}
-                        </span>
-                      </span>
-                    </span>
-                    <span className={`radar-mini-switch${showWeatherRadar ? ' is-on' : ''}`} />
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`radar-overlay-toggle-row${showEarthquakes ? ' is-on' : ''}`}
-                    onClick={() => setShowEarthquakes((prev) => !prev)}
-                    title="Overlay recent M2.5+ Philippine earthquakes from USGS"
-                  >
-                    <span className="radar-overlay-row-left">
-                      <span className="material-symbols-outlined radar-overlay-ico quake">crisis_alert</span>
-                      <span className="radar-overlay-copy">
-                        <span className="radar-overlay-name">
-                          PH Earthquakes (7d){showEarthquakes && earthquakes.length > 0 ? ` · ${earthquakes.length}` : ''}
-                        </span>
-                        <span className="radar-overlay-sub">
-                          {earthquakesLoading ? 'Querying USGS feed...' : 'USGS live M2.5+ seismic epicenters'}
-                        </span>
-                      </span>
-                    </span>
-                    <span className={`radar-mini-switch${showEarthquakes ? ' is-on' : ''}`} />
-                  </button>
-                </div>
-
-                <div className="radar-layers-divider" />
-
-                <div className="radar-layers-section">
-                  <div className="radar-layers-sec-title">Simulation</div>
-                  <div className="radar-sim-row">
-                    <button
-                      type="button"
-                      className={`radar-overlay-toggle-row${simulateDensity ? ' is-on' : ''}`}
-                      onClick={() => setSimulateDensity((prev) => !prev)}
-                    >
-                      <span className="radar-overlay-row-left">
-                        <span className="material-symbols-outlined radar-overlay-ico">hub</span>
-                        <span className="radar-overlay-copy">
-                          <span className="radar-overlay-name">Simulate Density</span>
-                          <span className="radar-overlay-sub">Preview multi-province heatmap scale</span>
-                        </span>
-                      </span>
-                      <span className={`radar-mini-switch${simulateDensity ? ' is-on' : ''}`} />
-                    </button>
-                    {simulateDensity && (
-                      <button
-                        type="button"
-                        className="radar-reroll-btn"
-                        onClick={() => setSimSeed((prev) => prev + 1)}
-                        title="Re-roll simulated distribution"
-                      >
-                        <span className="material-symbols-outlined">casino</span>
-                        <span>Re-roll</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
             <button
               type="button"
-              className={`radar-layers-trigger-pill${isLayersOpen ? ' is-open' : ''}${(showWeatherRadar || showEarthquakes) ? ' has-hazards' : ''}`}
-              onClick={() => setIsLayersOpen((prev) => !prev)}
-              title="Map style & live hazard layers"
-              aria-expanded={isLayersOpen}
+              className={`basemap-dock-btn ${activeLayer === 'tactical' ? 'active' : ''}`}
+              onClick={() => setActiveLayer('tactical')}
+              title="Tactical Dark Canvas (Minimalist)"
             >
-              <span className="material-symbols-outlined">layers</span>
-              <span className="radar-layers-trigger-label">
-                {activeLayer === 'tactical' ? 'Tactical' : activeLayer === 'terrain' ? 'Terrain' : activeLayer === 'satellite' ? 'Satellite' : activeLayer === 'osm' ? 'Street' : 'Vector'}
-              </span>
-              {(showWeatherRadar || showEarthquakes) && (
-                <span className="radar-layers-hazard-badge">
-                  +{(showWeatherRadar ? 1 : 0) + (showEarthquakes ? 1 : 0)}
-                </span>
-              )}
-              <span className="material-symbols-outlined radar-layers-chevron">
-                {isLayersOpen ? 'expand_more' : 'expand_less'}
-              </span>
+              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>contrast</span>
+              <span>Tactical</span>
+            </button>
+            <button
+              type="button"
+              className={`basemap-dock-btn ${activeLayer === 'terrain' ? 'active' : ''}`}
+              onClick={() => setActiveLayer('terrain')}
+              title="Physical Elevation & Topography (Terrain)"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>terrain</span>
+              <span>Terrain</span>
+            </button>
+            <button
+              type="button"
+              className={`basemap-dock-btn ${activeLayer === 'satellite' ? 'active' : ''}`}
+              onClick={() => setActiveLayer('satellite')}
+              title="High-Resolution Satellite Photography"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>satellite_alt</span>
+              <span>Satellite</span>
+            </button>
+            <button
+              type="button"
+              className={`basemap-dock-btn ${activeLayer === 'osm' ? 'active' : ''}`}
+              onClick={() => setActiveLayer('osm')}
+              title="OpenStreetMap Street Detail"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>map</span>
+              <span>Street</span>
             </button>
           </div>
 
-          {/* ── Sleek Micro-Scale Severity Dock (Floating Bottom-Left) ── */}
-          <div className="radar-micro-legend-dock" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className={`micro-legend-pill ${isLegendExpanded ? 'is-expanded' : ''} ${focusedTier !== null ? 'has-filter' : ''}`}
-              onClick={() => setIsLegendExpanded(prev => !prev)}
-              title={isLegendExpanded ? 'Collapse Legend' : 'Expand Severity Scale'}
-            >
-              <span className="micro-legend-dot"></span>
-              <span className="micro-legend-label">SEVERITY</span>
-              <div className="micro-legend-bar">
-                <span className="m-step tier-1" style={{ backgroundColor: DOPPLER_TIERS[1].color }}></span>
-                <span className="m-step tier-2" style={{ backgroundColor: DOPPLER_TIERS[2].color }}></span>
-                <span className="m-step tier-3" style={{ backgroundColor: DOPPLER_TIERS[3].color }}></span>
-                <span className="m-step tier-4" style={{ backgroundColor: DOPPLER_TIERS[4].color }}></span>
-                <span className="m-step tier-5" style={{ backgroundColor: DOPPLER_TIERS[5].color }}></span>
-                <span className="m-step tier-6" style={{ backgroundColor: DOPPLER_TIERS[6].color }}></span>
-              </div>
-              <span className="micro-legend-tag">{focusedTier !== null ? `L${focusedTier}` : 'L1–L6'}</span>
-              <span className="material-symbols-outlined micro-legend-arrow">
-                {isLegendExpanded ? 'expand_more' : 'expand_less'}
-              </span>
-            </button>
+          {/* ── Bottom-Left Floating Controls: Severity Scale + Dedicated Live Hazard Overlays ── */}
+          <div
+            className="radar-bottom-left-dock-group"
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              isProvinceClickRef.current = true;
+              setTimeout(() => { isProvinceClickRef.current = false; }, 250);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            {/* Sleek Micro-Scale Severity Dock */}
+            <div className="radar-micro-legend-dock">
+              <button
+                type="button"
+                className={`micro-legend-pill ${isLegendExpanded ? 'is-expanded' : ''} ${focusedTier !== null ? 'has-filter' : ''}`}
+                onClick={() => {
+                  setIsLegendExpanded((prev) => {
+                    const next = !prev;
+                    if (next) setIsLayersOpen(false);
+                    return next;
+                  });
+                }}
+                title={isLegendExpanded ? 'Collapse Legend' : 'Expand Severity Scale'}
+              >
+                <span className="micro-legend-dot"></span>
+                <span className="micro-legend-label">SEVERITY</span>
+                <div className="micro-legend-bar">
+                  <span className="m-step tier-1" style={{ backgroundColor: DOPPLER_TIERS[1].color }}></span>
+                  <span className="m-step tier-2" style={{ backgroundColor: DOPPLER_TIERS[2].color }}></span>
+                  <span className="m-step tier-3" style={{ backgroundColor: DOPPLER_TIERS[3].color }}></span>
+                  <span className="m-step tier-4" style={{ backgroundColor: DOPPLER_TIERS[4].color }}></span>
+                  <span className="m-step tier-5" style={{ backgroundColor: DOPPLER_TIERS[5].color }}></span>
+                  <span className="m-step tier-6" style={{ backgroundColor: DOPPLER_TIERS[6].color }}></span>
+                </div>
+                <span className="micro-legend-tag">{focusedTier !== null ? `L${focusedTier}` : 'L1–L6'}</span>
+                <span className="material-symbols-outlined micro-legend-arrow">
+                  {isLegendExpanded ? 'expand_more' : 'expand_less'}
+                </span>
+              </button>
 
-            {/* Expanded Popover */}
-            {isLegendExpanded && (
-              <div className="micro-legend-popover">
-                <div className="popover-header">
-                  <span className="popover-title">SEVERITY SCALE</span>
-                  {focusedTier !== null && (
-                    <button type="button" className="popover-clear-btn" onClick={() => setFocusedTier(null)}>
-                      Reset Filter
+              {/* Expanded Severity Popover */}
+              {isLegendExpanded && (
+                <div className="micro-legend-popover">
+                  <div className="popover-header">
+                    <span className="popover-title">SEVERITY SCALE</span>
+                    {focusedTier !== null && (
+                      <button type="button" className="popover-clear-btn" onClick={() => setFocusedTier(null)}>
+                        Reset Filter
+                      </button>
+                    )}
+                  </div>
+                  <div className="popover-tiers-list">
+                    {[1, 2, 3, 4, 5, 6].map(lvl => {
+                      const t = DOPPLER_TIERS[lvl];
+                      const isFocused = focusedTier === lvl;
+                      const count = clusters.filter(c => c.tier.level === lvl).length;
+                      return (
+                        <div
+                          key={lvl}
+                          className={`popover-tier-row ${isFocused ? 'is-active' : ''}`}
+                          onClick={() => setFocusedTier(focusedTier === lvl ? null : lvl)}
+                        >
+                          <span className="popover-tier-dot" style={{ backgroundColor: t.color }}></span>
+                          <span className="popover-tier-lvl">L{lvl}</span>
+                          <span className="popover-tier-label">{t.label}</span>
+                          <span className="popover-tier-count">{count > 0 ? `${count} ${count === 1 ? 'province' : 'provinces'}` : '0'}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Dedicated 1-Button Live Hazard Overlays Trigger */}
+            <div className="radar-hazards-dock">
+              {isLayersOpen && (
+                <div className="radar-hazards-popover" role="dialog" aria-label="Live hazard overlays">
+                  <div className="radar-layers-section">
+                    <div className="radar-layers-sec-title">Live Hazard Overlays</div>
+
+                    <button
+                      type="button"
+                      className={`radar-overlay-toggle-row${showWeatherRadar ? ' is-on' : ''}`}
+                      onClick={() => setShowWeatherRadar((prev) => !prev)}
+                      disabled={lowBandwidthMode}
+                      title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay live RainViewer precipitation radar'}
+                    >
+                      <span className="radar-overlay-row-left">
+                        <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
+                        <span className="radar-overlay-copy">
+                          <span className="radar-overlay-name">Live Rain Radar</span>
+                          <span className="radar-overlay-sub">
+                            {weatherRadarLoading
+                              ? 'Fetching live frame...'
+                              : showWeatherRadar && weatherRadarMeta?.timeLabel
+                                ? `RainViewer · Updated ${weatherRadarMeta.timeLabel}`
+                                : 'Real-time PH storm & rain bands'}
+                          </span>
+                        </span>
+                      </span>
+                      <span className={`radar-mini-switch${showWeatherRadar ? ' is-on' : ''}`} />
                     </button>
-                  )}
-                </div>
-                <div className="popover-tiers-list">
-                  {[1, 2, 3, 4, 5, 6].map(lvl => {
-                    const t = DOPPLER_TIERS[lvl];
-                    const isFocused = focusedTier === lvl;
-                    const count = clusters.filter(c => c.tier.level === lvl).length;
-                    return (
-                      <div
-                        key={lvl}
-                        className={`popover-tier-row ${isFocused ? 'is-active' : ''}`}
-                        onClick={() => setFocusedTier(focusedTier === lvl ? null : lvl)}
+
+                    <button
+                      type="button"
+                      className={`radar-overlay-toggle-row${showEarthquakes ? ' is-on' : ''}`}
+                      onClick={() => setShowEarthquakes((prev) => !prev)}
+                      title="Overlay recent M2.5+ Philippine earthquakes from USGS"
+                    >
+                      <span className="radar-overlay-row-left">
+                        <span className="material-symbols-outlined radar-overlay-ico quake">crisis_alert</span>
+                        <span className="radar-overlay-copy">
+                          <span className="radar-overlay-name">
+                            PH Earthquakes (7d){showEarthquakes && earthquakes.length > 0 ? ` · ${earthquakes.length}` : ''}
+                          </span>
+                          <span className="radar-overlay-sub">
+                            {earthquakesLoading ? 'Querying USGS feed...' : 'USGS live M2.5+ seismic epicenters'}
+                          </span>
+                        </span>
+                      </span>
+                      <span className={`radar-mini-switch${showEarthquakes ? ' is-on' : ''}`} />
+                    </button>
+                  </div>
+
+                  <div className="radar-layers-divider" />
+
+                  <div className="radar-layers-section">
+                    <div className="radar-layers-sec-title">Simulation</div>
+                    <div className="radar-sim-row">
+                      <button
+                        type="button"
+                        className={`radar-overlay-toggle-row${simulateDensity ? ' is-on' : ''}`}
+                        onClick={() => setSimulateDensity((prev) => !prev)}
                       >
-                        <span className="popover-tier-dot" style={{ backgroundColor: t.color }}></span>
-                        <span className="popover-tier-lvl">L{lvl}</span>
-                        <span className="popover-tier-label">{t.label}</span>
-                        <span className="popover-tier-count">{count > 0 ? `${count} ${count === 1 ? 'province' : 'provinces'}` : '0'}</span>
-                      </div>
-                    );
-                  })}
+                        <span className="radar-overlay-row-left">
+                          <span className="material-symbols-outlined radar-overlay-ico">hub</span>
+                          <span className="radar-overlay-copy">
+                            <span className="radar-overlay-name">Simulate Density</span>
+                            <span className="radar-overlay-sub">Preview multi-province heatmap scale</span>
+                          </span>
+                        </span>
+                        <span className={`radar-mini-switch${simulateDensity ? ' is-on' : ''}`} />
+                      </button>
+                      {simulateDensity && (
+                        <button
+                          type="button"
+                          className="radar-reroll-btn"
+                          onClick={() => setSimSeed((prev) => prev + 1)}
+                          title="Re-roll simulated distribution"
+                        >
+                          <span className="material-symbols-outlined">casino</span>
+                          <span>Re-roll</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+
+              <button
+                type="button"
+                className={`radar-hazards-trigger-pill${isLayersOpen ? ' is-open' : ''}${(showWeatherRadar || showEarthquakes || simulateDensity) ? ' has-hazards' : ''}`}
+                onClick={() => {
+                  setIsLayersOpen((prev) => {
+                    const next = !prev;
+                    if (next) setIsLegendExpanded(false);
+                    return next;
+                  });
+                }}
+                title="Live Hazard Overlays (Rain Radar, Earthquakes & Simulation)"
+                aria-expanded={isLayersOpen}
+              >
+                <span className="material-symbols-outlined radar-hazards-ico">thunderstorm</span>
+                <span className="radar-hazards-label">HAZARDS</span>
+                {(showWeatherRadar || showEarthquakes || simulateDensity) && (
+                  <span className="radar-layers-hazard-badge">
+                    {(showWeatherRadar ? 1 : 0) + (showEarthquakes ? 1 : 0) + (simulateDensity ? 1 : 0)}
+                  </span>
+                )}
+                <span className="material-symbols-outlined radar-layers-chevron">
+                  {isLayersOpen ? 'expand_more' : 'expand_less'}
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* ── Hotspot Dossier HUD Drawer (Automatically hides when individual Beacon Dossier is open to prevent overlap) ── */}
