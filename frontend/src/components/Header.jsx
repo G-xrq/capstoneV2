@@ -609,10 +609,6 @@ export default function Header({
                   } else if (type === 'VERIFICATION' || type === 'KYC') {
                     targetTab = role === 'admin' ? 'approvals' : (role === 'organization' ? 'sec-kyc' : 'campaigns');
                   } else if (type === 'SECURITY') {
-                    if (typeof setShowSettingsModal === 'function') {
-                      setShowSettingsModal(true);
-                      return;
-                    }
                     targetTab = 'settings';
                   } else if (type === 'EMERGENCY' || type === 'BROADCAST') {
                     targetTab = role === 'admin' ? 'broadcast' : 'radar-heatmap';
@@ -730,7 +726,16 @@ export default function Header({
                     </div>
 
                     <div className="bbdrts-dropdown-links">
-                      <a href="#" className="bbdrts-dropdown-link" onClick={(e) => { e.preventDefault(); setShowSettingsModal(true); setIsProfileOpen(false); }}>
+                      <a
+                        href="#"
+                        className="bbdrts-dropdown-link"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setIsProfileOpen(false);
+                          if (typeof setShowSettingsModal === 'function') setShowSettingsModal(false);
+                          window.dispatchEvent(new CustomEvent('bbdrts_navigate_tab', { detail: { tab: 'settings' } }));
+                        }}
+                      >
                         <span className="material-symbols-outlined bbdrts-dropdown-item-icon">manage_accounts</span>
                         <span>{wt.profileSettings}</span>
                       </a>
@@ -931,11 +936,12 @@ export default function Header({
                     className="bbdrts-mobile-nav-link"
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      setShowSettingsModal(true);
+                      if (typeof setShowSettingsModal === 'function') setShowSettingsModal(false);
+                      window.dispatchEvent(new CustomEvent('bbdrts_navigate_tab', { detail: { tab: 'settings' } }));
                     }}
                   >
                     <span className="material-symbols-outlined">manage_accounts</span>
-                    <span>Profile & Settings</span>
+                    <span>{wt.profileSettings}</span>
                   </button>
                   <button
                     type="button"

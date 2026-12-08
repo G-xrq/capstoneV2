@@ -316,11 +316,23 @@ export default function AdminView({
   handleLogout,
   updateDbWallet,
   theme = 'dark',
+  themeMode = 'dark',
   setTheme,
   accentTheme = 'emerald',
   setAccentTheme,
   textSize,
   setTextSize,
+  interfaceMode = 'standard',
+  setInterfaceMode,
+  language = 'en',
+  setLanguage,
+  reducedMotion = false,
+  setReducedMotion,
+  highContrast = false,
+  setHighContrast,
+  lowBandwidthMode = false,
+  setLowBandwidthMode,
+  onProfileUpdated,
   onOpenNgoProfile,
   onActiveTabChange
 }) {
@@ -4948,14 +4960,30 @@ export default function AdminView({
           {activeTab === 'settings' && (
             <div className="fade-in">
               <SettingsPanel
+                contract={contract}
                 currentUser={currentUser}
                 walletAddress={walletAddress}
+                handleConnectWallet={handleConnectWallet}
+                handleLogout={handleLogout}
+                updateDbWallet={updateDbWallet}
                 theme={theme}
+                themeMode={themeMode}
                 setTheme={setTheme}
                 accentTheme={accentTheme}
                 setAccentTheme={setAccentTheme}
                 textSize={textSize}
                 setTextSize={setTextSize}
+                interfaceMode={interfaceMode}
+                setInterfaceMode={setInterfaceMode}
+                language={language}
+                setLanguage={setLanguage}
+                reducedMotion={reducedMotion}
+                setReducedMotion={setReducedMotion}
+                highContrast={highContrast}
+                setHighContrast={setHighContrast}
+                lowBandwidthMode={lowBandwidthMode}
+                setLowBandwidthMode={setLowBandwidthMode}
+                onProfileUpdated={onProfileUpdated}
               />
             </div>
           )}

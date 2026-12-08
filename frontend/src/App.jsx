@@ -1179,6 +1179,7 @@ export default function App() {
     setHighContrast,
     lowBandwidthMode,
     setLowBandwidthMode,
+    onProfileUpdated: (updated) => setDbUser(updated),
     onOpenNgoProfile: (id) => setSelectedNgoForProfile(id || 3),
     onActiveTabChange: handleActiveTabChange
   };
