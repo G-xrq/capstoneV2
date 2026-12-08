@@ -676,33 +676,12 @@
 .radar-map-viewport {
   position: relative;
   width: 100%;
-  height: min(var(--radar-preferred-height, 620px), calc(100dvh - 176px));
+  height: min(var(--radar-preferred-height, 620px), calc(100dvh - 180px));
   min-height: 360px;
   overflow: hidden;
   background-color: var(--bg-base, #111111);
   container-type: inline-size;
   container-name: radar-map;
-}
-
-/* Fit the entire map card (top command bar + map + bottom dock) inside the portal viewport without vertical scroll gymnastics */
-@media (min-width: 769px) {
-  .ref-main-content:has(> .rr-page) {
-    padding-bottom: 20px;
-  }
-
-  .rr-page > .bbdrts-radar-command:not(.radar-command-fullscreen),
-  .bbdrts-radar-command.radar-portal-fit:not(.radar-command-fullscreen) {
-    height: clamp(440px, calc(100dvh - 216px), 780px);
-    max-height: calc(100dvh - 84px);
-    margin-bottom: 0;
-  }
-
-  .rr-page > .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-map-viewport,
-  .bbdrts-radar-command.radar-portal-fit:not(.radar-command-fullscreen) .radar-map-viewport {
-    flex: 1 1 0%;
-    height: auto !important;
-    min-height: 320px;
-  }
 }
 
 .radar-map-viewport.is-plain-white-mode,

@@ -4433,7 +4433,6 @@ export default function AdminView({
               <div className="vercel-admin-card" style={{ overflow: 'hidden' }}>
                 <DisasterRadarHeatmap
                   campaigns={campaigns}
-                  className="radar-portal-fit"
                   onSelectCampaign={() => setCampaignsSubTab('campaigns')}
                   theme={theme}
                 />
