@@ -8544,7 +8544,7 @@ path.leaflet-interactive:active,
   }
 }
 
-@container radar-bar (max-width: 1120px) {
+@container radar-bar (max-width: 1080px) {
   .bbdrts-radar-command .radar-bar-left {
     flex: 1 1 100%;
     width: 100%;
@@ -8572,6 +8572,32 @@ path.leaflet-interactive:active,
 
   .bbdrts-radar-command .radar-bar-right .radar-telemetry-pill {
     margin-left: auto;
+  }
+}
+
+/* Inside portal .rr-page (where duplicate "Relief Map LIVE" badge is hidden), keep command bar on 1 slim row down to 900px */
+@container radar-bar (min-width: 901px) and (max-width: 1080px) {
+  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-bar-left {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-bar-search {
+    margin-left: 0;
+    flex: 1 1 115px;
+    min-width: 100px;
+    max-width: 185px;
+  }
+
+  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-bar-right {
+    flex: 0 0 auto;
+    width: auto;
+    padding-top: 0;
+    border-top: none;
+  }
+
+  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-bar-right .radar-telemetry-pill {
+    margin-left: 0;
   }
 }
 

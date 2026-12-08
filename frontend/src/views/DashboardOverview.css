@@ -4530,12 +4530,12 @@
   margin-bottom: 0;
 }
 
-/* Viewport-locked zero-scroll Relief Radar workspace on desktop/laptop so top command bar & bottom dock are always visible together */
+/* Viewport-locked zero-scroll Relief Radar workspace on desktop/laptop so top command bar & bottom dock are always visible together with maximum map canvas height */
 @media (min-width: 769px) {
   .ref-main-content:has(.rr-page) {
     height: calc(100dvh - var(--app-top-offset, 60px));
-    padding: 14px 20px 14px;
-    gap: 12px;
+    padding: 10px 16px 12px;
+    gap: 8px;
     overflow: hidden;
   }
 
@@ -4544,16 +4544,53 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+    gap: 8px !important;
   }
 
   .rr-page {
     flex: 1 1 0%;
     min-height: 0;
-    gap: 12px;
+    gap: 8px;
   }
 
   .rr-page > .admin-page-header {
     flex-shrink: 0;
+    min-height: 0;
+    padding-bottom: 0;
+    margin-bottom: 0;
+    border-bottom: none;
+    gap: 12px;
+  }
+
+  .rr-page > .admin-page-header .admin-page-title {
+    font-size: 1.05rem;
+    gap: 8px;
+  }
+
+  .rr-page > .admin-page-header .admin-page-title .material-symbols-outlined {
+    font-size: 19px;
+  }
+
+  .rr-page > .admin-page-header .admin-page-sub {
+    display: none;
+  }
+
+  .rr-page > .admin-page-header .dbo-cmd-btn {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 0.74rem;
+  }
+
+  /* Avoid repeating "Relief Map LIVE" directly under the "Relief Radar" page header so the command bar fits on 1 slim row */
+  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-brand-badge,
+  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-bar-divider {
+    display: none;
+  }
+
+  .rr-page .bbdrts-radar-command:not(.radar-command-fullscreen) .radar-unified-command-bar {
+    min-height: 42px;
+    padding: 6px 10px;
+    gap: 6px 8px;
   }
 
   .rr-page .vercel-admin-card {
