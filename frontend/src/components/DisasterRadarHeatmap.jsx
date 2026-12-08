@@ -1720,11 +1720,6 @@ function DisasterRadarHeatmapInner({
 
   const [showHimawariClouds, setShowHimawariClouds] = useState(false);
 
-  // Official Windy.com ECMWF HD Live Rain Radar View (Zero API Key)
-  const [showWindyRadar, setShowWindyRadar] = useState(false);
-  const [windyOverlay, setWindyOverlay] = useState('rain');
-  const [windyViewport, setWindyViewport] = useState({ lat: 12.3, lon: 122.4, zoom: 6 });
-
   const [showWeatherStations, setShowWeatherStations] = useState(false);
   const [weatherStations, setWeatherStations] = useState([]);
   const [weatherStationsLoading, setWeatherStationsLoading] = useState(false);
@@ -1746,7 +1741,6 @@ function DisasterRadarHeatmapInner({
   const activeHazardCount =
     (showWindFlow ? 1 : 0) +
     (showHimawariClouds ? 1 : 0) +
-    (showWindyRadar ? 1 : 0) +
     (showWeatherStations ? 1 : 0) +
     (showEarthquakes ? 1 : 0) +
     (showVolcanoes ? 1 : 0) +
@@ -1770,26 +1764,9 @@ function DisasterRadarHeatmapInner({
     return weatherStations.reduce((best, cur) => (cur.wind > best.wind ? cur : best), weatherStations[0]);
   }, [weatherStations]);
 
-  const handleOpenWindyRadar = (overlayType = 'rain') => {
-    if (mapRef.current) {
-      const c = mapRef.current.getCenter();
-      const z = Math.max(5, Math.min(10, Math.round(mapRef.current.getZoom())));
-      setWindyViewport({
-        lat: Number(c.lat.toFixed(3)),
-        lon: Number(c.lng.toFixed(3)),
-        zoom: z
-      });
-    }
-    setWindyOverlay(overlayType);
-    setShowWindyRadar(true);
-    setIsLayersOpen(false);
-    setIsLegendExpanded(false);
-  };
-
   const handleClearAllHazards = () => {
     setShowWindFlow(false);
     setShowHimawariClouds(false);
-    setShowWindyRadar(false);
     setShowWeatherStations(false);
     setShowEarthquakes(false);
     setShowVolcanoes(false);
@@ -1798,7 +1775,6 @@ function DisasterRadarHeatmapInner({
   };
 
   const applyHazardPreset = (preset) => {
-    setShowWindyRadar(false);
     setIsHazardIntelCollapsed(false);
     if (preset === 'typhoon') {
       setShowWindFlow(true);
@@ -5113,10 +5089,6 @@ function DisasterRadarHeatmapInner({
         return;
       }
       if (e.key === 'Escape') {
-        if (showWindyRadar) {
-          setShowWindyRadar(false);
-          return;
-        }
         if (isLayersOpen) {
           setIsLayersOpen(false);
           return;
@@ -5132,7 +5104,7 @@ function DisasterRadarHeatmapInner({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedBeaconCampaign, activeLightboxIdx, lightboxPhotos.length, isLayersOpen, isLegendExpanded, showWindyRadar]);
+  }, [selectedBeaconCampaign, activeLightboxIdx, lightboxPhotos.length, isLayersOpen, isLegendExpanded]);
 
   return (
     <>
@@ -5529,67 +5501,9 @@ function DisasterRadarHeatmapInner({
           {/* 60 FPS Live Animated Wind Streamlines Canvas Overlay (Pointer-Events None) */}
           <canvas
             ref={windCanvasRef}
-            className={`radar-wind-canvas${showWindFlow && !showWindyRadar ? ' is-active' : ''}`}
+            className={`radar-wind-canvas${showWindFlow ? ' is-active' : ''}`}
             aria-hidden="true"
           />
-
-          {/* ── Official Windy.com ECMWF HD Live Rain & Storm Radar Stage (Zero API Key) ── */}
-          {showWindyRadar && (
-            <div
-              className="radar-windy-stage"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              onDoubleClick={(e) => e.stopPropagation()}
-            >
-              <div className="radar-windy-topbar">
-                <div className="radar-windy-brand">
-                  <span className="radar-intel-live-dot" />
-                  <span className="radar-windy-title">WINDY ECMWF HD</span>
-                </div>
-
-                <div className="radar-windy-modes" role="tablist" aria-label="Windy radar layers">
-                  {[
-                    { id: 'rain', label: 'Rain & Thunder', icon: 'rainy' },
-                    { id: 'wind', label: 'Wind', icon: 'air' },
-                    { id: 'clouds', label: 'Clouds', icon: 'cloud' },
-                    { id: 'rainAccu', label: 'Rain 3d', icon: 'water_drop' },
-                    { id: 'waves', label: 'Waves', icon: 'waves' }
-                  ].map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={windyOverlay === mode.id}
-                      className={`radar-windy-chip${windyOverlay === mode.id ? ' active' : ''}`}
-                      onClick={() => setWindyOverlay(mode.id)}
-                    >
-                      <span className="material-symbols-outlined">{mode.icon}</span>
-                      <span>{mode.label}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  className="radar-windy-close-btn"
-                  onClick={() => setShowWindyRadar(false)}
-                  title="Return to Philippine Relief Map (Esc)"
-                >
-                  <span className="material-symbols-outlined">arrow_back</span>
-                  <span>Relief Map</span>
-                </button>
-              </div>
-
-              <iframe
-                key={`${windyOverlay}-${windyViewport.lat}-${windyViewport.lon}-${windyViewport.zoom}`}
-                className="radar-windy-iframe"
-                title="Windy.com ECMWF HD Live Philippine Rain Radar"
-                src={`https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km/h&zoom=${windyViewport.zoom}&overlay=${windyOverlay}&product=ecmwf&level=surface&lat=${windyViewport.lat}&lon=${windyViewport.lon}&calendar=now&pressure=true&message=true`}
-                frameBorder="0"
-                allowFullScreen
-              />
-            </div>
-          )}
 
           {/* ── Top-Right Collapsible Live Hazard Intelligence HUD (Auto-hides if Dossier is open) ── */}
           {hasLiveHazardTelemetry && !isDossierOpen && !selectedBeaconCampaign && (
@@ -5928,25 +5842,7 @@ function DisasterRadarHeatmapInner({
                       <span className={`radar-mini-switch${showHimawariClouds ? ' is-on' : ''}`} />
                     </button>
 
-                    {/* 3. Official Windy.com ECMWF HD Live Rain & Storm Radar View */}
-                    <button
-                      type="button"
-                      className={`radar-overlay-toggle-row${showWindyRadar ? ' is-on' : ''}`}
-                      onClick={() => (showWindyRadar ? setShowWindyRadar(false) : handleOpenWindyRadar('rain'))}
-                      disabled={lowBandwidthMode}
-                      title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Open official Windy.com ECMWF HD animated rain, wind & storm radar'}
-                    >
-                      <span className="radar-overlay-row-left">
-                        <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
-                        <span className="radar-overlay-copy">
-                          <span className="radar-overlay-name">Live Rain Radar</span>
-                          <span className="radar-overlay-sub">Windy.com ECMWF 9km HD animated rain</span>
-                        </span>
-                      </span>
-                      <span className="radar-windy-badge">{showWindyRadar ? 'OPEN' : 'HD ↗'}</span>
-                    </button>
-
-                    {/* 4. Live PH Weather & Wind Stations (Open-Meteo) */}
+                    {/* 3. Live PH Weather & Wind Stations (Open-Meteo) */}
                     <button
                       type="button"
                       className={`radar-overlay-toggle-row${showWeatherStations ? ' is-on' : ''}`}
