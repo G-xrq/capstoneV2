@@ -1833,6 +1833,7 @@ function DisasterRadarHeatmapInner({
   const [volcanoesLoading, setVolcanoesLoading] = useState(false);
 
   const [showFaultsPar, setShowFaultsPar] = useState(false);
+  const [showCampaigns, setShowCampaigns] = useState(true);
 
   const activeHazardCount =
     (showWindFlow ? 1 : 0) +
@@ -1870,6 +1871,7 @@ function DisasterRadarHeatmapInner({
     setShowVolcanoes(false);
     setShowFaultsPar(false);
     setSimulateDensity(false);
+    setShowCampaigns(true);
   };
 
   const applyHazardPreset = (preset) => {
@@ -4911,12 +4913,14 @@ function DisasterRadarHeatmapInner({
         });
       }
     } else {
-      // Restore cluster markers & heat cloud
-      if (markersGroupRef.current && !map.hasLayer(markersGroupRef.current)) {
-        map.addLayer(markersGroupRef.current);
-      }
-      if (heatCloudGroupRef.current && !map.hasLayer(heatCloudGroupRef.current)) {
-        map.addLayer(heatCloudGroupRef.current);
+      // Restore cluster markers & heat cloud (only when Relief Campaigns layer is enabled)
+      if (showCampaigns) {
+        if (markersGroupRef.current && !map.hasLayer(markersGroupRef.current)) {
+          map.addLayer(markersGroupRef.current);
+        }
+        if (heatCloudGroupRef.current && !map.hasLayer(heatCloudGroupRef.current)) {
+          map.addLayer(heatCloudGroupRef.current);
+        }
       }
 
       // Restore tooltips on GeoJSON province layers
@@ -4929,7 +4933,37 @@ function DisasterRadarHeatmapInner({
         });
       }
     }
-  }, [focusedProvince]);
+  }, [focusedProvince, showCampaigns]);
+
+  // ── Toggle Relief Campaign Cluster Pins, Heat Clouds & Exact Pins cleanly on/off ──
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    if (!showCampaigns) {
+      if (markersGroupRef.current && map.hasLayer(markersGroupRef.current)) {
+        map.removeLayer(markersGroupRef.current);
+      }
+      if (heatCloudGroupRef.current && map.hasLayer(heatCloudGroupRef.current)) {
+        map.removeLayer(heatCloudGroupRef.current);
+      }
+      if (campaignPinsGroupRef.current && map.hasLayer(campaignPinsGroupRef.current)) {
+        map.removeLayer(campaignPinsGroupRef.current);
+      }
+    } else {
+      if (!focusedProvince) {
+        if (markersGroupRef.current && !map.hasLayer(markersGroupRef.current)) {
+          map.addLayer(markersGroupRef.current);
+        }
+        if (heatCloudGroupRef.current && !map.hasLayer(heatCloudGroupRef.current)) {
+          map.addLayer(heatCloudGroupRef.current);
+        }
+      }
+      if (campaignPinsGroupRef.current && !map.hasLayer(campaignPinsGroupRef.current)) {
+        map.addLayer(campaignPinsGroupRef.current);
+      }
+    }
+  }, [showCampaigns, focusedProvince, mapReady]);
 
   // ── Render Exact Campaign Pin Locations in Focused Province ─────────────
   // "Clicking it reveals exact pin location on where the campaign really is in that exact province location"
@@ -5857,7 +5891,7 @@ function DisasterRadarHeatmapInner({
           {/* Leaflet Map Stage */}
           <div
             ref={containerRef}
-            className={`radar-leaflet-stage ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${activeLayer === 'satellite' ? 'is-satellite-mode' : ''} ${currentZoomLevel >= 13 ? 'is-ultra-zoom' : currentZoomLevel >= 11 ? 'is-deep-zoom' : ''}`}
+            className={`radar-leaflet-stage ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${activeLayer === 'satellite' ? 'is-satellite-mode' : ''} ${currentZoomLevel <= 6 ? 'is-low-zoom' : ''} ${currentZoomLevel >= 13 ? 'is-ultra-zoom' : currentZoomLevel >= 11 ? 'is-deep-zoom' : ''}`}
           />
 
           {/* 60 FPS Live Animated Wind Streamlines Canvas Overlay (Pointer-Events None) */}
@@ -6348,6 +6382,23 @@ function DisasterRadarHeatmapInner({
                   <div className="radar-layers-divider" />
 
                   <div className="radar-layers-section is-compact">
+                    <div className="radar-layers-sec-title">Display</div>
+
+                    <button
+                      type="button"
+                      className={`radar-overlay-toggle-row${showCampaigns ? ' is-on' : ''}`}
+                      onClick={() => setShowCampaigns((prev) => !prev)}
+                      title="Toggle relief campaign cluster pins & heatmap on/off for unobstructed hazard recon"
+                    >
+                      <span className="radar-overlay-row-left">
+                        <span className="material-symbols-outlined radar-overlay-ico campaigns">volunteer_activism</span>
+                        <span className="radar-overlay-name">Relief Campaigns</span>
+                      </span>
+                      <span className="radar-overlay-row-right">
+                        <span className={`radar-mini-switch${showCampaigns ? ' is-on' : ''}`} />
+                      </span>
+                    </button>
+
                     <div className="radar-sim-inline-row">
                       <button
                         type="button"

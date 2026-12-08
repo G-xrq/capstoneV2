@@ -7128,6 +7128,10 @@ path.leaflet-interactive:active,
   color: #fb7185;
 }
 
+.bbdrts-radar-command .radar-overlay-ico.campaigns {
+  color: var(--ui-accent-light, var(--ui-accent, #34d399));
+}
+
 .bbdrts-radar-command .radar-overlay-copy {
   display: flex;
   flex-direction: column;
@@ -7686,6 +7690,39 @@ path.leaflet-interactive:active,
 }
 
 /* Weather Station Wind Vector Arrow & PAR Corner Coordinates */
+/* Compact Low-Zoom Weather Hub Chips & Subtle Seismic Hierarchy (Eliminates Overlap at Country View) */
+.radar-leaflet-stage.is-low-zoom .radar-wx-chip {
+  height: 19px;
+  padding: 0 6px 0 4px;
+  gap: 3px;
+  font-size: 9.5px;
+  opacity: 0.9;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.radar-leaflet-stage.is-low-zoom .radar-wx-chip:hover {
+  opacity: 1;
+  z-index: 20;
+}
+
+.radar-leaflet-stage.is-low-zoom .radar-wx-chip .radar-wx-ico {
+  font-size: 11.5px;
+}
+
+.radar-leaflet-stage.is-low-zoom .radar-wx-chip .radar-wx-arrow,
+.radar-leaflet-stage.is-low-zoom .radar-wx-chip .radar-wx-wind {
+  display: none;
+}
+
+.radar-leaflet-stage.is-low-zoom .radar-quake-beacon {
+  opacity: 0.86;
+  transition: opacity 0.15s ease;
+}
+
+.radar-leaflet-stage.is-low-zoom .radar-quake-beacon:hover {
+  opacity: 1;
+}
+
 .radar-wx-arrow {
   font-size: 11px !important;
   color: #38bdf8;
