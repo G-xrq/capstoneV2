@@ -7440,15 +7440,18 @@ path.leaflet-interactive:active,
   }
 }
 
-/* ── 60 FPS Live Animated Wind Streamlines Canvas, Smoothed NASA IMERG & Himawari-9 IR Satellite Layer ── */
-.radar-imerg-tile-layer {
-  filter: blur(5.5px) saturate(1.22) contrast(1.06);
-  image-rendering: auto;
-}
-
+/* ── 60 FPS Live Animated Wind Streamlines Canvas, Silky Bicubic Rain Radar & Himawari-9 IR Satellite Layer ── */
 .radar-rain-overlay-img {
   image-rendering: auto;
   pointer-events: none !important;
+  filter: saturate(1.12);
+}
+
+.bbdrts-radar-command .radar-playback-scrubber {
+  width: 82px;
+  height: 4px;
+  accent-color: #38bdf8;
+  cursor: pointer;
 }
 
 .bbdrts-radar-command .radar-wind-canvas {
