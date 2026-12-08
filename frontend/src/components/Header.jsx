@@ -101,17 +101,27 @@ export default function Header({
   const [showLiveTrackerModal, setShowLiveTrackerModal] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null); // 'campaigns' | 'transparency' | null
   const [collapsedBroadcast, setCollapsedBroadcast] = useState(null);
+  const [collapsedBroadcastList, setCollapsedBroadcastList] = useState([]);
+  const [isBroadcastPopoverOpen, setIsBroadcastPopoverOpen] = useState(false);
 
   // Synchronize collapsed broadcast announcement state
   useEffect(() => {
     const handleBroadcastStatus = (e) => {
       if (e?.detail?.isCollapsed && e?.detail?.activeAnnouncement) {
         setCollapsedBroadcast(e.detail.activeAnnouncement);
+        setCollapsedBroadcastList(
+          Array.isArray(e.detail.announcements) && e.detail.announcements.length > 0
+            ? e.detail.announcements
+            : [e.detail.activeAnnouncement]
+        );
       } else {
         setCollapsedBroadcast(null);
+        setCollapsedBroadcastList([]);
+        setIsBroadcastPopoverOpen(false);
       }
     };
     window.addEventListener('bbdrts_broadcast_status', handleBroadcastStatus);
+    window.dispatchEvent(new CustomEvent('bbdrts_request_broadcast_status'));
     return () => window.removeEventListener('bbdrts_broadcast_status', handleBroadcastStatus);
   }, []);
 
@@ -120,21 +130,34 @@ export default function Header({
     if (showAuth) {
       setActiveDropdown(null);
       setIsProfileOpen(false);
+      setIsBroadcastPopoverOpen(false);
       setMobileMenuOpen(false);
     }
   }, [showAuth]);
 
-  // Close profile dropdown & nav dropdowns when clicking outside
+  // Close profile dropdown, broadcast popover & nav dropdowns when clicking outside or pressing Escape
   useEffect(() => {
     const handleWindowClick = () => {
       setIsProfileOpen(false);
       setActiveDropdown(null);
+      setIsBroadcastPopoverOpen(false);
     };
-    if (isProfileOpen || activeDropdown) {
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setIsProfileOpen(false);
+        setActiveDropdown(null);
+        setIsBroadcastPopoverOpen(false);
+      }
+    };
+    if (isProfileOpen || activeDropdown || isBroadcastPopoverOpen) {
       window.addEventListener('click', handleWindowClick);
+      window.addEventListener('keydown', handleEsc);
     }
-    return () => window.removeEventListener('click', handleWindowClick);
-  }, [isProfileOpen, activeDropdown]);
+    return () => {
+      window.removeEventListener('click', handleWindowClick);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isProfileOpen, activeDropdown, isBroadcastPopoverOpen]);
 
   // Formatted User Display Name & Initials
   let rawName = dbUser?.role === 'organization'
@@ -516,25 +539,95 @@ export default function Header({
           {/* Right Cluster: Minimalist Geist Action Controls */}
           <div className="bbdrts-header-actions">
 
-            {/* Reopen Broadcast Pill (Only shown when an announcement is active but hidden/collapsed by user) */}
-            {collapsedBroadcast && (
-              <button
-                type="button"
-                className={`bbdrts-header-broadcast-pill severity-${(collapsedBroadcast.severity || 'general').toLowerCase()}`}
-                onClick={() => window.dispatchEvent(new CustomEvent('bbdrts_toggle_broadcast', { detail: { collapsed: false } }))}
-                title="Show active broadcast announcement banner"
-                aria-label="Show active broadcast announcement banner"
-              >
-                <span className="bbdrts-live-beacon" />
-                <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
-                  {collapsedBroadcast.severity === 'EMERGENCY' ? 'warning' : (collapsedBroadcast.severity === 'OPERATIONAL' ? 'info' : 'podcasts')}
-                </span>
-                <span className="bbdrts-header-broadcast-label">
-                  {collapsedBroadcast.severity === 'EMERGENCY' ? 'Emergency Alert' : (collapsedBroadcast.severity === 'OPERATIONAL' ? 'Notice Active' : 'Advisory Active')}
-                </span>
-                <span className="bbdrts-header-show-badge">Show ▾</span>
-              </button>
-            )}
+            {/* Minimized Broadcast Trigger & Interactive Popover (Matches Geist Icon Button Language) */}
+            {collapsedBroadcast && (() => {
+              const topSev = (collapsedBroadcast.severity || 'general').toLowerCase();
+              const alertCount = collapsedBroadcastList.length || 1;
+              const sevIcon = topSev === 'emergency' ? 'warning' : (topSev === 'operational' ? 'info' : 'campaign');
+              const sevTitle = topSev === 'emergency' ? 'Emergency Alert' : (topSev === 'operational' ? 'Operational Notice' : 'Platform Advisory');
+
+              return (
+                <div
+                  className="bbdrts-header-broadcast-wrap"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    className={`bbdrts-icon-btn bbdrts-header-broadcast-btn severity-${topSev}${isBroadcastPopoverOpen ? ' active' : ''}`}
+                    onClick={() => {
+                      setIsProfileOpen(false);
+                      setActiveDropdown(null);
+                      setIsBroadcastPopoverOpen((prev) => !prev);
+                    }}
+                    title={`${sevTitle}${alertCount > 1 ? ` (${alertCount} active)` : ''} — click to view`}
+                    aria-label={`${sevTitle} (${alertCount} active)`}
+                    aria-expanded={isBroadcastPopoverOpen}
+                  >
+                    <span className="material-symbols-outlined bbdrts-header-broadcast-ico">
+                      {sevIcon}
+                    </span>
+                    {alertCount > 1 ? (
+                      <span className={`bbdrts-header-broadcast-count severity-${topSev}`}>
+                        {alertCount > 9 ? '9+' : alertCount}
+                      </span>
+                    ) : (
+                      <span className={`bbdrts-header-broadcast-dot severity-${topSev}`} />
+                    )}
+                  </button>
+
+                  {isBroadcastPopoverOpen && (
+                    <div className="bbdrts-header-broadcast-popover" role="dialog" aria-label="Active alerts">
+                      <div className="bbdrts-hbp-head">
+                        <div className="bbdrts-hbp-heading">
+                          <span>Active Alerts</span>
+                          <span className="bbdrts-hbp-count">{alertCount}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="bbdrts-hbp-pin-btn"
+                          onClick={() => {
+                            setIsBroadcastPopoverOpen(false);
+                            window.dispatchEvent(new CustomEvent('bbdrts_toggle_broadcast', { detail: { collapsed: false } }));
+                          }}
+                          title="Pin banner back to the top"
+                        >
+                          <span className="material-symbols-outlined">push_pin</span>
+                          <span>Pin bar</span>
+                        </button>
+                      </div>
+
+                      <div className="bbdrts-hbp-list">
+                        {collapsedBroadcastList.map((item) => {
+                          const itemSev = (item.severity || 'general').toLowerCase();
+                          const itemLabel = itemSev === 'emergency' ? 'Emergency' : (itemSev === 'operational' ? 'Notice' : 'Advisory');
+                          return (
+                            <div key={item.id} className={`bbdrts-hbp-item severity-${itemSev}`}>
+                              <div className="bbdrts-hbp-item-top">
+                                <span className={`bbdrts-hbp-tag severity-${itemSev}`}>
+                                  <span className="bbdrts-hbp-tag-dot" />
+                                  <span>{itemLabel}</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  className="bbdrts-hbp-dismiss"
+                                  onClick={() => window.dispatchEvent(new CustomEvent('bbdrts_dismiss_broadcast', { detail: { id: item.id } }))}
+                                  title="Dismiss alert"
+                                  aria-label={`Dismiss ${item.title}`}
+                                >
+                                  <span className="material-symbols-outlined">close</span>
+                                </button>
+                              </div>
+                              <div className="bbdrts-hbp-title">{item.title}</div>
+                              <p className="bbdrts-hbp-msg">{item.message}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Live Stream Trigger */}
             <button
