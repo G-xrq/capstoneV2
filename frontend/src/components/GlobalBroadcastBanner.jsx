@@ -54,7 +54,6 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
 
   useEffect(() => {
     fetchActiveAnnouncements();
-    // Quiet 3-minute fallback poll alongside instant SSE push
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       fetchActiveAnnouncements();
@@ -73,16 +72,16 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
   const safeIndex = visibleAnnouncements.length > 0 ? Math.min(currentIndex, visibleAnnouncements.length - 1) : 0;
   const current = visibleAnnouncements[safeIndex] || null;
 
-  // Auto-rotate between multiple active announcements (pause on hover or while reader popover is open)
+  // Auto-rotate between multiple active announcements (pauses on hover, while collapsed, or when reader is open)
   useEffect(() => {
     if (visibleAnnouncements.length <= 1 || isPaused || isCollapsed || isReaderOpen) return;
     const rotateInterval = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % visibleAnnouncements.length);
-    }, 14000);
+    }, 24000);
     return () => clearInterval(rotateInterval);
   }, [visibleAnnouncements.length, isPaused, isCollapsed, isReaderOpen]);
 
-  // Close full-alert reader on outside click or Escape
+  // Close optional full-alert reader on outside click or Escape
   useEffect(() => {
     if (!isReaderOpen) return;
     const handleOutside = (e) => {
@@ -100,72 +99,6 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
       window.removeEventListener('keydown', handleEsc);
     };
   }, [isReaderOpen]);
-
-  const emitBroadcastStatus = useCallback(() => {
-    if (visibleAnnouncements.length === 0 || !current) {
-      window.dispatchEvent(new CustomEvent('bbdrts_broadcast_status', {
-        detail: {
-          isCollapsed: false,
-          activeAnnouncement: null,
-          announcements: [],
-          count: 0
-        }
-      }));
-      return;
-    }
-
-    window.dispatchEvent(new CustomEvent('bbdrts_broadcast_status', {
-      detail: {
-        isCollapsed: Boolean(isCollapsed),
-        activeAnnouncement: current,
-        announcements: visibleAnnouncements,
-        count: visibleAnnouncements.length
-      }
-    }));
-  }, [isCollapsed, current, visibleAnnouncements]);
-
-  // Synchronize broadcast status with Header
-  useEffect(() => {
-    emitBroadcastStatus();
-  }, [emitBroadcastStatus]);
-
-  // Global listeners so Header can request status, pin/collapse, or dismiss individual alerts
-  useEffect(() => {
-    const handleToggle = (e) => {
-      const targetState = e?.detail?.collapsed !== undefined ? Boolean(e.detail.collapsed) : false;
-      setIsCollapsed(targetState);
-      if (targetState) setIsReaderOpen(false);
-      try {
-        sessionStorage.setItem('bbdrts_broadcast_collapsed', String(targetState));
-      } catch (_) {}
-    };
-
-    const handleRemoteDismiss = (e) => {
-      const id = e?.detail?.id;
-      if (id === undefined || id === null) return;
-      setDismissedIds((prev) => {
-        if (prev.includes(id)) return prev;
-        const updated = [...prev, id];
-        try {
-          sessionStorage.setItem('bbdrts_dismissed_announcements', JSON.stringify(updated));
-        } catch (_) {}
-        return updated;
-      });
-    };
-
-    const handleRequestStatus = () => {
-      emitBroadcastStatus();
-    };
-
-    window.addEventListener('bbdrts_toggle_broadcast', handleToggle);
-    window.addEventListener('bbdrts_dismiss_broadcast', handleRemoteDismiss);
-    window.addEventListener('bbdrts_request_broadcast_status', handleRequestStatus);
-    return () => {
-      window.removeEventListener('bbdrts_toggle_broadcast', handleToggle);
-      window.removeEventListener('bbdrts_dismiss_broadcast', handleRemoteDismiss);
-      window.removeEventListener('bbdrts_request_broadcast_status', handleRequestStatus);
-    };
-  }, [emitBroadcastStatus]);
 
   if (visibleAnnouncements.length === 0 || !current) return null;
 
@@ -188,19 +121,44 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
     }
   };
 
-  // When minimized, take strictly 0 vertical space above Header (Header renders compact icon trigger + popover)
-  if (isCollapsed) {
-    return null;
-  }
-
   const getSeverityMeta = (sev) => {
     const upper = (sev || 'GENERAL').toUpperCase();
-    if (upper === 'EMERGENCY') return { cls: 'emergency', label: 'Emergency', icon: 'warning' };
-    if (upper === 'OPERATIONAL') return { cls: 'operational', label: 'Notice', icon: 'info' };
-    return { cls: 'general', label: 'Advisory', icon: 'campaign' };
+    if (upper === 'EMERGENCY') {
+      return { cls: 'emergency', label: 'EMERGENCY ALERT', shortLabel: 'Emergency Alert' };
+    }
+    if (upper === 'OPERATIONAL') {
+      return { cls: 'operational', label: 'OPERATIONAL NOTICE', shortLabel: 'Operational Notice' };
+    }
+    return { cls: 'general', label: 'PLATFORM ADVISORY', shortLabel: 'Platform Advisory' };
   };
 
   const meta = getSeverityMeta(current.severity);
+
+  // When hidden, render ONLY a sleek centered edge pull-tab (0px vertical layout shift, zero navbar clutter)
+  if (isCollapsed) {
+    const tabLabel =
+      visibleAnnouncements.length > 1
+        ? `${visibleAnnouncements.length} Active Alerts`
+        : meta.shortLabel;
+
+    return (
+      <button
+        type="button"
+        className={`bbdrts-broadcast-edge-tab severity-${meta.cls}`}
+        onClick={() => toggleCollapse(false)}
+        title={`Pull down ${tabLabel.toLowerCase()}: ${current.title}`}
+        aria-label={`Show ${tabLabel}`}
+      >
+        <span className="bbdrts-broadcast-dot" />
+        <span className="bbdrts-edge-tab-label">{tabLabel}</span>
+        <span className="material-symbols-outlined bbdrts-edge-tab-chevron">keyboard_arrow_down</span>
+      </button>
+    );
+  }
+
+  // Smooth, readable marquee duration scaled proportionally to headline length
+  const headlineChars = (current.title?.length || 0) + (current.message?.length || 0);
+  const tickerDurationSec = Math.max(24, Math.min(60, Math.round(headlineChars * 0.26)));
 
   return (
     <div
@@ -211,67 +169,82 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
       onMouseLeave={() => setIsPaused(false)}
     >
       <div className="bbdrts-broadcast-inner">
-        <button
-          type="button"
-          className="bbdrts-broadcast-left"
-          onClick={() => setIsReaderOpen((prev) => !prev)}
-          title="Click to read full announcement"
-          aria-expanded={isReaderOpen}
-        >
+        <div className="bbdrts-broadcast-left">
           <span className="bbdrts-broadcast-tag">
             <span className="bbdrts-broadcast-dot" />
             <span>{meta.label}</span>
           </span>
 
-          <span className="bbdrts-broadcast-summary">
-            <strong className="bbdrts-broadcast-title">{current.title}</strong>
-            <span className="bbdrts-broadcast-divider" aria-hidden="true">·</span>
-            <span className="bbdrts-broadcast-msg">{current.message}</span>
-          </span>
-
-          <span className="bbdrts-broadcast-read-cue" aria-hidden="true">
-            <span className="material-symbols-outlined">
-              {isReaderOpen ? 'expand_less' : 'expand_more'}
-            </span>
-          </span>
-        </button>
+          <div
+            className={`bbdrts-broadcast-ticker-viewport${isPaused ? ' is-paused' : ''}`}
+            onClick={() => setIsReaderOpen((prev) => !prev)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setIsReaderOpen((prev) => !prev);
+              }
+            }}
+            title="Hover to pause · Click to view full alert"
+            aria-expanded={isReaderOpen}
+          >
+            <div
+              key={`${current.id}-${safeIndex}`}
+              className="bbdrts-broadcast-ticker-track"
+              style={{ animationDuration: `${tickerDurationSec}s` }}
+            >
+              <div className="bbdrts-ticker-item">
+                <strong className="bbdrts-broadcast-title">{current.title}</strong>
+                <span className="bbdrts-broadcast-divider" aria-hidden="true">•</span>
+                <span className="bbdrts-broadcast-msg">{current.message}</span>
+              </div>
+              <div className="bbdrts-ticker-item" aria-hidden="true">
+                <strong className="bbdrts-broadcast-title">{current.title}</strong>
+                <span className="bbdrts-broadcast-divider" aria-hidden="true">•</span>
+                <span className="bbdrts-broadcast-msg">{current.message}</span>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div className="bbdrts-broadcast-right">
           {visibleAnnouncements.length > 1 && (
-            <div className="bbdrts-broadcast-pagination">
-              <button
-                type="button"
-                className="bbdrts-broadcast-ctrl-btn"
-                onClick={() => setCurrentIndex((prev) => (prev - 1 + visibleAnnouncements.length) % visibleAnnouncements.length)}
-                aria-label="Previous announcement"
-                title="Previous alert"
-              >
-                <span className="material-symbols-outlined">chevron_left</span>
-              </button>
-              <span className="bbdrts-broadcast-page-indicator">
-                {safeIndex + 1}/{visibleAnnouncements.length}
-              </span>
-              <button
-                type="button"
-                className="bbdrts-broadcast-ctrl-btn"
-                onClick={() => setCurrentIndex((prev) => (prev + 1) % visibleAnnouncements.length)}
-                aria-label="Next announcement"
-                title="Next alert"
-              >
-                <span className="material-symbols-outlined">chevron_right</span>
-              </button>
-            </div>
+            <>
+              <div className="bbdrts-broadcast-pagination">
+                <button
+                  type="button"
+                  className="bbdrts-broadcast-ctrl-btn"
+                  onClick={() => setCurrentIndex((prev) => (prev - 1 + visibleAnnouncements.length) % visibleAnnouncements.length)}
+                  aria-label="Previous announcement"
+                  title="Previous alert"
+                >
+                  <span className="material-symbols-outlined">chevron_left</span>
+                </button>
+                <span className="bbdrts-broadcast-page-indicator">
+                  {safeIndex + 1} / {visibleAnnouncements.length}
+                </span>
+                <button
+                  type="button"
+                  className="bbdrts-broadcast-ctrl-btn"
+                  onClick={() => setCurrentIndex((prev) => (prev + 1) % visibleAnnouncements.length)}
+                  aria-label="Next announcement"
+                  title="Next alert"
+                >
+                  <span className="material-symbols-outlined">chevron_right</span>
+                </button>
+              </div>
+              <span className="bbdrts-broadcast-sep" aria-hidden="true" />
+            </>
           )}
 
-          {visibleAnnouncements.length > 1 && <span className="bbdrts-broadcast-sep" aria-hidden="true" />}
-
-          {/* Minimize to Header compact icon */}
+          {/* Tuck banner up into the centered top edge pull-tab */}
           <button
             type="button"
             className="bbdrts-broadcast-ctrl-btn"
             onClick={() => toggleCollapse(true)}
-            title="Minimize to header"
-            aria-label="Minimize announcement to header"
+            title="Hide banner (tucks into top edge handle)"
+            aria-label="Hide announcement banner"
           >
             <span className="material-symbols-outlined">keyboard_arrow_up</span>
           </button>
@@ -289,7 +262,7 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
         </div>
       </div>
 
-      {/* Expandable Full-Text Reader Popover (cleanly shows untruncated alerts on click) */}
+      {/* Optional Click-to-Read Full Alert Popover */}
       {isReaderOpen && (
         <div className="bbdrts-broadcast-reader" role="region" aria-label="Active announcements">
           <div className="bbdrts-broadcast-reader-head">
@@ -303,7 +276,7 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
               onClick={() => toggleCollapse(true)}
             >
               <span className="material-symbols-outlined">keyboard_arrow_up</span>
-              <span>Minimize to header</span>
+              <span>Hide bar</span>
             </button>
           </div>
           <div className="bbdrts-broadcast-reader-list">
@@ -319,7 +292,7 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
                   <div className="bbdrts-broadcast-reader-item-top">
                     <span className={`bbdrts-broadcast-reader-pill severity-${itemMeta.cls}`}>
                       <span className="bbdrts-broadcast-dot" />
-                      <span>{itemMeta.label}</span>
+                      <span>{itemMeta.shortLabel}</span>
                     </span>
                     <div className="bbdrts-broadcast-reader-item-meta">
                       {relTime && <span className="bbdrts-broadcast-reader-time">{relTime}</span>}
