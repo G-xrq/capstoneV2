@@ -7459,6 +7459,13 @@ path.leaflet-interactive:active,
   filter: saturate(1.18);
 }
 
+.bbdrts-radar-command .radar-playback-scrubber {
+  width: 82px;
+  height: 4px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
 .bbdrts-radar-command .radar-wind-canvas {
   position: absolute;
   inset: 0;
