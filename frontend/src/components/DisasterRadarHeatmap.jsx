@@ -2295,6 +2295,9 @@ function DisasterRadarHeatmapInner({
     map.on('moveend zoomend resize', handleMoveEnd);
 
     if (windFieldGridRef.current) {
+      if (windFieldGridRef.current.stats) {
+        setWindFlowStats(windFieldGridRef.current.stats);
+      }
       startAnimLoop(windFieldGridRef.current);
     } else {
       setWindFlowLoading(true);
@@ -2341,13 +2344,14 @@ function DisasterRadarHeatmapInner({
             }
           }
 
-          const grid = { lats: PH_WIND_GRID_LATS, lngs: PH_WIND_GRID_LNGS, rows, cols, uMatrix, vMatrix };
-          windFieldGridRef.current = grid;
-          setWindFlowStats({
+          const stats = {
             maxSpeed: Math.round(maxSpeed),
             maxGust: Math.round(maxGust),
             avgSpeed: count ? Math.round(avgSum / count) : 0
-          });
+          };
+          const grid = { lats: PH_WIND_GRID_LATS, lngs: PH_WIND_GRID_LNGS, rows, cols, uMatrix, vMatrix, stats };
+          windFieldGridRef.current = grid;
+          setWindFlowStats(stats);
           startAnimLoop(grid);
         })
         .catch(() => {
@@ -5609,34 +5613,108 @@ function DisasterRadarHeatmapInner({
                     </div>
                   </div>
 
-                  {/* Live Telemetry KPI Strip */}
-                  <div className="radar-intel-kpis">
-                    <div className="radar-intel-kpi">
-                      <span className="radar-intel-kpi-lbl">Peak Wind</span>
-                      <span className="radar-intel-kpi-val">
-                        {hazardIntelSummary.peakWindKmh !== null ? `${hazardIntelSummary.peakWindKmh} km/h` : '—'}
-                      </span>
-                    </div>
-                    <div className="radar-intel-kpi">
-                      <span className="radar-intel-kpi-lbl">Peak Quake</span>
-                      <span className="radar-intel-kpi-val">
-                        {showEarthquakes && strongestQuake ? `M${Number(strongestQuake?.properties?.mag || 0).toFixed(1)}` : '—'}
-                      </span>
-                    </div>
-                    <div className="radar-intel-kpi">
-                      <span className="radar-intel-kpi-lbl">Ops in Risk</span>
-                      <span className="radar-intel-kpi-val is-accent">
-                        {hazardIntelSummary.exposedOpsCount}
-                      </span>
-                    </div>
-                  </div>
+                  {/* Dynamic Contextual KPI Strip (Shows ONLY live metrics for active layers — zero empty dashes) */}
+                  {(() => {
+                    const activeRainFrame = weatherRadarFrames[weatherRadarFrameIdx];
+                    const kpis = [];
+                    if (showWeatherRadar) {
+                      const peak = activeRainFrame?.peakMm ?? 0;
+                      const rainGrade = peak >= 3.5 ? 'Heavy' : peak >= 1.2 ? 'Moderate' : peak >= 0.1 ? 'Light' : 'Clear';
+                      kpis.push({
+                        id: 'rain',
+                        label: 'Peak Rain',
+                        val: weatherRadarLoading ? '...' : `${peak.toFixed(1)} mm/h`,
+                        sub: activeRainFrame ? `${rainGrade} · ${activeRainFrame.relTag}` : 'Syncing',
+                        tone: peak >= 3.5 ? 'crimson' : 'sky'
+                      });
+                      if (!showWindFlow && !showEarthquakes && !showVolcanoes) {
+                        const covPct = activeRainFrame ? Math.round((activeRainFrame.activeCells / 81) * 100) : 0;
+                        kpis.push({
+                          id: 'cov',
+                          label: 'Coverage',
+                          val: weatherRadarLoading ? '...' : `${covPct}% PAR`,
+                          sub: activeRainFrame?.timeLabel || 'Live',
+                          tone: 'default'
+                        });
+                      }
+                    }
+                    if (showWindFlow) {
+                      const spd = windFlowStats?.maxSpeed;
+                      kpis.push({
+                        id: 'wind',
+                        label: 'Peak Wind',
+                        val: windFlowLoading ? '...' : spd !== undefined ? `${spd} km/h` : 'Live',
+                        sub: windFlowStats?.maxGust ? `Gusts ${windFlowStats.maxGust}` : 'PAR Grid',
+                        tone: spd >= 45 ? 'crimson' : 'sky'
+                      });
+                    }
+                    if (showEarthquakes) {
+                      const topMag = strongestQuake ? Number(strongestQuake?.properties?.mag || 0) : null;
+                      kpis.push({
+                        id: 'quake',
+                        label: 'Peak Quake',
+                        val: earthquakesLoading ? '...' : topMag !== null ? `M${topMag.toFixed(1)}` : 'None',
+                        sub: `${earthquakes.length} in ${quakeWindowDays}d`,
+                        tone: topMag >= 5.0 ? 'crimson' : 'orange'
+                      });
+                    }
+                    if (showVolcanoes) {
+                      kpis.push({
+                        id: 'volc',
+                        label: 'Volcanoes',
+                        val: volcanoesLoading ? '...' : `${eonetEvents.length} Live`,
+                        sub: '6 Monitored',
+                        tone: eonetEvents.length > 0 ? 'crimson' : 'default'
+                      });
+                    }
+                    if (showEarthquakes || showVolcanoes) {
+                      kpis.push({
+                        id: 'ops',
+                        label: 'Ops Nearby',
+                        val: `${hazardIntelSummary.exposedOpsCount}`,
+                        sub: hazardIntelSummary.exposedOpsCount > 0 ? 'In risk zone' : 'Clear',
+                        tone: hazardIntelSummary.exposedOpsCount > 0 ? 'accent' : 'default'
+                      });
+                    }
+                    return kpis.length > 0 ? (
+                      <div className={`radar-intel-kpis cols-${Math.min(3, kpis.length)}`}>
+                        {kpis.slice(0, 3).map((k) => (
+                          <div key={k.id} className="radar-intel-kpi">
+                            <span className="radar-intel-kpi-lbl">{k.label}</span>
+                            <span className={`radar-intel-kpi-val is-${k.tone}`}>{k.val}</span>
+                            {k.sub && <span className="radar-intel-kpi-sub">{k.sub}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
 
-                  {/* Active Layers Chips */}
+                  {/* Clickable Active Layers Chips (Click any chip to toggle that layer off) */}
                   <div className="radar-intel-active-tags">
-                    {showWeatherRadar && <span className="radar-intel-tag sky">Rain Radar</span>}
-                    {showWindFlow && <span className="radar-intel-tag sky">Wind Flow</span>}
-                    {showEarthquakes && <span className="radar-intel-tag orange">USGS {quakeWindowDays}d</span>}
-                    {showVolcanoes && <span className="radar-intel-tag crimson">Volcanoes</span>}
+                    {showWeatherRadar && (
+                      <button type="button" className="radar-intel-tag sky" onClick={() => setShowWeatherRadar(false)} title="Turn off Rain Radar">
+                        <span>Rain Radar</span>
+                        <span className="material-symbols-outlined">close</span>
+                      </button>
+                    )}
+                    {showWindFlow && (
+                      <button type="button" className="radar-intel-tag sky" onClick={() => setShowWindFlow(false)} title="Turn off Wind Flow">
+                        <span>Wind Flow</span>
+                        <span className="material-symbols-outlined">close</span>
+                      </button>
+                    )}
+                    {showEarthquakes && (
+                      <button type="button" className="radar-intel-tag orange" onClick={() => setShowEarthquakes(false)} title="Turn off Earthquakes">
+                        <span>USGS {quakeWindowDays}d</span>
+                        <span className="material-symbols-outlined">close</span>
+                      </button>
+                    )}
+                    {showVolcanoes && (
+                      <button type="button" className="radar-intel-tag crimson" onClick={() => setShowVolcanoes(false)} title="Turn off Volcanoes">
+                        <span>Volcanoes</span>
+                        <span className="material-symbols-outlined">close</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Clickable Live Events Feed */}
@@ -5998,36 +6076,58 @@ function DisasterRadarHeatmapInner({
               </button>
             </div>
 
-            {/* Compact Live Radar Playback Pill with Smooth Scrubber (Appears only while Rain Radar is active) */}
-            {showWeatherRadar && weatherRadarFrames.length > 0 && (
-              <div className="radar-live-playback-pill" title="12-Hour Live Philippine Precipitation Radar Loop">
-                <button
-                  type="button"
-                  className="radar-playback-btn"
-                  onClick={() => setWeatherRadarPlaying((p) => !p)}
-                  aria-label={weatherRadarPlaying ? 'Pause radar loop' : 'Play radar loop'}
-                >
-                  <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
-                </button>
-                <span className="radar-playback-time">
-                  {weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel || '--:--'}{' '}
-                  {weatherRadarFrames[weatherRadarFrameIdx]?.relTag ? `(${weatherRadarFrames[weatherRadarFrameIdx].relTag})` : ''}
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.max(0, weatherRadarFrames.length - 1)}
-                  step={1}
-                  value={weatherRadarFrameIdx}
-                  onChange={(e) => {
-                    setWeatherRadarPlaying(false);
-                    setWeatherRadarFrameIdx(Number(e.target.value));
-                  }}
-                  className="radar-playback-scrubber"
-                  aria-label="Scrub precipitation radar timeline"
-                />
-              </div>
-            )}
+            {/* Sleek Live Radar Playback Pill with Custom Track, NOW Marker & Non-Jittering Timestamp */}
+            {showWeatherRadar && weatherRadarFrames.length > 0 && (() => {
+              const curFrame = weatherRadarFrames[weatherRadarFrameIdx] || {};
+              const maxIdx = Math.max(1, weatherRadarFrames.length - 1);
+              const pct = Math.round((weatherRadarFrameIdx / maxIdx) * 100);
+              const nowIdx = Math.max(0, weatherRadarFrames.findIndex((f) => f.relTag === 'NOW'));
+              const nowPct = Math.round((nowIdx / maxIdx) * 100);
+              const isNow = curFrame.relTag === 'NOW';
+              return (
+                <div className="radar-live-playback-pill" title="12-Hour Live Philippine Precipitation Radar">
+                  <button
+                    type="button"
+                    className="radar-playback-btn"
+                    onClick={() => setWeatherRadarPlaying((p) => !p)}
+                    aria-label={weatherRadarPlaying ? 'Pause radar loop' : 'Play radar loop'}
+                  >
+                    <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
+                  </button>
+
+                  <span className="radar-playback-time">{curFrame.timeLabel || '--:--'}</span>
+
+                  <button
+                    type="button"
+                    className={`radar-playback-tag${isNow ? ' is-now' : ''}`}
+                    onClick={() => {
+                      setWeatherRadarPlaying(false);
+                      setWeatherRadarFrameIdx(nowIdx);
+                    }}
+                    title={isNow ? 'Current live hour' : 'Jump to NOW'}
+                  >
+                    {curFrame.relTag || 'NOW'}
+                  </button>
+
+                  <div className="radar-scrubber-wrap" style={{ '--scrubber-pct': `${pct}%`, '--now-pct': `${nowPct}%` }}>
+                    <span className="radar-scrubber-now-tick" aria-hidden="true" />
+                    <input
+                      type="range"
+                      min={0}
+                      max={maxIdx}
+                      step={1}
+                      value={weatherRadarFrameIdx}
+                      onChange={(e) => {
+                        setWeatherRadarPlaying(false);
+                        setWeatherRadarFrameIdx(Number(e.target.value));
+                      }}
+                      className="radar-playback-scrubber"
+                      aria-label="Scrub precipitation radar timeline"
+                    />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* ── Hotspot Dossier HUD Drawer (Automatically hides when individual Beacon Dossier is open to prevent overlap) ── */}
