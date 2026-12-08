@@ -98,7 +98,7 @@
 
 .radar-command-fullscreen .radar-unified-command-bar {
   flex-shrink: 0 !important;
-  height: 48px !important;
+  height: auto !important;
   min-height: 48px !important;
   width: 100% !important;
   z-index: 1000 !important;
@@ -3553,11 +3553,12 @@ path.leaflet-interactive:active,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 48px;
+  flex-wrap: wrap;
+  height: auto;
   min-height: 48px;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 0 14px;
+  padding: 7px 14px;
   background: var(--surface-header, var(--bg-surface));
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
@@ -3566,7 +3567,7 @@ path.leaflet-interactive:active,
   position: relative;
   z-index: 1500;
   user-select: none;
-  gap: 12px;
+  gap: 7px 10px;
   container-type: inline-size;
   container-name: radar-bar;
   transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -3575,15 +3576,15 @@ path.leaflet-interactive:active,
 .radar-bar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  gap: 8px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .radar-bar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
   min-width: 0;
 }
@@ -6452,8 +6453,9 @@ path.leaflet-interactive:active,
   display: inline-flex;
   align-items: center;
   height: 28px;
-  min-width: 175px;
-  max-width: 230px;
+  flex: 0 1 190px;
+  min-width: 120px;
+  max-width: 220px;
   background: #111113;
   border: 1px solid #27272a;
   border-radius: 7px;
@@ -8542,32 +8544,85 @@ path.leaflet-interactive:active,
   }
 }
 
-@container radar-bar (max-width: 1040px) {
+@container radar-bar (max-width: 1120px) {
+  .bbdrts-radar-command .radar-bar-left {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .bbdrts-radar-command .radar-bar-search {
-    min-width: 115px;
-    max-width: 148px;
+    margin-left: auto;
+    flex: 1 1 160px;
+    min-width: 130px;
+    max-width: 260px;
+  }
+
+  .bbdrts-radar-command .radar-bar-right {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: flex-start;
+    padding-top: 2px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  [data-theme="light"] .bbdrts-radar-command .radar-bar-right {
+    border-top-color: #ececef;
+  }
+
+  .bbdrts-radar-command .radar-bar-right .radar-telemetry-pill {
+    margin-left: auto;
   }
 }
 
-@container radar-bar (max-width: 920px) {
-  .bbdrts-radar-command .radar-bar-search {
+@container radar-bar (max-width: 680px) {
+  .bbdrts-radar-command .radar-bar-left {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .bbdrts-radar-command .radar-bar-divider,
+  .bbdrts-radar-command .radar-bar-search,
+  .bbdrts-radar-command .radar-bar-select {
     display: none;
+  }
+
+  .bbdrts-radar-command .radar-region-segmented-control {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .bbdrts-radar-command .radar-region-segmented-control::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bbdrts-radar-command .region-segment-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .bbdrts-radar-command .radar-bar-right {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .bbdrts-radar-command .radar-bar-right::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bbdrts-radar-command .radar-bar-right > * {
+    flex-shrink: 0;
   }
 }
 
 @media (max-width: 1180px) {
-  .bbdrts-radar-command .radar-bar-search {
-    min-width: 120px;
-    max-width: 155px;
-  }
-
-  /* Prevent Playback Pill from colliding with Bottom-Right Basemap Dock on medium/laptop/tablet viewports */
-  .bbdrts-radar-command .radar-bottom-left-dock-group {
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
   .bbdrts-radar-command .radar-hazards-popover,
   .bbdrts-radar-command .micro-legend-popover {
     z-index: 760;
@@ -8581,20 +8636,6 @@ path.leaflet-interactive:active,
     flex-wrap: wrap;
     padding: 7px 12px;
     gap: 6px 10px;
-  }
-
-  .bbdrts-radar-command .radar-bar-search {
-    display: none;
-  }
-
-  .bbdrts-radar-command .basemap-dock-btn {
-    padding: 0 8px;
-    font-size: 11px;
-    gap: 4px;
-  }
-
-  .bbdrts-radar-command .micro-legend-bar {
-    width: 42px;
   }
 }
 
