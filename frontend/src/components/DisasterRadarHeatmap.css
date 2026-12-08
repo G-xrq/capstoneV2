@@ -7440,20 +7440,15 @@ path.leaflet-interactive:active,
   }
 }
 
-/* ── 60 FPS Live Animated Wind Streamlines Canvas, Rain Heatmap Canvas & Himawari-9 IR Satellite Layer ── */
-.bbdrts-radar-command .radar-rain-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 2;
-  opacity: 0;
-  transition: opacity 0.25s ease;
+/* ── 60 FPS Live Animated Wind Streamlines Canvas, Smoothed NASA IMERG & Himawari-9 IR Satellite Layer ── */
+.radar-imerg-tile-layer {
+  filter: blur(5.5px) saturate(1.22) contrast(1.06);
+  image-rendering: auto;
 }
 
-.bbdrts-radar-command .radar-rain-canvas.is-active {
-  opacity: 1;
+.radar-rain-overlay-img {
+  image-rendering: auto;
+  pointer-events: none !important;
 }
 
 .bbdrts-radar-command .radar-wind-canvas {
