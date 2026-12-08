@@ -6108,14 +6108,14 @@ function DisasterRadarHeatmapInner({
                 <div className="radar-hazards-popover" role="dialog" aria-label="Live hazard overlays">
                   <div className="radar-layers-section">
                     <div className="radar-layers-sec-header">
-                      <span className="radar-layers-sec-title">Mission Presets</span>
+                      <span className="radar-layers-sec-title">Hazard Overlays</span>
                       {activeHazardCount > 0 && (
                         <button
                           type="button"
                           className="radar-hazards-clear-btn"
                           onClick={handleClearAllHazards}
                         >
-                          Clear All
+                          Reset
                         </button>
                       )}
                     </div>
@@ -6124,14 +6124,16 @@ function DisasterRadarHeatmapInner({
                         type="button"
                         className={`radar-preset-chip${showWindFlow && showWeatherStations && !showEarthquakes ? ' active' : ''}`}
                         onClick={() => applyHazardPreset('typhoon')}
+                        title="Activate Wind Flow, IR Clouds, Rain Radar, Weather Hubs & PAR"
                       >
                         <span className="material-symbols-outlined">cyclone</span>
-                        <span>Typhoon Watch</span>
+                        <span>Storm</span>
                       </button>
                       <button
                         type="button"
                         className={`radar-preset-chip${showEarthquakes && showVolcanoes && !showWindFlow ? ' active' : ''}`}
                         onClick={() => applyHazardPreset('seismic')}
+                        title="Activate Earthquakes, Volcanoes & Fault Lines"
                       >
                         <span className="material-symbols-outlined">volcano</span>
                         <span>Seismic</span>
@@ -6140,148 +6142,103 @@ function DisasterRadarHeatmapInner({
                         type="button"
                         className={`radar-preset-chip${showWindFlow && showEarthquakes && showVolcanoes ? ' active' : ''}`}
                         onClick={() => applyHazardPreset('full')}
+                        title="Activate all live hazard feeds"
                       >
                         <span className="material-symbols-outlined">radar</span>
-                        <span>Full Recon</span>
+                        <span>All</span>
                       </button>
                     </div>
                   </div>
 
                   <div className="radar-layers-divider" />
 
-                  <div className="radar-layers-section">
-                    <div className="radar-layers-sec-title">Atmosphere &amp; Storm Tracking</div>
+                  <div className="radar-layers-section is-compact">
+                    <div className="radar-layers-sec-title">Weather</div>
 
-                    {/* 1. Animated Wind Streamlines (60 FPS Canvas — Open-Meteo 36-pt PH Grid) */}
-                    <div className="radar-overlay-group">
-                      <button
-                        type="button"
-                        className={`radar-overlay-toggle-row${showWindFlow ? ' is-on' : ''}`}
-                        onClick={() => setShowWindFlow((prev) => !prev)}
-                        title="Animate real-time wind streamlines across the Philippine archipelago"
-                      >
-                        <span className="radar-overlay-row-left">
-                          <span className="material-symbols-outlined radar-overlay-ico wind">cyclone</span>
-                          <span className="radar-overlay-copy">
-                            <span className="radar-overlay-name">
-                              Live Wind Streamlines{showWindFlow && windFlowStats ? ` · Peak ${windFlowStats.maxSpeed} km/h` : ''}
-                            </span>
-                            <span className="radar-overlay-sub">
-                              {windFlowLoading
-                                ? 'Sampling 49-point PAR wind vector grid...'
-                                : windFlowError
-                                  ? windFlowError
-                                  : 'Real-time animated archipelago airflow'}
-                            </span>
+                    <button
+                      type="button"
+                      className={`radar-overlay-toggle-row${showWindFlow ? ' is-on' : ''}`}
+                      onClick={() => setShowWindFlow((prev) => !prev)}
+                      title="Animated real-time wind streamlines across the Philippine archipelago"
+                    >
+                      <span className="radar-overlay-row-left">
+                        <span className="material-symbols-outlined radar-overlay-ico wind">cyclone</span>
+                        <span className="radar-overlay-name">Wind Flow</span>
+                      </span>
+                      <span className="radar-overlay-row-right">
+                        {showWindFlow && (
+                          <span className="radar-overlay-metric">
+                            {windFlowLoading ? '...' : windFlowStats ? `${windFlowStats.maxSpeed} km/h` : ''}
                           </span>
-                        </span>
+                        )}
                         <span className={`radar-mini-switch${showWindFlow ? ' is-on' : ''}`} />
-                      </button>
+                      </span>
+                    </button>
 
-                      {showWindFlow && (
-                        <div className="radar-hazard-subcontrols">
-                          <span className="radar-dbz-lbl">Breeze</span>
-                          <span className="radar-wind-scale-bar" />
-                          <span className="radar-dbz-lbl">Gale 48+ km/h</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 2. Himawari-9 Band 13 Infrared Geostationary Satellite Clouds (NASA GIBS) */}
                     <button
                       type="button"
                       className={`radar-overlay-toggle-row${showHimawariClouds ? ' is-on' : ''}`}
                       onClick={() => setShowHimawariClouds((prev) => !prev)}
                       disabled={lowBandwidthMode}
-                      title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay live Himawari-9 geostationary infrared storm clouds'}
+                      title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Live Himawari-9 geostationary infrared storm clouds'}
                     >
                       <span className="radar-overlay-row-left">
                         <span className="material-symbols-outlined radar-overlay-ico cloud">satellite</span>
-                        <span className="radar-overlay-copy">
-                          <span className="radar-overlay-name">Himawari-9 IR Storm Clouds</span>
-                          <span className="radar-overlay-sub">Live geostationary cloud &amp; typhoon bands</span>
-                        </span>
+                        <span className="radar-overlay-name">IR Storm Clouds</span>
                       </span>
-                      <span className={`radar-mini-switch${showHimawariClouds ? ' is-on' : ''}`} />
+                      <span className="radar-overlay-row-right">
+                        <span className={`radar-mini-switch${showHimawariClouds ? ' is-on' : ''}`} />
+                      </span>
                     </button>
 
-                    {/* 3. Live Animated PH Rain Radar (81-Pt Full-PAR 12h Bicubic Nowcast) */}
-                    <div className="radar-overlay-group">
-                      <button
-                        type="button"
-                        className={`radar-overlay-toggle-row${showWeatherRadar ? ' is-on' : ''}`}
-                        onClick={() => setShowWeatherRadar((prev) => !prev)}
-                        disabled={lowBandwidthMode}
-                        title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay smooth 12-hour animated Philippine rainfall radar'}
-                      >
-                        <span className="radar-overlay-row-left">
-                          <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
-                          <span className="radar-overlay-copy">
-                            <span className="radar-overlay-name">
-                              Live Rain Radar{showWeatherRadar && weatherRadarFrames[weatherRadarFrameIdx]?.peakMm > 0 ? ` · ${weatherRadarFrames[weatherRadarFrameIdx].peakMm.toFixed(1)} mm/h` : ''}
-                            </span>
-                            <span className="radar-overlay-sub">
-                              {weatherRadarLoading
-                                ? 'Building 81-pt PAR rain radar...'
-                                : weatherRadarError
-                                  ? weatherRadarError
-                                  : showWeatherRadar && weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel
-                                    ? `12h Radar Loop · ${weatherRadarFrames[weatherRadarFrameIdx].timeLabel} (${weatherRadarFrames[weatherRadarFrameIdx].relTag})`
-                                    : 'Smooth 12-hour animated PH rainfall sweep'}
-                            </span>
+                    <button
+                      type="button"
+                      className={`radar-overlay-toggle-row${showWeatherRadar ? ' is-on' : ''}`}
+                      onClick={() => setShowWeatherRadar((prev) => !prev)}
+                      disabled={lowBandwidthMode}
+                      title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Smooth 12-hour animated Philippine rainfall radar'}
+                    >
+                      <span className="radar-overlay-row-left">
+                        <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
+                        <span className="radar-overlay-name">Rain Radar</span>
+                      </span>
+                      <span className="radar-overlay-row-right">
+                        {showWeatherRadar && (
+                          <span className="radar-overlay-metric">
+                            {weatherRadarLoading
+                              ? '...'
+                              : weatherRadarFrames[weatherRadarFrameIdx]?.peakMm > 0
+                                ? `${weatherRadarFrames[weatherRadarFrameIdx].peakMm.toFixed(1)} mm/h`
+                                : 'Live'}
                           </span>
-                        </span>
+                        )}
                         <span className={`radar-mini-switch${showWeatherRadar ? ' is-on' : ''}`} />
-                      </button>
+                      </span>
+                    </button>
 
-                      {showWeatherRadar && weatherRadarFrames.length > 0 && (
-                        <div className="radar-hazard-subcontrols">
-                          <button
-                            type="button"
-                            className="radar-hazard-mini-btn"
-                            onClick={() => setWeatherRadarPlaying((p) => !p)}
-                            title={weatherRadarPlaying ? 'Pause radar animation' : 'Play radar animation'}
-                          >
-                            <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
-                            <span>{weatherRadarPlaying ? 'Pause' : 'Play'}</span>
-                          </button>
-                          <div className="radar-dbz-scale" title="Rainfall Intensity (Light to Heavy)">
-                            <span className="radar-dbz-lbl">Light</span>
-                            <span className="radar-dbz-bar" />
-                            <span className="radar-dbz-lbl">Heavy</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 4. Live PH Weather & Wind Stations (Open-Meteo) */}
                     <button
                       type="button"
                       className={`radar-overlay-toggle-row${showWeatherStations ? ' is-on' : ''}`}
                       onClick={() => setShowWeatherStations((prev) => !prev)}
-                      title="Overlay live wind speed, heading arrows, rainfall, and temp across 12 PH hubs"
+                      title="Live temperature, wind arrows & gusts across 12 Philippine cities"
                     >
                       <span className="radar-overlay-row-left">
                         <span className="material-symbols-outlined radar-overlay-ico wind">air</span>
-                        <span className="radar-overlay-copy">
-                          <span className="radar-overlay-name">
-                            PH Weather Hubs{showWeatherStations && weatherStations.length > 0 ? ` · ${weatherStations.length}` : ''}
-                          </span>
-                          <span className="radar-overlay-sub">
-                            {weatherStationsLoading
-                              ? 'Querying 12 PH stations...'
-                              : weatherStationsError
-                                ? weatherStationsError
-                                : 'Live temp, wind arrows & gusts (12 cities)'}
-                          </span>
-                        </span>
+                        <span className="radar-overlay-name">Weather Hubs</span>
                       </span>
-                      <span className={`radar-mini-switch${showWeatherStations ? ' is-on' : ''}`} />
+                      <span className="radar-overlay-row-right">
+                        {showWeatherStations && (
+                          <span className="radar-overlay-metric">
+                            {weatherStationsLoading ? '...' : `${weatherStations.length || 12}`}
+                          </span>
+                        )}
+                        <span className={`radar-mini-switch${showWeatherStations ? ' is-on' : ''}`} />
+                      </span>
                     </button>
 
                     {(showWeatherRadar || showHimawariClouds) && (
                       <div className="radar-opacity-row">
-                        <span className="radar-opacity-lbl">Layer Opacity</span>
+                        <span className="radar-opacity-lbl">Opacity</span>
                         <input
                           type="range"
                           min="35"
@@ -6299,33 +6256,28 @@ function DisasterRadarHeatmapInner({
 
                   <div className="radar-layers-divider" />
 
-                  <div className="radar-layers-section">
-                    <div className="radar-layers-sec-title">Seismic, Volcanic &amp; Tactical</div>
+                  <div className="radar-layers-section is-compact">
+                    <div className="radar-layers-sec-title">Seismic &amp; Tactical</div>
 
-                    {/* 5. PH Earthquakes + Shake Radii (USGS Live M2.5+) */}
                     <div className="radar-overlay-group">
                       <button
                         type="button"
                         className={`radar-overlay-toggle-row${showEarthquakes ? ' is-on' : ''}`}
                         onClick={() => setShowEarthquakes((prev) => !prev)}
-                        title="Overlay recent M2.5+ Philippine earthquakes with PEIS felt shake halos"
+                        title="USGS M2.5+ Philippine earthquakes with PEIS felt shake halos"
                       >
                         <span className="radar-overlay-row-left">
                           <span className="material-symbols-outlined radar-overlay-ico quake">crisis_alert</span>
-                          <span className="radar-overlay-copy">
-                            <span className="radar-overlay-name">
-                              PH Earthquakes ({quakeWindowDays}d){showEarthquakes && !earthquakesLoading ? ` · ${earthquakes.length}` : ''}
-                            </span>
-                            <span className="radar-overlay-sub">
-                              {earthquakesLoading
-                                ? 'Querying USGS seismic feed...'
-                                : earthquakesError
-                                  ? earthquakesError
-                                  : 'Epicenters, PEIS shake radii & ops impact'}
-                            </span>
-                          </span>
+                          <span className="radar-overlay-name">Earthquakes</span>
                         </span>
-                        <span className={`radar-mini-switch${showEarthquakes ? ' is-on' : ''}`} />
+                        <span className="radar-overlay-row-right">
+                          {showEarthquakes && (
+                            <span className="radar-overlay-metric">
+                              {earthquakesLoading ? '...' : `${earthquakes.length}`}
+                            </span>
+                          )}
+                          <span className={`radar-mini-switch${showEarthquakes ? ' is-on' : ''}`} />
+                        </span>
                       </button>
 
                       {showEarthquakes && (
@@ -6347,7 +6299,7 @@ function DisasterRadarHeatmapInner({
                               type="button"
                               className="radar-hazard-mini-btn"
                               onClick={handleFlyToStrongestQuake}
-                              title={`Fly to strongest recent quake: ${strongestQuake?.properties?.place || ''}`}
+                              title={`Fly to strongest quake: ${strongestQuake?.properties?.place || ''}`}
                             >
                               <span className="material-symbols-outlined">my_location</span>
                               <span>Peak M{Number(strongestQuake?.properties?.mag || 0).toFixed(1)}</span>
@@ -6357,75 +6309,69 @@ function DisasterRadarHeatmapInner({
                       )}
                     </div>
 
-                    {/* 6. Active PH Volcanoes + Live Wind Ashfall Cones & NASA EONET Alerts */}
                     <button
                       type="button"
                       className={`radar-overlay-toggle-row${showVolcanoes ? ' is-on' : ''}`}
                       onClick={() => setShowVolcanoes((prev) => !prev)}
-                      title="Overlay PHIVOLCS volcanoes, PDZ/EDZ rings, live wind ashfall drift cones & NASA EONET alerts"
+                      title="PHIVOLCS volcanoes, PDZ/EDZ rings, live wind ashfall plumes & NASA EONET alerts"
                     >
                       <span className="radar-overlay-row-left">
                         <span className="material-symbols-outlined radar-overlay-ico volcano">volcano</span>
-                        <span className="radar-overlay-copy">
-                          <span className="radar-overlay-name">
-                            Volcanoes &amp; Ashfall Plumes{showVolcanoes && eonetEvents.length > 0 ? ` · ${eonetEvents.length} Active` : ''}
-                          </span>
-                          <span className="radar-overlay-sub">
-                            {volcanoesLoading
-                              ? 'Syncing EONET alerts & summit wind...'
-                              : 'PDZ/EDZ rings + live wind ashfall cones'}
-                          </span>
-                        </span>
+                        <span className="radar-overlay-name">Volcanoes &amp; Plumes</span>
                       </span>
-                      <span className={`radar-mini-switch${showVolcanoes ? ' is-on' : ''}`} />
+                      <span className="radar-overlay-row-right">
+                        {showVolcanoes && (
+                          <span className="radar-overlay-metric">
+                            {volcanoesLoading ? '...' : eonetEvents.length > 0 ? `${eonetEvents.length} live` : '6'}
+                          </span>
+                        )}
+                        <span className={`radar-mini-switch${showVolcanoes ? ' is-on' : ''}`} />
+                      </span>
                     </button>
 
-                    {/* 7. Tectonic Fault Lines & Official PAGASA PAR Perimeter */}
                     <button
                       type="button"
                       className={`radar-overlay-toggle-row${showFaultsPar ? ' is-on' : ''}`}
                       onClick={() => setShowFaultsPar((prev) => !prev)}
-                      title="Overlay PHIVOLCS active fault zones, subduction trenches & official 6-corner PAGASA PAR grid"
+                      title="PHIVOLCS active fault lines, subduction trenches & official PAGASA PAR grid"
                     >
                       <span className="radar-overlay-row-left">
                         <span className="material-symbols-outlined radar-overlay-ico fault">polyline</span>
-                        <span className="radar-overlay-copy">
-                          <span className="radar-overlay-name">Fault Lines &amp; PAGASA PAR</span>
-                          <span className="radar-overlay-sub">West Valley Fault, Trenches &amp; PAR coords</span>
-                        </span>
+                        <span className="radar-overlay-name">Faults &amp; PAR</span>
                       </span>
-                      <span className={`radar-mini-switch${showFaultsPar ? ' is-on' : ''}`} />
+                      <span className="radar-overlay-row-right">
+                        <span className={`radar-mini-switch${showFaultsPar ? ' is-on' : ''}`} />
+                      </span>
                     </button>
                   </div>
 
                   <div className="radar-layers-divider" />
 
-                  <div className="radar-layers-section">
-                    <div className="radar-layers-sec-title">Simulation</div>
-                    <div className="radar-sim-row">
+                  <div className="radar-layers-section is-compact">
+                    <div className="radar-sim-inline-row">
                       <button
                         type="button"
                         className={`radar-overlay-toggle-row${simulateDensity ? ' is-on' : ''}`}
                         onClick={() => setSimulateDensity((prev) => !prev)}
+                        title="Preview simulated multi-province relief density"
                       >
                         <span className="radar-overlay-row-left">
                           <span className="material-symbols-outlined radar-overlay-ico">hub</span>
-                          <span className="radar-overlay-copy">
-                            <span className="radar-overlay-name">Simulate Density</span>
-                            <span className="radar-overlay-sub">Preview multi-province heatmap scale</span>
-                          </span>
+                          <span className="radar-overlay-name">Simulate Density</span>
                         </span>
-                        <span className={`radar-mini-switch${simulateDensity ? ' is-on' : ''}`} />
+                        <span className="radar-overlay-row-right">
+                          <span className={`radar-mini-switch${simulateDensity ? ' is-on' : ''}`} />
+                        </span>
                       </button>
                       {simulateDensity && (
                         <button
                           type="button"
-                          className="radar-reroll-btn"
+                          className="radar-reroll-icon-btn"
                           onClick={() => setSimSeed((prev) => prev + 1)}
                           title="Re-roll simulated distribution"
+                          aria-label="Re-roll simulated distribution"
                         >
                           <span className="material-symbols-outlined">casino</span>
-                          <span>Re-roll</span>
                         </button>
                       )}
                     </div>

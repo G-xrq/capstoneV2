@@ -6738,20 +6738,20 @@ path.leaflet-interactive:active,
   position: absolute;
   bottom: calc(100% + 8px);
   left: 0;
-  width: 308px;
+  width: 274px;
   max-width: calc(100vw - 28px);
-  max-height: min(460px, calc(100vh - 150px));
+  max-height: min(460px, calc(100vh - 140px));
   overflow-y: auto;
-  padding: 12px;
+  padding: 10px;
   border-radius: 12px;
   background: rgba(10, 10, 11, 0.96);
   border: 1px solid #262626;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 [data-theme="light"] .bbdrts-radar-command .radar-hazards-popover {
@@ -6960,12 +6960,17 @@ path.leaflet-interactive:active,
   gap: 6px;
 }
 
+.bbdrts-radar-command .radar-layers-section.is-compact {
+  gap: 2px;
+}
+
 .bbdrts-radar-command .radar-layers-sec-title {
-  font-size: 0.65rem;
+  font-size: 0.6rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   color: #71717a;
+  padding: 0 6px 2px;
 }
 
 .bbdrts-radar-command .radar-layers-divider {
@@ -6977,14 +6982,15 @@ path.leaflet-interactive:active,
   background: #f0f0f2;
 }
 
-/* Hazard & Simulation Toggle Rows */
+/* Hazard & Simulation Toggle Rows (Crisp Single-Line Borderless Layout) */
 .bbdrts-radar-command .radar-overlay-toggle-row {
   width: 100%;
-  padding: 7px 8px;
-  border-radius: 8px;
-  border: 1px solid transparent;
+  height: 31px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: none;
   background: transparent;
-  color: #e4e4e7;
+  color: #d4d4d8;
   font-family: inherit;
   text-align: left;
   display: flex;
@@ -6992,16 +6998,17 @@ path.leaflet-interactive:active,
   justify-content: space-between;
   gap: 8px;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .bbdrts-radar-command .radar-overlay-toggle-row:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
 }
 
 .bbdrts-radar-command .radar-overlay-toggle-row.is-on {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+  color: #ffffff;
 }
 
 .bbdrts-radar-command .radar-overlay-toggle-row:disabled {
@@ -7010,13 +7017,13 @@ path.leaflet-interactive:active,
 }
 
 [data-theme="light"] .bbdrts-radar-command .radar-overlay-toggle-row {
-  color: #18181b;
+  color: #3f3f46;
 }
 
 [data-theme="light"] .bbdrts-radar-command .radar-overlay-toggle-row:hover:not(:disabled),
 [data-theme="light"] .bbdrts-radar-command .radar-overlay-toggle-row.is-on {
   background: #f4f4f5;
-  border-color: #e4e4e7;
+  color: #09090b;
 }
 
 .bbdrts-radar-command .radar-overlay-row-left {
@@ -7024,6 +7031,75 @@ path.leaflet-interactive:active,
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1;
+}
+
+.bbdrts-radar-command .radar-overlay-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.bbdrts-radar-command .radar-overlay-metric {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.63rem;
+  font-weight: 600;
+  color: #a1a1aa;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .bbdrts-radar-command .radar-overlay-metric {
+  color: #71717a;
+}
+
+.bbdrts-radar-command .radar-overlay-name {
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bbdrts-radar-command .radar-overlay-toggle-row.is-on .radar-overlay-name {
+  font-weight: 600;
+}
+
+.bbdrts-radar-command .radar-sim-inline-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bbdrts-radar-command .radar-reroll-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid #27272a;
+  background: #141416;
+  color: #d4d4d8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.bbdrts-radar-command .radar-reroll-icon-btn .material-symbols-outlined {
+  font-size: 15px;
+}
+
+.bbdrts-radar-command .radar-reroll-icon-btn:hover {
+  border-color: #3f3f46;
+  color: #ffffff;
+}
+
+[data-theme="light"] .bbdrts-radar-command .radar-reroll-icon-btn {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
+  color: #27272a;
 }
 
 .bbdrts-radar-command .radar-overlay-ico {
@@ -7491,21 +7567,30 @@ path.leaflet-interactive:active,
   filter: invert(1) contrast(1.18) saturate(0.75);
 }
 
-/* ── Mission Presets, Opacity Slider & Wind Color Scale inside Hazards Popover ── */
+/* ── Mission Presets (Unified Segmented Control), Opacity Slider & Wind Scale ── */
 .bbdrts-radar-command .radar-hazard-presets {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #141416;
+  border: 1px solid #222226;
+}
+
+[data-theme="light"] .bbdrts-radar-command .radar-hazard-presets {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
 }
 
 .bbdrts-radar-command .radar-preset-chip {
-  height: 28px;
+  height: 25px;
   padding: 0 6px;
-  border-radius: 7px;
-  border: 1px solid #27272a;
-  background: #121214;
-  color: #d4d4d8;
-  font-size: 0.65rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 0.68rem;
   font-weight: 600;
   font-family: inherit;
   display: inline-flex;
@@ -7514,45 +7599,41 @@ path.leaflet-interactive:active,
   gap: 4px;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
   transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .bbdrts-radar-command .radar-preset-chip .material-symbols-outlined {
   font-size: 13px;
-  color: #a1a1aa;
+  color: inherit;
+  opacity: 0.85;
 }
 
 .bbdrts-radar-command .radar-preset-chip:hover {
-  background: #1c1c20;
-  border-color: #3f3f46;
+  background: rgba(255, 255, 255, 0.05);
   color: #ffffff;
 }
 
 .bbdrts-radar-command .radar-preset-chip.active {
   background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.16);
-  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.48);
-  color: var(--ui-accent-light, var(--ui-accent, #34d399));
-}
-
-.bbdrts-radar-command .radar-preset-chip.active .material-symbols-outlined {
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.42);
   color: var(--ui-accent-light, var(--ui-accent, #34d399));
 }
 
 [data-theme="light"] .bbdrts-radar-command .radar-preset-chip {
-  background: #f4f4f5;
-  border-color: #e4e4e7;
-  color: #3f3f46;
+  color: #52525b;
 }
 
 [data-theme="light"] .bbdrts-radar-command .radar-preset-chip:hover {
-  background: #e4e4e7;
+  background: rgba(0, 0, 0, 0.04);
   color: #09090b;
 }
 
 [data-theme="light"] .bbdrts-radar-command .radar-preset-chip.active {
-  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.12);
+  background: #ffffff;
   border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.42);
   color: var(--ui-accent-text-light, var(--ui-accent, #059669));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
 .bbdrts-radar-command .radar-overlay-ico.cloud {
