@@ -100,6 +100,24 @@ export default function Header({
   const [showSmartContractModal, setShowSmartContractModal] = useState(false);
   const [showLiveTrackerModal, setShowLiveTrackerModal] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null); // 'campaigns' | 'transparency' | null
+  const [collapsedBroadcast, setCollapsedBroadcast] = useState(null);
+  const [collapsedBroadcastCount, setCollapsedBroadcastCount] = useState(0);
+
+  // Synchronize collapsed broadcast announcement state
+  useEffect(() => {
+    const handleBroadcastStatus = (e) => {
+      if (e?.detail?.isCollapsed && e?.detail?.activeAnnouncement) {
+        setCollapsedBroadcast(e.detail.activeAnnouncement);
+        setCollapsedBroadcastCount(Number(e.detail.count) || 1);
+      } else {
+        setCollapsedBroadcast(null);
+        setCollapsedBroadcastCount(0);
+      }
+    };
+    window.addEventListener('bbdrts_broadcast_status', handleBroadcastStatus);
+    window.dispatchEvent(new CustomEvent('bbdrts_request_broadcast_status'));
+    return () => window.removeEventListener('bbdrts_broadcast_status', handleBroadcastStatus);
+  }, []);
 
   // Dismiss any lingering nav dropdowns when entering authentication view
   useEffect(() => {
@@ -511,6 +529,31 @@ export default function Header({
 
           {/* Right Cluster: Minimalist Geist Action Controls */}
           <div className="bbdrts-header-actions">
+
+            {/* Minimized Broadcast Pill (Clean Monochrome Twin of the Live Pill) */}
+            {collapsedBroadcast && (() => {
+              const sev = (collapsedBroadcast.severity || 'general').toLowerCase();
+              const count = collapsedBroadcastCount || 1;
+              const pillLabel =
+                sev === 'emergency'
+                  ? (count > 1 ? `${count} Alerts` : 'Alert')
+                  : sev === 'operational'
+                    ? (count > 1 ? `${count} Notices` : 'Notice')
+                    : (count > 1 ? `${count} Advisories` : 'Advisory');
+
+              return (
+                <button
+                  type="button"
+                  className={`bbdrts-live-pill bbdrts-alert-pill severity-${sev}`}
+                  onClick={() => window.dispatchEvent(new CustomEvent('bbdrts_toggle_broadcast', { detail: { collapsed: false } }))}
+                  title={`Show banner: ${collapsedBroadcast.title}`}
+                  aria-label={`Show ${pillLabel}`}
+                >
+                  <span className="bbdrts-alert-dot" />
+                  <span>{pillLabel}</span>
+                </button>
+              );
+            })()}
 
             {/* Live Stream Trigger */}
             <button

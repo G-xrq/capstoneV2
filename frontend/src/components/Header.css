@@ -584,6 +584,34 @@
   flex-shrink: 0;
 }
 
+/* Minimized Broadcast Pill (Monochrome Twin of .bbdrts-live-pill) */
+.bbdrts-alert-pill {
+  flex-shrink: 0;
+  animation: fadeIn 0.16s ease;
+}
+
+.bbdrts-alert-pill .bbdrts-alert-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.bbdrts-alert-pill.severity-emergency .bbdrts-alert-dot {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+}
+
+.bbdrts-alert-pill.severity-operational .bbdrts-alert-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+}
+
+.bbdrts-alert-pill.severity-general .bbdrts-alert-dot {
+  background: var(--ui-accent, #10b981);
+  box-shadow: 0 0 8px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.7);
+}
+
 /* Sleek Icon Buttons (Leaderboard, Theme Switcher) */
 .bbdrts-icon-btn,
 .bbdrts-leaderboard-btn,
@@ -1418,11 +1446,15 @@
   }
 
   /* Live Tracker, Top Donors leaderboard, and Web3 Wallet live inside the mobile drawer below 640px */
-  .bbdrts-header-actions .bbdrts-live-pill,
+  .bbdrts-header-actions .bbdrts-live-pill:not(.bbdrts-alert-pill),
   .bbdrts-header-actions .bbdrts-leaderboard-btn,
   .bbdrts-header-actions .bbdrts-wallet-btn,
   .bbdrts-header-actions .bbdrts-wallet-pill {
     display: none !important;
+  }
+
+  .bbdrts-header-actions .bbdrts-alert-pill {
+    padding: 0 9px;
   }
 
   .bbdrts-auth-btn-group {

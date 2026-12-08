@@ -100,6 +100,47 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
     };
   }, [isReaderOpen]);
 
+  const emitBroadcastStatus = useCallback(() => {
+    if (visibleAnnouncements.length === 0 || !current) {
+      window.dispatchEvent(new CustomEvent('bbdrts_broadcast_status', {
+        detail: { isCollapsed: false, activeAnnouncement: null, count: 0 }
+      }));
+      return;
+    }
+
+    window.dispatchEvent(new CustomEvent('bbdrts_broadcast_status', {
+      detail: {
+        isCollapsed: Boolean(isCollapsed),
+        activeAnnouncement: current,
+        count: visibleAnnouncements.length
+      }
+    }));
+  }, [isCollapsed, current, visibleAnnouncements.length]);
+
+  useEffect(() => {
+    emitBroadcastStatus();
+  }, [emitBroadcastStatus]);
+
+  // Listen for Header pill toggle or initial status request
+  useEffect(() => {
+    const handleToggle = (e) => {
+      const targetState = e?.detail?.collapsed !== undefined ? Boolean(e.detail.collapsed) : false;
+      setIsCollapsed(targetState);
+      if (targetState) setIsReaderOpen(false);
+      try {
+        sessionStorage.setItem('bbdrts_broadcast_collapsed', String(targetState));
+      } catch (_) {}
+    };
+    const handleRequestStatus = () => emitBroadcastStatus();
+
+    window.addEventListener('bbdrts_toggle_broadcast', handleToggle);
+    window.addEventListener('bbdrts_request_broadcast_status', handleRequestStatus);
+    return () => {
+      window.removeEventListener('bbdrts_toggle_broadcast', handleToggle);
+      window.removeEventListener('bbdrts_request_broadcast_status', handleRequestStatus);
+    };
+  }, [emitBroadcastStatus]);
+
   if (visibleAnnouncements.length === 0 || !current) return null;
 
   const toggleCollapse = (collapsed) => {
@@ -121,6 +162,11 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
     }
   };
 
+  // When hidden, take 0 vertical space above Header (Header displays clean monochrome twin pill beside Live)
+  if (isCollapsed) {
+    return null;
+  }
+
   const getSeverityMeta = (sev) => {
     const upper = (sev || 'GENERAL').toUpperCase();
     if (upper === 'EMERGENCY') {
@@ -133,28 +179,6 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
   };
 
   const meta = getSeverityMeta(current.severity);
-
-  // When hidden, render ONLY a sleek centered edge pull-tab (0px vertical layout shift, zero navbar clutter)
-  if (isCollapsed) {
-    const tabLabel =
-      visibleAnnouncements.length > 1
-        ? `${visibleAnnouncements.length} Active Alerts`
-        : meta.shortLabel;
-
-    return (
-      <button
-        type="button"
-        className={`bbdrts-broadcast-edge-tab severity-${meta.cls}`}
-        onClick={() => toggleCollapse(false)}
-        title={`Pull down ${tabLabel.toLowerCase()}: ${current.title}`}
-        aria-label={`Show ${tabLabel}`}
-      >
-        <span className="bbdrts-broadcast-dot" />
-        <span className="bbdrts-edge-tab-label">{tabLabel}</span>
-        <span className="material-symbols-outlined bbdrts-edge-tab-chevron">keyboard_arrow_down</span>
-      </button>
-    );
-  }
 
   // Smooth, readable marquee duration scaled proportionally to headline length
   const headlineChars = (current.title?.length || 0) + (current.message?.length || 0);
@@ -238,13 +262,13 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
             </>
           )}
 
-          {/* Tuck banner up into the centered top edge pull-tab */}
+          {/* Minimize banner to header pill */}
           <button
             type="button"
             className="bbdrts-broadcast-ctrl-btn"
             onClick={() => toggleCollapse(true)}
-            title="Hide banner (tucks into top edge handle)"
-            aria-label="Hide announcement banner"
+            title="Minimize banner"
+            aria-label="Minimize announcement banner"
           >
             <span className="material-symbols-outlined">keyboard_arrow_up</span>
           </button>
@@ -276,7 +300,7 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
               onClick={() => toggleCollapse(true)}
             >
               <span className="material-symbols-outlined">keyboard_arrow_up</span>
-              <span>Hide bar</span>
+              <span>Minimize</span>
             </button>
           </div>
           <div className="bbdrts-broadcast-reader-list">
