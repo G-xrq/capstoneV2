@@ -1407,6 +1407,36 @@ function aggregateClustersByScreenDistance(clusterList, currentZoom, map) {
   return results;
 }
 
+const FALLBACK_ETH_TO_PHP = 170000;
+
+function getCampaignPhpAmounts(camp) {
+  if (!camp) return { raisedPhp: 0, targetPhp: 0, pct: 0 };
+  const raisedEth = parseFloat(camp.currentAmount || camp.raised_eth || 0) || 0;
+  const targetEth = parseFloat(camp.targetAmount || camp.target_eth || 0) || 0;
+
+  const rawRaisedPhp = Number(camp.raised_php ?? camp.currentAmountPhp ?? camp.raisedPhp);
+  const rawTargetPhp = Number(camp.target_php ?? camp.targetAmountPhp ?? camp.targetPhp);
+
+  const raisedPhp = Number.isFinite(rawRaisedPhp) && rawRaisedPhp > 0
+    ? Math.round(rawRaisedPhp)
+    : Math.round(raisedEth * FALLBACK_ETH_TO_PHP);
+  const targetPhp = Number.isFinite(rawTargetPhp) && rawTargetPhp > 0
+    ? Math.round(rawTargetPhp)
+    : Math.round(targetEth * FALLBACK_ETH_TO_PHP);
+
+  const pct = targetPhp > 0 ? Math.min(100, (raisedPhp / targetPhp) * 100) : 0;
+  return { raisedPhp, targetPhp, pct };
+}
+
+function formatQuakeAgo(ts) {
+  if (!ts) return '';
+  const diffMin = Math.max(1, Math.floor((Date.now() - ts) / 60000));
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.floor(diffHr / 24)}d ago`;
+}
+
 function DisasterRadarHeatmapInner({
   campaigns = [],
   onSelectCampaign,
@@ -1425,6 +1455,8 @@ function DisasterRadarHeatmapInner({
   const mapRef = useRef(null);
   const baseLayerRef = useRef(null);
   const labelLayerRef = useRef(null);
+  const weatherLayerRef = useRef(null);
+  const earthquakeGroupRef = useRef(null);
   const heatCloudGroupRef = useRef(null);
   const markersGroupRef = useRef(null);
   const provinceGeoGroupRef = useRef(null);
@@ -1444,9 +1476,13 @@ function DisasterRadarHeatmapInner({
   useEffect(() => {
     setActiveLayer(lowBandwidthMode ? 'provinces' : defaultLayer);
   }, [lowBandwidthMode, defaultLayer]);
-  // Command HUD collapsed state (defaults to true for clean view)
+  // Command HUD collapsed state (defaults to true for clean map-first view)
   const [isCommandHudCollapsed, setIsCommandHudCollapsed] = useState(true);
+  const [isLayersOpen, setIsLayersOpen] = useState(false);
   const [hudSearchQuery, setHudSearchQuery] = useState('');
+  const [mapSearchQuery, setMapSearchQuery] = useState('');
+  const [filterCategory, setFilterCategory] = useState('ALL');
+  const [needsFundingOnly, setNeedsFundingOnly] = useState(false);
   const [hoveredCorridorName, setHoveredCorridorName] = useState(null);
   const [currentZoomLevel, setCurrentZoomLevel] = useState(6);
   const [selectedCluster, setSelectedCluster] = useState(null);
@@ -1459,6 +1495,14 @@ function DisasterRadarHeatmapInner({
   const [simulateDensity, setSimulateDensity] = useState(false);
   const [simSeed, setSimSeed] = useState(1);
   const [includeConcluded, setIncludeConcluded] = useState(false);
+
+  // ── Live Philippine Hazard Overlays (RainViewer Weather Radar + USGS Earthquakes) ──
+  const [showWeatherRadar, setShowWeatherRadar] = useState(false);
+  const [weatherRadarMeta, setWeatherRadarMeta] = useState(null);
+  const [weatherRadarLoading, setWeatherRadarLoading] = useState(false);
+  const [showEarthquakes, setShowEarthquakes] = useState(false);
+  const [earthquakes, setEarthquakes] = useState([]);
+  const [earthquakesLoading, setEarthquakesLoading] = useState(false);
 
   // ── Interactive Beacon Focus Experience State ──
   const [selectedBeaconCampaign, setSelectedBeaconCampaign] = useState(null);
@@ -1482,8 +1526,8 @@ function DisasterRadarHeatmapInner({
     return (campaigns || []).filter(c => c.isActive === false || c.isClosed).length;
   }, [campaigns]);
 
-  // Active campaigns combining real on-chain campaigns (excluding concluded unless toggled) with simulated density missions
-  const activeCampaigns = useMemo(() => {
+  // Base campaigns (before category/search/funding filters) so category filter pills stay accurate
+  const baseActiveCampaigns = useMemo(() => {
     const base = includeConcluded
       ? (campaigns || [])
       : (campaigns || []).filter(c => c.isActive !== false && !c.isClosed);
@@ -1491,6 +1535,53 @@ function DisasterRadarHeatmapInner({
     const simulated = generateSimulatedMissions(simSeed, base);
     return [...base, ...simulated];
   }, [campaigns, includeConcluded, simulateDensity, simSeed]);
+
+  // Dynamic list of disaster categories present in the current dataset
+  const availableCategories = useMemo(() => {
+    const map = new Map();
+    baseActiveCampaigns.forEach((c) => {
+      const meta = getCampaignCategoryMeta(c);
+      if (!map.has(meta.key)) {
+        map.set(meta.key, { key: meta.key, label: meta.shortLabel, icon: meta.icon, color: meta.color, count: 1 });
+      } else {
+        map.get(meta.key).count += 1;
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => b.count - a.count);
+  }, [baseActiveCampaigns]);
+
+  // Filtered campaigns driving map polygons, pins, clusters, and drawers in real time
+  const activeCampaigns = useMemo(() => {
+    const q = mapSearchQuery.trim().toLowerCase();
+    return baseActiveCampaigns.filter((c) => {
+      if (filterCategory !== 'ALL') {
+        const meta = getCampaignCategoryMeta(c);
+        if (meta.key !== filterCategory) return false;
+      }
+      if (needsFundingOnly) {
+        const { pct } = getCampaignPhpAmounts(c);
+        if (pct >= 50) return false;
+      }
+      if (q) {
+        const provMatch = getProvinceMatchForCampaign(c);
+        const haystack = [
+          c.title,
+          c.orgName,
+          c.org_name,
+          c.locationRegion,
+          c.location_region,
+          c.category,
+          provMatch?.name,
+          provMatch?.region
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [baseActiveCampaigns, filterCategory, needsFundingOnly, mapSearchQuery]);
 
   const activeLayerRef = useRef(activeLayer);
   activeLayerRef.current = activeLayer;
@@ -1680,7 +1771,6 @@ function DisasterRadarHeatmapInner({
   const [filterRegion, setFilterRegion] = useState('ALL');
   const [focusedTier, setFocusedTier] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [currentTime, setCurrentTime] = useState('');
 
   // Synchronize Theme Changes (Dark, Light)
   useEffect(() => {
@@ -1698,29 +1788,148 @@ function DisasterRadarHeatmapInner({
     return () => observer.disconnect();
   }, []);
 
-  // Real-Time Philippine Standard Time (PST / UTC+8)
+  // ── Live Philippine Weather Radar Overlay (RainViewer Public Tiles, Zero API Key) ──
   useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      const options = {
-        timeZone: 'Asia/Manila',
-        year: 'numeric',
-        month: 'short',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false
-      };
-      setCurrentTime(new Intl.DateTimeFormat('en-PH', options).format(now));
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, []);
+    const map = mapRef.current;
+    if (!showWeatherRadar || lowBandwidthMode || !map) {
+      if (weatherLayerRef.current && map && map.hasLayer(weatherLayerRef.current)) {
+        map.removeLayer(weatherLayerRef.current);
+      }
+      weatherLayerRef.current = null;
+      if (!showWeatherRadar) setWeatherRadarMeta(null);
+      return;
+    }
 
-  // Spatial clustering: Groups campaigns into provincial clusters
-  // Locks the beacon to the true geographical centroid of the province (never the last deployed campaign)
+    let cancelled = false;
+    setWeatherRadarLoading(true);
+
+    fetch('https://api.rainviewer.com/public/weather-maps.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.radar?.past?.length || !mapRef.current) return;
+        const latest = data.radar.past[data.radar.past.length - 1];
+        const host = data.host || 'https://tilecache.rainviewer.com';
+        const tileUrl = `${host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`;
+
+        if (weatherLayerRef.current && mapRef.current.hasLayer(weatherLayerRef.current)) {
+          mapRef.current.removeLayer(weatherLayerRef.current);
+        }
+
+        const layer = L.tileLayer(tileUrl, {
+          opacity: 0.56,
+          zIndex: 310,
+          maxNativeZoom: 7,
+          maxZoom: 17,
+          crossOrigin: true
+        });
+        layer.addTo(mapRef.current);
+        weatherLayerRef.current = layer;
+
+        const frameDate = latest.time ? new Date(latest.time * 1000) : new Date();
+        setWeatherRadarMeta({
+          timeLabel: frameDate.toLocaleTimeString('en-PH', {
+            timeZone: 'Asia/Manila',
+            hour: '2-digit',
+            minute: '2-digit'
+          })
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setWeatherRadarLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (weatherLayerRef.current && mapRef.current && mapRef.current.hasLayer(weatherLayerRef.current)) {
+        mapRef.current.removeLayer(weatherLayerRef.current);
+      }
+      weatherLayerRef.current = null;
+    };
+  }, [showWeatherRadar, lowBandwidthMode]);
+
+  // ── Live Philippine Earthquakes Overlay (USGS 7-Day M2.5+ Feed, Zero API Key) ──
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!showEarthquakes || !map) {
+      if (earthquakeGroupRef.current && map && map.hasLayer(earthquakeGroupRef.current)) {
+        map.removeLayer(earthquakeGroupRef.current);
+      }
+      earthquakeGroupRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+    setEarthquakesLoading(true);
+    const startIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const usgsUrl = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${encodeURIComponent(startIso)}&minmagnitude=2.5&minlatitude=4&maxlatitude=22&minlongitude=115&maxlongitude=128&limit=40`;
+
+    fetch(usgsUrl)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((geo) => {
+        if (cancelled || !mapRef.current) return;
+        const feats = Array.isArray(geo?.features) ? geo.features : [];
+        setEarthquakes(feats);
+
+        if (earthquakeGroupRef.current && mapRef.current.hasLayer(earthquakeGroupRef.current)) {
+          mapRef.current.removeLayer(earthquakeGroupRef.current);
+        }
+
+        const group = L.layerGroup();
+        feats.forEach((f) => {
+          const coords = f?.geometry?.coordinates;
+          if (!Array.isArray(coords) || coords.length < 2) return;
+          const lng = Number(coords[0]);
+          const lat = Number(coords[1]);
+          const depthKm = coords[2] !== undefined ? Math.round(Number(coords[2])) : null;
+          const mag = Number(f?.properties?.mag || 0);
+          const place = f?.properties?.place || 'Philippine Archipelago';
+          const ago = formatQuakeAgo(f?.properties?.time);
+
+          const color = mag >= 5.5 ? '#ef4444' : mag >= 4.2 ? '#f97316' : '#eab308';
+          const radius = Math.max(5, Math.min(18, Math.round((mag - 1.5) * 3.4)));
+
+          const marker = L.circleMarker([lat, lng], {
+            radius,
+            color,
+            weight: 1.5,
+            fillColor: color,
+            fillOpacity: 0.28,
+            className: 'radar-quake-epicenter'
+          });
+
+          marker.bindTooltip(
+            `<div class="radar-quake-tip">
+              <div class="radar-quake-tip-head">
+                <span class="radar-quake-mag" style="color:${color}">M${mag.toFixed(1)}</span>
+                <span class="radar-quake-ago">${ago}</span>
+              </div>
+              <div class="radar-quake-place">${place}</div>
+              ${depthKm !== null ? `<div class="radar-quake-depth">Depth: ${depthKm} km · USGS Live</div>` : ''}
+            </div>`,
+            { direction: 'top', offset: [0, -radius], className: 'radar-quake-leaflet-tip' }
+          );
+          group.addLayer(marker);
+        });
+
+        group.addTo(mapRef.current);
+        earthquakeGroupRef.current = group;
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setEarthquakesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (earthquakeGroupRef.current && mapRef.current && mapRef.current.hasLayer(earthquakeGroupRef.current)) {
+        mapRef.current.removeLayer(earthquakeGroupRef.current);
+      }
+      earthquakeGroupRef.current = null;
+    };
+  }, [showEarthquakes]);
+
+  // Spatial clustering: Groups campaigns into provincial clusters with exact PHP funding sums
   const clusters = useMemo(() => {
     const map = new Map();
 
@@ -1739,14 +1948,19 @@ function DisasterRadarHeatmapInner({
           lng: provMatch?.lng ?? coords[1],
           campaigns: [],
           totalRaised: 0,
-          totalTarget: 0
+          totalTarget: 0,
+          totalRaisedPhp: 0,
+          totalTargetPhp: 0
         });
       }
 
       const cluster = map.get(clusterKey);
+      const php = getCampaignPhpAmounts(c);
       cluster.campaigns.push(c);
       cluster.totalRaised += parseFloat(c.currentAmount || 0);
       cluster.totalTarget += parseFloat(c.targetAmount || 0);
+      cluster.totalRaisedPhp += php.raisedPhp;
+      cluster.totalTargetPhp += php.targetPhp;
     });
 
     // Anchor each province cluster beacon to its campaigns' ACTUAL deployed GPS coordinates
@@ -1837,20 +2051,27 @@ function DisasterRadarHeatmapInner({
     const centroid = PROVINCE_CENTROIDS[normProv] || { lat: 12.8797, lng: 121.7740 };
     let totalRaised = 0;
     let totalTarget = 0;
+    let totalRaisedPhp = 0;
+    let totalTargetPhp = 0;
     provCamps.forEach(c => {
+      const php = getCampaignPhpAmounts(c);
       totalRaised += parseFloat(c.currentAmount || c.raised_eth || 0);
       totalTarget += parseFloat(c.targetAmount || c.target_eth || 0);
+      totalRaisedPhp += php.raisedPhp;
+      totalTargetPhp += php.targetPhp;
     });
 
     return {
       id: focusedProvince,
       name: focusedProvince,
-      regionName: 'Philippine Disaster Relief Sector',
+      regionName: 'Philippine Relief Area',
       lat: centroid.lat,
       lng: centroid.lng,
       campaigns: provCamps,
       totalRaised,
       totalTarget,
+      totalRaisedPhp,
+      totalTargetPhp,
       tier: getTier(provCamps.length)
     };
   }, [selectedCluster, focusedProvince, clusters, activeCampaigns]);
@@ -3738,13 +3959,23 @@ function DisasterRadarHeatmapInner({
         }
         return;
       }
-      if (e.key === 'Escape' && selectedBeaconCampaign) {
-        handleCloseBeaconFocus();
+      if (e.key === 'Escape') {
+        if (isLayersOpen) {
+          setIsLayersOpen(false);
+          return;
+        }
+        if (isLegendExpanded) {
+          setIsLegendExpanded(false);
+          return;
+        }
+        if (selectedBeaconCampaign) {
+          handleCloseBeaconFocus();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedBeaconCampaign, activeLightboxIdx, lightboxPhotos.length]);
+  }, [selectedBeaconCampaign, activeLightboxIdx, lightboxPhotos.length, isLayersOpen, isLegendExpanded]);
 
   return (
     <>
@@ -3760,12 +3991,12 @@ function DisasterRadarHeatmapInner({
       )}
       <div className={`bbdrts-radar-command ${isFullscreen ? 'radar-command-fullscreen' : ''} ${focusedProvince ? 'has-focused-province' : ''} ${selectedBeaconCampaign ? 'has-selected-beacon' : ''} ${className}`}>
 
-        {/* ── Vercel / Linear Unified Command Bar (Single Sleek 48px Header) ── */}
+        {/* ── Streamlined Map-First Command Bar ── */}
         <div className="radar-unified-command-bar">
           <div className="radar-bar-left">
             <div className="radar-brand-badge">
               <span className="material-symbols-outlined radar-spin-icon">radar</span>
-              <span className="radar-brand-title">Relief Radar</span>
+              <span className="radar-brand-title">Relief Map</span>
               <span className="radar-live-pill">
                 <span className="live-dot-ping"></span>
                 <span>LIVE</span>
@@ -3774,7 +4005,7 @@ function DisasterRadarHeatmapInner({
 
             <div className="radar-bar-divider" />
 
-            {/* Regional Sector Segmented Control */}
+            {/* Regional Segmented Control */}
             <div className="radar-region-segmented-control">
               <button
                 type="button"
@@ -3805,6 +4036,29 @@ function DisasterRadarHeatmapInner({
                 Mindanao
               </button>
             </div>
+
+            {/* Inline Quick Map Search */}
+            <div className="radar-bar-search">
+              <span className="material-symbols-outlined radar-bar-search-ico">search</span>
+              <input
+                type="text"
+                value={mapSearchQuery}
+                onChange={(e) => setMapSearchQuery(e.target.value)}
+                placeholder="Search province, city, or cause..."
+                className="radar-bar-search-input"
+                aria-label="Search relief map"
+              />
+              {mapSearchQuery && (
+                <button
+                  type="button"
+                  className="radar-bar-search-clear"
+                  onClick={() => setMapSearchQuery('')}
+                  aria-label="Clear search"
+                >
+                  <span className="material-symbols-outlined">close</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="radar-bar-right">
@@ -3814,66 +4068,56 @@ function DisasterRadarHeatmapInner({
                 <span>{wt.dataSaverRadar}</span>
               </div>
             )}
+
+            {/* Category Quick Filter */}
+            {availableCategories.length > 1 && (
+              <select
+                className={`radar-bar-select${filterCategory !== 'ALL' ? ' is-active' : ''}`}
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+                aria-label="Filter by disaster category"
+                title="Filter campaigns by disaster type"
+              >
+                <option value="ALL">All Types</option>
+                {availableCategories.map((cat) => (
+                  <option key={cat.key} value={cat.key}>
+                    {cat.label} ({cat.count})
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Underfunded / Needs Funding Filter */}
+            <button
+              type="button"
+              className={`radar-filter-chip${needsFundingOnly ? ' active' : ''}`}
+              onClick={() => setNeedsFundingOnly((prev) => !prev)}
+              aria-pressed={needsFundingOnly}
+              title="Highlight campaigns under 50% funded"
+            >
+              <span className="material-symbols-outlined">priority_high</span>
+              <span>Needs Funding</span>
+            </button>
+
             {concludedCampaignCount > 0 && (
               <button
                 type="button"
-                className={`region-segment-btn ${includeConcluded ? 'active' : ''}`}
-                onClick={() => setIncludeConcluded(prev => !prev)}
+                className={`radar-filter-chip${includeConcluded ? ' active' : ''}`}
+                onClick={() => setIncludeConcluded((prev) => !prev)}
                 aria-pressed={includeConcluded}
-                title={includeConcluded ? 'Showing active + concluded operations on radar (click to show active only)' : 'Show concluded relief operations on the map'}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  height: '28px',
-                  padding: '0 10px',
-                  borderRadius: '7px',
-                  border: includeConcluded ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid var(--border)',
-                  background: includeConcluded ? 'rgba(16, 185, 129, 0.14)' : 'var(--bg-inset)',
-                  color: includeConcluded ? '#10b981' : 'var(--text-muted)',
-                  fontSize: '0.70rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap'
-                }}
+                title={includeConcluded ? 'Showing active & concluded campaigns' : 'Include concluded campaigns'}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>task_alt</span>
-                <span>{includeConcluded ? `Concluded Shown (${concludedCampaignCount})` : `Show Concluded (${concludedCampaignCount})`}</span>
+                <span className="material-symbols-outlined">task_alt</span>
+                <span>Concluded ({concludedCampaignCount})</span>
               </button>
             )}
 
-            {/* Active Telemetry Pill */}
-            <div className="radar-telemetry-pill" title={includeConcluded ? 'Total active & concluded operations tracked' : 'Total active relief operations tracked'}>
+            {/* Active Count Pill */}
+            <div className="radar-telemetry-pill" title={includeConcluded ? 'Total active & concluded campaigns shown' : 'Active relief campaigns shown'}>
               <span className="telemetry-pill-dot"></span>
               <span className="telemetry-pill-val">{totalTrackedCampaigns}</span>
-              <span className="telemetry-pill-label">Causes</span>
+              <span className="telemetry-pill-label">{totalTrackedCampaigns === 1 ? 'Cause' : 'Causes'}</span>
             </div>
-
-            <div className="radar-telemetry-pill time-pill" title="Philippine Standard Time (UTC+8)">
-              <span className="telemetry-pill-time">{currentTime || '08:00 PST'}</span>
-            </div>
-
-            {/* Density Sim Toggle */}
-            <button
-              type="button"
-              className={`radar-tool-icon-btn ${simulateDensity ? 'active' : ''}`}
-              onClick={() => setSimulateDensity(!simulateDensity)}
-              title={simulateDensity ? 'Simulated Missions Active (Click to switch to Real Only)' : 'Simulate Archipelago Density (1–30)'}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>hub</span>
-              {simulateDensity && <span className="tool-active-dot"></span>}
-            </button>
-
-            {simulateDensity && (
-              <button
-                type="button"
-                className="radar-tool-icon-btn"
-                onClick={() => setSimSeed(prev => prev + 1)}
-                title="Re-roll randomized campaign distribution"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>casino</span>
-              </button>
-            )}
 
             {/* Fullscreen Button */}
             {allowFullscreen && (
@@ -3882,6 +4126,7 @@ function DisasterRadarHeatmapInner({
                 className={`radar-tool-icon-btn ${isFullscreen ? 'active' : ''}`}
                 onClick={toggleFullscreen}
                 title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Map'}
+                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Map'}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
                   {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
@@ -3892,7 +4137,14 @@ function DisasterRadarHeatmapInner({
         </div>
 
         {/* ── Viewport ── */}
-        <div className={`radar-map-viewport ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${focusedProvince ? 'has-focused-province' : ''} ${selectedBeaconCampaign ? 'has-selected-beacon' : ''}`} style={{ height: isFullscreen ? 'calc(100vh - 48px)' : height }}>
+        <div
+          className={`radar-map-viewport ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${focusedProvince ? 'has-focused-province' : ''} ${selectedBeaconCampaign ? 'has-selected-beacon' : ''}`}
+          style={{ height: isFullscreen ? 'calc(100vh - 48px)' : height }}
+          onClick={() => {
+            if (isLayersOpen) setIsLayersOpen(false);
+            if (isLegendExpanded) setIsLegendExpanded(false);
+          }}
+        >
 
           {/* ── FLOATING COMMAND HUD PANEL (LINEAR / APPLE GLASSMORPHISM) ── */}
           {/* Organizes all active crisis corridors, mission counts, and quick-jumps without cluttering the map */}
@@ -3959,19 +4211,19 @@ function DisasterRadarHeatmapInner({
                 </button>
               </div>
 
-              {/* In-Focus Sector Pinning Banner */}
+              {/* In-Focus Province Pinning Banner */}
               {focusedProvince && (
                 <div className="hud-focused-sector-card">
                   <div className="focused-card-top">
                     <div className="focused-card-label">
                       <span className="focused-beacon-dot"></span>
-                      <span>SECTOR IN FOCUS</span>
+                      <span>FOCUSED PROVINCE</span>
                     </div>
                     <button
                       type="button"
                       className="focused-card-close"
                       onClick={handleResetFocus}
-                      title="Exit Sector Focus"
+                      title="Clear Province Focus"
                     >
                       <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
                     </button>
@@ -3979,7 +4231,7 @@ function DisasterRadarHeatmapInner({
                   <div className="focused-card-body">
                     <span className="focused-card-name">{focusedProvince}</span>
                     <span className="focused-card-badge">
-                      {getProvinceCampaigns(focusedProvince, activeCampaigns).length} {getProvinceCampaigns(focusedProvince, activeCampaigns).length === 1 ? 'Mission' : 'Missions'}
+                      {getProvinceCampaigns(focusedProvince, activeCampaigns).length} {getProvinceCampaigns(focusedProvince, activeCampaigns).length === 1 ? 'Campaign' : 'Campaigns'}
                     </span>
                   </div>
                   <div className="focused-card-actions">
@@ -3996,9 +4248,9 @@ function DisasterRadarHeatmapInner({
                         }}
                       >
                         <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                          {isDossierOpen ? 'visibility_off' : 'description'}
+                          {isDossierOpen ? 'visibility_off' : 'list_alt'}
                         </span>
-                        <span>{isDossierOpen ? 'Hide Dossier' : 'Open Dossier'}</span>
+                        <span>{isDossierOpen ? 'Hide Campaigns' : 'View Campaigns'}</span>
                       </button>
                     )}
                     <button
@@ -4006,7 +4258,7 @@ function DisasterRadarHeatmapInner({
                       className="focused-reset-action-btn"
                       onClick={handleResetFocus}
                     >
-                      <span>Reset Focus</span>
+                      <span>Reset View</span>
                     </button>
                   </div>
                 </div>
@@ -4018,7 +4270,7 @@ function DisasterRadarHeatmapInner({
                   <span className="material-symbols-outlined hud-search-icon">search</span>
                   <input
                     type="text"
-                    placeholder="Search active area..."
+                    placeholder="Filter provinces..."
                     value={hudSearchQuery}
                     onChange={(e) => setHudSearchQuery(e.target.value)}
                     className="hud-search-input"
@@ -4041,7 +4293,9 @@ function DisasterRadarHeatmapInner({
                 ) : (
                   filteredCorridors.map(c => {
                     const isFocused = focusedProvince?.toLowerCase() === c.name.toLowerCase();
-                    const progressPct = c.totalTarget > 0 ? Math.min(100, Math.round((c.totalRaised / c.totalTarget) * 100)) : 0;
+                    const raisedPhp = c.totalRaisedPhp ?? Math.round((c.totalRaised || 0) * FALLBACK_ETH_TO_PHP);
+                    const targetPhp = c.totalTargetPhp ?? Math.round((c.totalTarget || 0) * FALLBACK_ETH_TO_PHP);
+                    const progressPct = targetPhp > 0 ? Math.min(100, Math.round((raisedPhp / targetPhp) * 100)) : 0;
                     return (
                       <div
                         key={c.id}
@@ -4050,7 +4304,7 @@ function DisasterRadarHeatmapInner({
                         onMouseEnter={() => setHoveredCorridorName(c.name)}
                         onMouseLeave={() => setHoveredCorridorName(null)}
                         style={{ '--sector-color': c.tier.color }}
-                        title={`Click to navigate to ${c.name} & unpack relief stations`}
+                        title={`Click to zoom to ${c.name}`}
                       >
                         <div className="sector-header-row">
                           <div className="sector-name-col">
@@ -4071,11 +4325,11 @@ function DisasterRadarHeatmapInner({
 
                         <div className="sector-metrics-row">
                           <span className="sector-missions-count">
-                            <strong>{c.campaigns.length}</strong> {c.campaigns.length === 1 ? 'Mission' : 'Missions'}
+                            <strong>{c.campaigns.length}</strong> {c.campaigns.length === 1 ? 'Campaign' : 'Campaigns'}
                           </span>
                           <span className="sector-raised-eth">
-                            ₱{Number(Math.round(c.totalRaised * 170000)).toLocaleString('en-US')}
-                            {c.totalTarget > 0 ? ` / ₱${Number(Math.round(c.totalTarget * 170000)).toLocaleString('en-US')}` : ''}
+                            ₱{Number(raisedPhp).toLocaleString('en-US')}
+                            {targetPhp > 0 ? ` / ₱${Number(targetPhp).toLocaleString('en-US')}` : ''}
                           </span>
                         </div>
 
@@ -4083,14 +4337,14 @@ function DisasterRadarHeatmapInner({
                           <div
                             className="sector-progress-fill"
                             style={{
-                              width: `${progressPct > 0 ? progressPct : 12}%`,
+                              width: `${progressPct > 0 ? Math.max(progressPct, 4) : 0}%`,
                               backgroundColor: c.tier.color
                             }}
                           />
                         </div>
 
                         <div className="sector-action-hint">
-                          <span>{isFocused ? 'In Tactical Focus' : 'Inspect Sector'}</span>
+                          <span>{isFocused ? 'Currently Focused' : 'View Area'}</span>
                           <span className="material-symbols-outlined" style={{ fontSize: '12px' }}>
                             {isFocused ? 'my_location' : 'north_east'}
                           </span>
@@ -4115,9 +4369,9 @@ function DisasterRadarHeatmapInner({
             className={`radar-leaflet-stage ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${activeLayer === 'satellite' ? 'is-satellite-mode' : ''} ${currentZoomLevel >= 13 ? 'is-ultra-zoom' : currentZoomLevel >= 11 ? 'is-deep-zoom' : ''}`}
           />
 
-          {/* ── Segmented Basemap Dock (Floating Bottom-Right Beside Zoom Controls) ── */}
+          {/* ── Compact Floating Layers & Live Hazards Control (Bottom-Right Beside Zoom) ── */}
           <div
-            className="radar-floating-basemap-dock"
+            className="radar-layers-control-wrap"
             onMouseDown={(e) => {
               e.stopPropagation();
               isProvinceClickRef.current = true;
@@ -4126,50 +4380,134 @@ function DisasterRadarHeatmapInner({
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
           >
+            {isLayersOpen && (
+              <div className="radar-layers-popover" role="dialog" aria-label="Map layers and live hazards">
+                <div className="radar-layers-section">
+                  <div className="radar-layers-sec-title">Map Style</div>
+                  <div className="radar-layers-style-grid">
+                    {[
+                      { id: 'tactical', label: 'Tactical', icon: 'contrast' },
+                      { id: 'terrain', label: 'Terrain', icon: 'terrain' },
+                      { id: 'satellite', label: 'Satellite', icon: 'satellite_alt' },
+                      { id: 'osm', label: 'Street', icon: 'map' },
+                      { id: 'provinces', label: 'Vector', icon: 'eco' }
+                    ].map((layer) => (
+                      <button
+                        key={layer.id}
+                        type="button"
+                        className={`radar-style-tile${activeLayer === layer.id ? ' active' : ''}`}
+                        onClick={() => setActiveLayer(layer.id)}
+                      >
+                        <span className="material-symbols-outlined">{layer.icon}</span>
+                        <span>{layer.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="radar-layers-divider" />
+
+                <div className="radar-layers-section">
+                  <div className="radar-layers-sec-title">Live Hazard Overlays</div>
+
+                  <button
+                    type="button"
+                    className={`radar-overlay-toggle-row${showWeatherRadar ? ' is-on' : ''}`}
+                    onClick={() => setShowWeatherRadar((prev) => !prev)}
+                    disabled={lowBandwidthMode}
+                    title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay live RainViewer precipitation radar'}
+                  >
+                    <span className="radar-overlay-row-left">
+                      <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
+                      <span className="radar-overlay-copy">
+                        <span className="radar-overlay-name">Live Rain Radar</span>
+                        <span className="radar-overlay-sub">
+                          {weatherRadarLoading
+                            ? 'Fetching live frame...'
+                            : showWeatherRadar && weatherRadarMeta?.timeLabel
+                              ? `RainViewer · Updated ${weatherRadarMeta.timeLabel}`
+                              : 'Real-time PH storm & rain bands'}
+                        </span>
+                      </span>
+                    </span>
+                    <span className={`radar-mini-switch${showWeatherRadar ? ' is-on' : ''}`} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`radar-overlay-toggle-row${showEarthquakes ? ' is-on' : ''}`}
+                    onClick={() => setShowEarthquakes((prev) => !prev)}
+                    title="Overlay recent M2.5+ Philippine earthquakes from USGS"
+                  >
+                    <span className="radar-overlay-row-left">
+                      <span className="material-symbols-outlined radar-overlay-ico quake">crisis_alert</span>
+                      <span className="radar-overlay-copy">
+                        <span className="radar-overlay-name">
+                          PH Earthquakes (7d){showEarthquakes && earthquakes.length > 0 ? ` · ${earthquakes.length}` : ''}
+                        </span>
+                        <span className="radar-overlay-sub">
+                          {earthquakesLoading ? 'Querying USGS feed...' : 'USGS live M2.5+ seismic epicenters'}
+                        </span>
+                      </span>
+                    </span>
+                    <span className={`radar-mini-switch${showEarthquakes ? ' is-on' : ''}`} />
+                  </button>
+                </div>
+
+                <div className="radar-layers-divider" />
+
+                <div className="radar-layers-section">
+                  <div className="radar-layers-sec-title">Simulation</div>
+                  <div className="radar-sim-row">
+                    <button
+                      type="button"
+                      className={`radar-overlay-toggle-row${simulateDensity ? ' is-on' : ''}`}
+                      onClick={() => setSimulateDensity((prev) => !prev)}
+                    >
+                      <span className="radar-overlay-row-left">
+                        <span className="material-symbols-outlined radar-overlay-ico">hub</span>
+                        <span className="radar-overlay-copy">
+                          <span className="radar-overlay-name">Simulate Density</span>
+                          <span className="radar-overlay-sub">Preview multi-province heatmap scale</span>
+                        </span>
+                      </span>
+                      <span className={`radar-mini-switch${simulateDensity ? ' is-on' : ''}`} />
+                    </button>
+                    {simulateDensity && (
+                      <button
+                        type="button"
+                        className="radar-reroll-btn"
+                        onClick={() => setSimSeed((prev) => prev + 1)}
+                        title="Re-roll simulated distribution"
+                      >
+                        <span className="material-symbols-outlined">casino</span>
+                        <span>Re-roll</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <button
               type="button"
-              className={`basemap-dock-btn ${activeLayer === 'tactical' ? 'active' : ''}`}
-              onClick={() => setActiveLayer('tactical')}
-              title="Tactical Dark Canvas (Minimalist)"
+              className={`radar-layers-trigger-pill${isLayersOpen ? ' is-open' : ''}${(showWeatherRadar || showEarthquakes) ? ' has-hazards' : ''}`}
+              onClick={() => setIsLayersOpen((prev) => !prev)}
+              title="Map style & live hazard layers"
+              aria-expanded={isLayersOpen}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>contrast</span>
-              <span>Tactical</span>
-            </button>
-            <button
-              type="button"
-              className={`basemap-dock-btn ${activeLayer === 'terrain' ? 'active' : ''}`}
-              onClick={() => setActiveLayer('terrain')}
-              title="Physical Elevation & Topography (Terrain)"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>terrain</span>
-              <span>Terrain</span>
-            </button>
-            <button
-              type="button"
-              className={`basemap-dock-btn ${activeLayer === 'satellite' ? 'active' : ''}`}
-              onClick={() => setActiveLayer('satellite')}
-              title="High-Resolution Satellite Photography"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>satellite_alt</span>
-              <span>Satellite</span>
-            </button>
-            <button
-              type="button"
-              className={`basemap-dock-btn ${activeLayer === 'osm' ? 'active' : ''}`}
-              onClick={() => setActiveLayer('osm')}
-              title="Standard Street Map"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>map</span>
-              <span>Street</span>
-            </button>
-            <button
-              type="button"
-              className={`basemap-dock-btn ${activeLayer === 'provinces' ? 'active' : ''}`}
-              onClick={() => setActiveLayer('provinces')}
-              title="Vector-only Province Boundaries (Zero external map tiles)"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>eco</span>
-              <span>Vector</span>
+              <span className="material-symbols-outlined">layers</span>
+              <span className="radar-layers-trigger-label">
+                {activeLayer === 'tactical' ? 'Tactical' : activeLayer === 'terrain' ? 'Terrain' : activeLayer === 'satellite' ? 'Satellite' : activeLayer === 'osm' ? 'Street' : 'Vector'}
+              </span>
+              {(showWeatherRadar || showEarthquakes) && (
+                <span className="radar-layers-hazard-badge">
+                  +{(showWeatherRadar ? 1 : 0) + (showEarthquakes ? 1 : 0)}
+                </span>
+              )}
+              <span className="material-symbols-outlined radar-layers-chevron">
+                {isLayersOpen ? 'expand_more' : 'expand_less'}
+              </span>
             </button>
           </div>
 
@@ -4231,8 +4569,8 @@ function DisasterRadarHeatmapInner({
             )}
           </div>
 
-          {/* ── Hotspot Dossier HUD Drawer (Guaranteed to work for activeDossierCluster) ── */}
-          {activeDossierCluster && isDossierOpen && (
+          {/* ── Hotspot Dossier HUD Drawer (Automatically hides when individual Beacon Dossier is open to prevent overlap) ── */}
+          {activeDossierCluster && isDossierOpen && !selectedBeaconCampaign && (
             <div className="radar-dossier-panel">
               <div className="dossier-panel-header">
                 <div className="dossier-header-text">
@@ -4256,39 +4594,42 @@ function DisasterRadarHeatmapInner({
                   type="button"
                   className="dossier-dismiss-btn"
                   onClick={() => setIsDossierOpen(false)}
-                  title="Close Dossier"
+                  title="Close Panel"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
                 </button>
               </div>
 
-              {/* Metrics */}
+              {/* Accurate Real PHP Metrics */}
               <div className="dossier-metrics-strip">
                 <div className="dossier-metric-cell">
                   <span className="dossier-num text-accent">{activeDossierCluster.campaigns.length}</span>
                   <span className="dossier-tag-label">Active Causes</span>
                 </div>
                 <div className="dossier-metric-cell">
-                  <span className="dossier-num">₱{Number(Math.round((activeDossierCluster.totalRaised ?? 0) * 170000)).toLocaleString('en-US')}</span>
+                  <span className="dossier-num">
+                    ₱{Number(activeDossierCluster.totalRaisedPhp ?? Math.round((activeDossierCluster.totalRaised ?? 0) * FALLBACK_ETH_TO_PHP)).toLocaleString('en-US')}
+                  </span>
                   <span className="dossier-tag-label">Funds Raised</span>
                 </div>
                 <div className="dossier-metric-cell">
-                  <span className="dossier-num">₱{Number(Math.round((activeDossierCluster.totalTarget ?? 0) * 170000)).toLocaleString('en-US')}</span>
+                  <span className="dossier-num">
+                    ₱{Number(activeDossierCluster.totalTargetPhp ?? Math.round((activeDossierCluster.totalTarget ?? 0) * FALLBACK_ETH_TO_PHP)).toLocaleString('en-US')}
+                  </span>
                   <span className="dossier-tag-label">Target Goal</span>
                 </div>
               </div>
 
-              {/* Campaign Cards in this hotspot */}
+              {/* Campaign Cards in this province */}
               <div className="dossier-campaigns-body">
                 <div className="dossier-subheading">
-                  <span>Relief Missions in this Zone ({activeDossierCluster.campaigns.length})</span>
+                  <span>Active Campaigns ({activeDossierCluster.campaigns.length})</span>
                 </div>
 
                 <div className="dossier-campaigns-scroll">
                   {activeDossierCluster.campaigns.map((c) => {
-                    const raised = parseFloat(c.currentAmount || c.raised_eth || 0);
-                    const target = parseFloat(c.targetAmount || c.target_eth || 0);
-                    const pct = target > 0 ? Math.min(100, (raised / target) * 100).toFixed(1) : 0;
+                    const { raisedPhp: cRaisedPhp, targetPhp: cTargetPhp, pct: cPctNum } = getCampaignPhpAmounts(c);
+                    const pct = cPctNum.toFixed(1).replace(/\.0$/, '');
 
                     const campPhotos = c.disasterImages || (typeof c.disaster_images_json === 'string' ? (() => {
                       try { return JSON.parse(c.disaster_images_json || '[]'); } catch (_) { return []; }
@@ -4303,7 +4644,7 @@ function DisasterRadarHeatmapInner({
                           </span>
                           <span className="dossier-badge org">{c.orgName || 'Accredited NGO'}</span>
                           {c.isSimulated && (
-                            <span className="dossier-simulated-tag">SIMULATED MISSION</span>
+                            <span className="dossier-simulated-tag">SIMULATED PREVIEW</span>
                           )}
                         </div>
 
@@ -4329,11 +4670,11 @@ function DisasterRadarHeatmapInner({
 
                         <div className="dossier-funding-progress">
                           <div className="dossier-progress-track">
-                            <div className="dossier-progress-bar" style={{ width: `${pct}%` }}></div>
+                            <div className="dossier-progress-bar" style={{ width: `${Math.min(100, cPctNum)}%` }}></div>
                           </div>
                           <div className="dossier-progress-labels">
-                            <span>₱{Number(Math.round(raised * 170000)).toLocaleString('en-US')} raised ({pct}%)</span>
-                            <span>Target: ₱{Number(Math.round(target * 170000)).toLocaleString('en-US')}</span>
+                            <span>₱{Number(cRaisedPhp).toLocaleString('en-US')} raised ({pct}%)</span>
+                            <span>Goal: ₱{Number(cTargetPhp).toLocaleString('en-US')}</span>
                           </div>
                         </div>
 
@@ -4351,7 +4692,7 @@ function DisasterRadarHeatmapInner({
                               }
                             }}
                           >
-                            <span>{c.isSimulated ? 'Simulated Preview' : 'Support Mission'}</span>
+                            <span>{c.isSimulated ? 'Simulated Preview' : 'Support Campaign'}</span>
                             <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
                               {c.isSimulated ? 'visibility' : 'arrow_forward'}
                             </span>
@@ -4379,14 +4720,10 @@ function DisasterRadarHeatmapInner({
             const currentNum = currentIndex >= 0 ? currentIndex + 1 : 1;
             const totalCount = provCamps.length || 1;
 
+            const { raisedPhp, targetPhp, pct: pctNum } = getCampaignPhpAmounts(camp);
             const raised = parseFloat(camp.currentAmount || camp.raised_eth || 0) || 0;
-            const target = parseFloat(camp.targetAmount || camp.target_eth || 0) || 0;
-            const pct = target > 0 ? ((raised / target) * 100).toFixed(1) : '0';
-            const pctInt = Math.min(100, Math.round(parseFloat(pct)));
-
-            const ETH_TO_PHP = 170000;
-            const raisedPhp = camp.raised_php || camp.currentAmountPhp || Math.round(raised * ETH_TO_PHP);
-            const targetPhp = camp.target_php || camp.targetAmountPhp || Math.round(target * ETH_TO_PHP);
+            const pct = pctNum.toFixed(1).replace(/\.0$/, '');
+            const pctInt = Math.min(100, Math.round(pctNum));
 
             // Coordinates
             const coords = selectedBeaconCoords || (pinCoordsByCampIdRef.current ? pinCoordsByCampIdRef.current.get(campId) : null) || resolveCampaignCoords(camp);
