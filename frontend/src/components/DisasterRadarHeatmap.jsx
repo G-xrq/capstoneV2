@@ -2157,24 +2157,23 @@ function DisasterRadarHeatmapInner({
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-  // ── 0A. Live Animated Wind Flow Streamlines (36-Point Open-Meteo Vector Field, 60 FPS Canvas) ──
+  // ── 0A. Live Animated Wind Flow Streamlines (49-Point PAR Vector Field, Native Leaflet weatherPane Canvas) ──
   useEffect(() => {
     const map = mapRef.current;
-    const canvas = windCanvasRef.current;
 
-    const stopWindAnim = () => {
+    const cleanupWindCanvas = () => {
       if (windAnimFrameRef.current) {
         cancelAnimationFrame(windAnimFrameRef.current);
         windAnimFrameRef.current = null;
       }
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (windCanvasRef.current && windCanvasRef.current.parentNode) {
+        windCanvasRef.current.parentNode.removeChild(windCanvasRef.current);
       }
+      windCanvasRef.current = null;
     };
 
-    if (!showWindFlow || !map || !mapReady || !canvas) {
-      stopWindAnim();
+    if (!showWindFlow || !map || !mapReady) {
+      cleanupWindCanvas();
       if (!showWindFlow) {
         setWindFlowStats(null);
         setWindFlowError('');
@@ -2182,18 +2181,31 @@ function DisasterRadarHeatmapInner({
       return;
     }
 
+    const weatherPane = map.getPane('weatherPane');
+    if (!weatherPane) return;
+
+    cleanupWindCanvas();
+    const canvas = document.createElement('canvas');
+    canvas.className = 'radar-wind-canvas is-active leaflet-zoom-hide';
+    canvas.setAttribute('aria-hidden', 'true');
+    weatherPane.appendChild(canvas);
+    windCanvasRef.current = canvas;
+
     let cancelled = false;
     let isMoving = false;
     let particles = [];
 
     const syncCanvasSize = () => {
-      if (!canvas || !canvas.parentElement) return;
-      const rect = canvas.parentElement.getBoundingClientRect();
+      if (!canvas || !mapRef.current) return;
+      const size = mapRef.current.getSize();
+      const w = Math.max(1, Math.floor(size.x));
+      const h = Math.max(1, Math.floor(size.y));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      canvas.style.width = `${rect.width}px`;
-      canvas.style.height = `${rect.height}px`;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      L.DomUtil.setPosition(canvas, mapRef.current.containerPointToLayerPoint([0, 0]));
       const ctx = canvas.getContext('2d');
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
@@ -2206,16 +2218,19 @@ function DisasterRadarHeatmapInner({
     });
 
     const resetParticles = () => {
-      if (!canvas || !canvas.parentElement) return;
-      const rect = canvas.parentElement.getBoundingClientRect();
+      if (!canvas || !mapRef.current) return;
+      const size = mapRef.current.getSize();
       const count = reducedMotion ? 140 : 380;
-      particles = Array.from({ length: count }, () => spawnParticle(rect.width, rect.height));
+      particles = Array.from({ length: count }, () => spawnParticle(size.x, size.y));
       const ctx = canvas.getContext('2d');
-      if (ctx) ctx.clearRect(0, 0, rect.width, rect.height);
+      if (ctx) ctx.clearRect(0, 0, size.x, size.y);
     };
 
     const startAnimLoop = (grid) => {
-      stopWindAnim();
+      if (windAnimFrameRef.current) {
+        cancelAnimationFrame(windAnimFrameRef.current);
+        windAnimFrameRef.current = null;
+      }
       syncCanvasSize();
       resetParticles();
 
@@ -2223,10 +2238,10 @@ function DisasterRadarHeatmapInner({
       if (!ctx) return;
 
       const step = () => {
-        if (cancelled || !mapRef.current || !canvas.parentElement) return;
-        const rect = canvas.parentElement.getBoundingClientRect();
-        const w = rect.width;
-        const h = rect.height;
+        if (cancelled || !mapRef.current) return;
+        const size = mapRef.current.getSize();
+        const w = size.x;
+        const h = size.y;
 
         if (!isMoving && w > 0 && h > 0) {
           // Soft silk trail fade using destination-out so the underlying map remains 100% crisp
@@ -2254,7 +2269,6 @@ function DisasterRadarHeatmapInner({
             const vec = interpolateWindVector(grid, ll.lat, ll.lng);
             if (!vec) continue;
 
-            // Ensure even calm air (3-6 km/h) drifts gracefully so flow direction is readable
             const boost = vec.speed < 8 ? 1.85 : 1.0;
             const nx = p.x + vec.u * speedScale * boost;
             const ny = p.y - vec.v * speedScale * boost;
@@ -2279,10 +2293,10 @@ function DisasterRadarHeatmapInner({
 
     const handleMoveStart = () => {
       isMoving = true;
-      if (canvas && canvas.parentElement) {
-        const rect = canvas.parentElement.getBoundingClientRect();
+      if (canvas && mapRef.current) {
+        const size = mapRef.current.getSize();
         const ctx = canvas.getContext('2d');
-        if (ctx) ctx.clearRect(0, 0, rect.width, rect.height);
+        if (ctx) ctx.clearRect(0, 0, size.x, size.y);
       }
     };
     const handleMoveEnd = () => {
@@ -2366,7 +2380,7 @@ function DisasterRadarHeatmapInner({
       cancelled = true;
       map.off('movestart zoomstart', handleMoveStart);
       map.off('moveend zoomend resize', handleMoveEnd);
-      stopWindAnim();
+      cleanupWindCanvas();
     };
   }, [showWindFlow, mapReady, reducedMotion, isFullscreen]);
 
@@ -5552,13 +5566,6 @@ function DisasterRadarHeatmapInner({
           <div
             ref={containerRef}
             className={`radar-leaflet-stage ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${activeLayer === 'satellite' ? 'is-satellite-mode' : ''} ${currentZoomLevel <= 6 ? 'is-low-zoom' : ''} ${currentZoomLevel >= 13 ? 'is-ultra-zoom' : currentZoomLevel >= 11 ? 'is-deep-zoom' : ''}`}
-          />
-
-          {/* 60 FPS Live Animated Wind Streamlines Canvas Overlay (Pointer-Events None) */}
-          <canvas
-            ref={windCanvasRef}
-            className={`radar-wind-canvas${showWindFlow ? ' is-active' : ''}`}
-            aria-hidden="true"
           />
 
           {/* ── Top-Right Collapsible Live Hazard Intelligence HUD (Auto-hides if Dossier is open) ── */}
