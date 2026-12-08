@@ -1437,6 +1437,117 @@ function formatQuakeAgo(ts) {
   return `${Math.floor(diffHr / 24)}d ago`;
 }
 
+// ── Philippine Live Hazard Datasets & Telemetry Helpers ──
+const PH_WEATHER_STATIONS = [
+  { id: 'mnl', name: 'Manila', region: 'NCR', lat: 14.5995, lng: 120.9842 },
+  { id: 'bag', name: 'Baguio', region: 'CAR', lat: 16.4023, lng: 120.5960 },
+  { id: 'tug', name: 'Tuguegarao', region: 'Cagayan Valley', lat: 17.6132, lng: 121.7270 },
+  { id: 'leg', name: 'Legazpi', region: 'Bicol', lat: 13.1391, lng: 123.7438 },
+  { id: 'ilo', name: 'Iloilo', region: 'Western Visayas', lat: 10.7202, lng: 122.5621 },
+  { id: 'ceb', name: 'Cebu', region: 'Central Visayas', lat: 10.3157, lng: 123.8854 },
+  { id: 'tac', name: 'Tacloban', region: 'Eastern Visayas', lat: 11.2447, lng: 125.0037 },
+  { id: 'pps', name: 'P. Princesa', region: 'Palawan', lat: 9.7392, lng: 118.7353 },
+  { id: 'cdo', name: 'CDO', region: 'Northern Mindanao', lat: 8.4542, lng: 124.6319 },
+  { id: 'dvo', name: 'Davao', region: 'Davao Region', lat: 7.1907, lng: 125.4553 },
+  { id: 'zbo', name: 'Zamboanga', region: 'Zamboanga Pen.', lat: 6.9214, lng: 122.0790 },
+  { id: 'ges', name: 'GenSan', region: 'SOCCSKSARGEN', lat: 6.1164, lng: 125.1716 }
+];
+
+function decodeWmoWeather(code) {
+  const c = Number(code);
+  if (c === 0) return { label: 'Clear Sky', icon: 'sunny', tone: 'calm' };
+  if (c >= 1 && c <= 2) return { label: 'Partly Cloudy', icon: 'partly_cloudy_day', tone: 'calm' };
+  if (c === 3) return { label: 'Overcast', icon: 'cloud', tone: 'calm' };
+  if (c === 45 || c === 48) return { label: 'Fog / Mist', icon: 'foggy', tone: 'calm' };
+  if ((c >= 51 && c <= 57) || (c >= 61 && c <= 63) || c === 80) return { label: 'Light Rain', icon: 'rainy', tone: 'rain' };
+  if ((c >= 65 && c <= 67) || c === 81 || c === 82) return { label: 'Heavy Rain', icon: 'rainy', tone: 'heavy' };
+  if (c >= 95 && c <= 99) return { label: 'Thunderstorm', icon: 'thunderstorm', tone: 'storm' };
+  return { label: 'Cloudy', icon: 'cloud', tone: 'calm' };
+}
+
+function formatWindCompass(deg) {
+  if (deg === undefined || deg === null || Number.isNaN(Number(deg))) return '';
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return dirs[Math.round((((Number(deg) % 360) + 360) % 360) / 45) % 8];
+}
+
+const PH_ACTIVE_VOLCANOES = [
+  { id: 'mayon', name: 'Mayon Volcano', province: 'Albay, Bicol', lat: 13.2572, lng: 123.6856, elevationM: 2462, pdzKm: 6, note: 'Most active stratovolcano in the Philippines' },
+  { id: 'taal', name: 'Taal Volcano', province: 'Batangas, CALABARZON', lat: 14.0113, lng: 120.9977, elevationM: 311, pdzKm: 4, note: 'Active caldera volcano island within Taal Lake' },
+  { id: 'kanlaon', name: 'Kanlaon Volcano', province: 'Negros Occidental / Oriental', lat: 10.4120, lng: 123.1320, elevationM: 2465, pdzKm: 4, note: 'Highest peak & active stratovolcano in Visayas' },
+  { id: 'bulusan', name: 'Bulusan Volcano', province: 'Sorsogon, Bicol', lat: 12.7690, lng: 124.0560, elevationM: 1565, pdzKm: 4, note: 'Phreatic eruption-prone stratovolcano in Southern Luzon' },
+  { id: 'pinatubo', name: 'Mt. Pinatubo', province: 'Zambales / Tarlac / Pampanga', lat: 15.1429, lng: 120.3496, elevationM: 1486, pdzKm: 4, note: 'Monitored caldera volcano in Central Luzon' },
+  { id: 'hibok', name: 'Mt. Hibok-Hibok', province: 'Camiguin, Northern Mindanao', lat: 9.2030, lng: 124.6730, elevationM: 1332, pdzKm: 4, note: 'Active dome-complex stratovolcano in Mindanao' }
+];
+
+const PAGASA_PAR_POLYGON = [
+  [25.0, 120.0],
+  [25.0, 135.0],
+  [5.0, 135.0],
+  [5.0, 115.0],
+  [15.0, 115.0],
+  [21.0, 120.0],
+  [25.0, 120.0]
+];
+
+const PH_TECTONIC_FAULTS = [
+  {
+    id: 'pfz',
+    name: 'Philippine Fault Zone',
+    kind: 'Active Strike-Slip Fault',
+    color: '#f43f5e',
+    detail: '1,200 km left-lateral fault spine traversing Luzon, Masbate, Leyte, Surigao, and Davao.',
+    coords: [
+      [18.20, 120.65], [16.50, 120.95], [15.55, 121.20], [14.70, 121.65],
+      [13.90, 122.35], [12.35, 123.62], [11.25, 124.60], [10.15, 125.15],
+      [9.45, 125.55], [8.10, 125.95], [6.95, 126.15]
+    ]
+  },
+  {
+    id: 'wvf',
+    name: 'West Valley Fault',
+    kind: 'High-Risk Urban Fault',
+    color: '#ef4444',
+    detail: '100 km active fault segment crossing Bulacan, Metro Manila, Rizal, Cavite, and Laguna.',
+    coords: [
+      [14.96, 121.13], [14.76, 121.11], [14.62, 121.08], [14.48, 121.05],
+      [14.32, 121.03], [14.16, 121.04]
+    ]
+  },
+  {
+    id: 'manila-trench',
+    name: 'Manila Trench',
+    kind: 'Subduction Trench',
+    color: '#f97316',
+    detail: 'Offshore West Luzon subduction zone capable of generating major megathrust & tsunami events.',
+    coords: [
+      [20.20, 119.50], [18.50, 119.25], [16.80, 119.15], [15.10, 119.20],
+      [13.70, 119.60], [12.50, 120.20]
+    ]
+  },
+  {
+    id: 'ph-trench',
+    name: 'Philippine Trench',
+    kind: 'Deep Subduction Trench',
+    color: '#f97316',
+    detail: 'Eastern deep-sea trench running along Samar, Leyte, Surigao, and Davao Oriental.',
+    coords: [
+      [14.20, 125.60], [12.50, 126.20], [10.80, 126.65], [9.10, 126.95],
+      [7.30, 127.15], [5.40, 127.30]
+    ]
+  },
+  {
+    id: 'cotabato-trench',
+    name: 'Cotabato Trench',
+    kind: 'Subduction Trench',
+    color: '#fb923c',
+    detail: 'Southwest Mindanao offshore seismic zone bordering Sultan Kudarat and Sarangani.',
+    coords: [
+      [7.40, 123.35], [6.50, 123.75], [5.60, 124.25], [4.75, 124.85]
+    ]
+  }
+];
+
 function DisasterRadarHeatmapInner({
   campaigns = [],
   onSelectCampaign,
@@ -1456,7 +1567,12 @@ function DisasterRadarHeatmapInner({
   const baseLayerRef = useRef(null);
   const labelLayerRef = useRef(null);
   const weatherLayerRef = useRef(null);
+  const weatherFrameLayersRef = useRef([]);
+  const weatherStationsGroupRef = useRef(null);
   const earthquakeGroupRef = useRef(null);
+  const volcanoesGroupRef = useRef(null);
+  const tectonicParGroupRef = useRef(null);
+  const hazardVectorRendererRef = useRef(null);
   const heatCloudGroupRef = useRef(null);
   const markersGroupRef = useRef(null);
   const provinceGeoGroupRef = useRef(null);
@@ -1500,13 +1616,68 @@ function DisasterRadarHeatmapInner({
   const [simSeed, setSimSeed] = useState(1);
   const [includeConcluded, setIncludeConcluded] = useState(false);
 
-  // ── Live Philippine Hazard Overlays (RainViewer Weather Radar + USGS Earthquakes) ──
+  // ── Live Philippine Hazard Overlays (RainViewer, Open-Meteo, USGS, PHIVOLCS/EONET, Faults/PAR) ──
+  const [mapReady, setMapReady] = useState(false);
   const [showWeatherRadar, setShowWeatherRadar] = useState(false);
-  const [weatherRadarMeta, setWeatherRadarMeta] = useState(null);
+  const [weatherRadarFrames, setWeatherRadarFrames] = useState([]);
+  const [weatherRadarFrameIdx, setWeatherRadarFrameIdx] = useState(0);
+  const [weatherRadarPlaying, setWeatherRadarPlaying] = useState(true);
   const [weatherRadarLoading, setWeatherRadarLoading] = useState(false);
+  const [weatherRadarError, setWeatherRadarError] = useState('');
+
+  const [showWeatherStations, setShowWeatherStations] = useState(false);
+  const [weatherStations, setWeatherStations] = useState([]);
+  const [weatherStationsLoading, setWeatherStationsLoading] = useState(false);
+  const [weatherStationsError, setWeatherStationsError] = useState('');
+
   const [showEarthquakes, setShowEarthquakes] = useState(false);
+  const [quakeWindowDays, setQuakeWindowDays] = useState(30);
   const [earthquakes, setEarthquakes] = useState([]);
   const [earthquakesLoading, setEarthquakesLoading] = useState(false);
+  const [earthquakesError, setEarthquakesError] = useState('');
+
+  const [showVolcanoes, setShowVolcanoes] = useState(false);
+  const [eonetEvents, setEonetEvents] = useState([]);
+  const [volcanoesLoading, setVolcanoesLoading] = useState(false);
+
+  const [showFaultsPar, setShowFaultsPar] = useState(false);
+
+  const activeHazardCount =
+    (showWeatherRadar ? 1 : 0) +
+    (showWeatherStations ? 1 : 0) +
+    (showEarthquakes ? 1 : 0) +
+    (showVolcanoes ? 1 : 0) +
+    (showFaultsPar ? 1 : 0) +
+    (simulateDensity ? 1 : 0);
+
+  const strongestQuake = useMemo(() => {
+    if (!earthquakes.length) return null;
+    return earthquakes.reduce((best, cur) => {
+      const bm = Number(best?.properties?.mag || 0);
+      const cm = Number(cur?.properties?.mag || 0);
+      return cm > bm ? cur : best;
+    }, earthquakes[0]);
+  }, [earthquakes]);
+
+  const handleClearAllHazards = () => {
+    setShowWeatherRadar(false);
+    setShowWeatherStations(false);
+    setShowEarthquakes(false);
+    setShowVolcanoes(false);
+    setShowFaultsPar(false);
+    setSimulateDensity(false);
+  };
+
+  const handleFlyToStrongestQuake = () => {
+    if (!strongestQuake || !mapRef.current) return;
+    const coords = strongestQuake?.geometry?.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) return;
+    setIsLayersOpen(false);
+    mapRef.current.flyTo([Number(coords[1]), Number(coords[0])], 8, {
+      animate: !reducedMotion,
+      duration: 0.9
+    });
+  };
 
   // ── Interactive Beacon Focus Experience State ──
   const [selectedBeaconCampaign, setSelectedBeaconCampaign] = useState(null);
@@ -1792,84 +1963,258 @@ function DisasterRadarHeatmapInner({
     return () => observer.disconnect();
   }, []);
 
-  // ── Live Philippine Weather Radar Overlay (RainViewer Public Tiles, Zero API Key) ──
+  const escHazardHtml = (str) => String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  // ── 1. Live Philippine Doppler Rain Radar (RainViewer Multi-Frame Animated Loop in weatherPane) ──
   useEffect(() => {
     const map = mapRef.current;
-    if (!showWeatherRadar || lowBandwidthMode || !map) {
-      if (weatherLayerRef.current && map && map.hasLayer(weatherLayerRef.current)) {
-        map.removeLayer(weatherLayerRef.current);
+    const clearRadarLayers = () => {
+      if (weatherFrameLayersRef.current.length && mapRef.current) {
+        weatherFrameLayersRef.current.forEach((lyr) => {
+          if (lyr && mapRef.current.hasLayer(lyr)) {
+            mapRef.current.removeLayer(lyr);
+          }
+        });
+      }
+      weatherFrameLayersRef.current = [];
+      if (weatherLayerRef.current && mapRef.current && mapRef.current.hasLayer(weatherLayerRef.current)) {
+        mapRef.current.removeLayer(weatherLayerRef.current);
       }
       weatherLayerRef.current = null;
-      if (!showWeatherRadar) setWeatherRadarMeta(null);
+    };
+
+    if (!showWeatherRadar || lowBandwidthMode || !map || !mapReady) {
+      clearRadarLayers();
+      if (!showWeatherRadar) {
+        setWeatherRadarFrames([]);
+        setWeatherRadarFrameIdx(0);
+        setWeatherRadarError('');
+      }
       return;
     }
 
     let cancelled = false;
     setWeatherRadarLoading(true);
+    setWeatherRadarError('');
 
     fetch('https://api.rainviewer.com/public/weather-maps.json')
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data) => {
-        if (cancelled || !data?.radar?.past?.length || !mapRef.current) return;
-        const latest = data.radar.past[data.radar.past.length - 1];
-        const host = data.host || 'https://tilecache.rainviewer.com';
-        const tileUrl = `${host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`;
-
-        if (weatherLayerRef.current && mapRef.current.hasLayer(weatherLayerRef.current)) {
-          mapRef.current.removeLayer(weatherLayerRef.current);
+        if (cancelled || !mapRef.current) return;
+        const past = Array.isArray(data?.radar?.past) ? data.radar.past : [];
+        if (!past.length) {
+          setWeatherRadarError('No live radar frames available');
+          return;
         }
 
-        const layer = L.tileLayer(tileUrl, {
-          opacity: 0.56,
-          zIndex: 310,
-          maxNativeZoom: 7,
-          maxZoom: 17,
-          crossOrigin: true
+        clearRadarLayers();
+        const host = data.host || 'https://tilecache.rainviewer.com';
+        const recent = past.slice(-6);
+        const frameObjs = recent.map((f) => {
+          const frameDate = f.time ? new Date(f.time * 1000) : new Date();
+          return {
+            time: f.time,
+            path: f.path,
+            timeLabel: frameDate.toLocaleTimeString('en-PH', {
+              timeZone: 'Asia/Manila',
+              hour: '2-digit',
+              minute: '2-digit'
+            })
+          };
         });
-        layer.addTo(mapRef.current);
-        weatherLayerRef.current = layer;
 
-        const frameDate = latest.time ? new Date(latest.time * 1000) : new Date();
-        setWeatherRadarMeta({
-          timeLabel: frameDate.toLocaleTimeString('en-PH', {
-            timeZone: 'Asia/Manila',
-            hour: '2-digit',
-            minute: '2-digit'
-          })
+        const tileLayers = frameObjs.map((f, idx) => {
+          const tileUrl = `${host}${f.path}/256/{z}/{x}/{y}/6/1_1.png`;
+          const lyr = L.tileLayer(tileUrl, {
+            pane: 'weatherPane',
+            opacity: idx === frameObjs.length - 1 ? 0.78 : 0,
+            maxNativeZoom: 7,
+            maxZoom: 17,
+            crossOrigin: true
+          });
+          lyr.addTo(mapRef.current);
+          return lyr;
         });
+
+        weatherFrameLayersRef.current = tileLayers;
+        weatherLayerRef.current = tileLayers[tileLayers.length - 1] || null;
+        setWeatherRadarFrames(frameObjs);
+        setWeatherRadarFrameIdx(frameObjs.length - 1);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setWeatherRadarError('Radar feed temporarily unreachable');
+      })
       .finally(() => {
         if (!cancelled) setWeatherRadarLoading(false);
       });
 
     return () => {
       cancelled = true;
-      if (weatherLayerRef.current && mapRef.current && mapRef.current.hasLayer(weatherLayerRef.current)) {
-        mapRef.current.removeLayer(weatherLayerRef.current);
-      }
-      weatherLayerRef.current = null;
+      clearRadarLayers();
     };
-  }, [showWeatherRadar, lowBandwidthMode]);
+  }, [showWeatherRadar, lowBandwidthMode, mapReady]);
 
-  // ── Live Philippine Earthquakes Overlay (USGS 7-Day M2.5+ Feed, Zero API Key) ──
+  // Step radar animation loop smoothly without recreating tile layers
+  useEffect(() => {
+    if (!showWeatherRadar || !weatherRadarPlaying || weatherRadarFrames.length <= 1 || reducedMotion) return;
+    const interval = setInterval(() => {
+      setWeatherRadarFrameIdx((prev) => (prev + 1) % weatherRadarFrames.length);
+    }, 950);
+    return () => clearInterval(interval);
+  }, [showWeatherRadar, weatherRadarPlaying, weatherRadarFrames.length, reducedMotion]);
+
+  useEffect(() => {
+    const layers = weatherFrameLayersRef.current;
+    if (!layers.length) return;
+    layers.forEach((lyr, idx) => {
+      if (typeof lyr?.setOpacity === 'function') {
+        lyr.setOpacity(idx === weatherRadarFrameIdx ? 0.78 : 0);
+      }
+    });
+    weatherLayerRef.current = layers[weatherRadarFrameIdx] || null;
+  }, [weatherRadarFrameIdx, weatherRadarFrames.length]);
+
+  // ── 2. Live Philippine Weather & Wind Stations (Open-Meteo Real-Time 12-Hub Telemetry) ──
   useEffect(() => {
     const map = mapRef.current;
-    if (!showEarthquakes || !map) {
+    if (!showWeatherStations || !map || !mapReady) {
+      if (weatherStationsGroupRef.current && map && map.hasLayer(weatherStationsGroupRef.current)) {
+        map.removeLayer(weatherStationsGroupRef.current);
+      }
+      weatherStationsGroupRef.current = null;
+      if (!showWeatherStations) setWeatherStationsError('');
+      return;
+    }
+
+    let cancelled = false;
+    setWeatherStationsLoading(true);
+    setWeatherStationsError('');
+
+    const lats = PH_WEATHER_STATIONS.map((s) => s.lat).join(',');
+    const lngs = PH_WEATHER_STATIONS.map((s) => s.lng).join(',');
+    const omUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,apparent_temperature,precipitation,rain,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code&timezone=Asia%2FManila`;
+
+    fetch(omUrl)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((payload) => {
+        if (cancelled || !mapRef.current) return;
+        const list = Array.isArray(payload) ? payload : [payload];
+        const parsed = PH_WEATHER_STATIONS.map((st, idx) => {
+          const cur = list[idx]?.current || {};
+          const wmo = decodeWmoWeather(cur.weather_code);
+          return {
+            ...st,
+            temp: cur.temperature_2m !== undefined ? Math.round(Number(cur.temperature_2m)) : null,
+            feels: cur.apparent_temperature !== undefined ? Math.round(Number(cur.apparent_temperature)) : null,
+            rain: cur.rain !== undefined ? Number(cur.rain) : Number(cur.precipitation || 0),
+            wind: cur.wind_speed_10m !== undefined ? Math.round(Number(cur.wind_speed_10m)) : 0,
+            gusts: cur.wind_gusts_10m !== undefined ? Math.round(Number(cur.wind_gusts_10m)) : 0,
+            dir: formatWindCompass(cur.wind_direction_10m),
+            wmo
+          };
+        });
+        setWeatherStations(parsed);
+
+        if (weatherStationsGroupRef.current && mapRef.current.hasLayer(weatherStationsGroupRef.current)) {
+          mapRef.current.removeLayer(weatherStationsGroupRef.current);
+        }
+
+        const group = L.layerGroup();
+        parsed.forEach((st) => {
+          const isStorm = st.wmo.tone === 'storm' || st.wind >= 40 || st.rain >= 5;
+          const isRain = !isStorm && (st.wmo.tone === 'rain' || st.wmo.tone === 'heavy' || st.rain > 0.1 || st.wind >= 25);
+          const toneClass = isStorm ? 'is-storm' : isRain ? 'is-rain' : 'is-calm';
+
+          const icon = L.divIcon({
+            className: 'radar-weather-station-icon-wrap',
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+            html: `<div class="radar-wx-chip ${toneClass}">
+              <span class="material-symbols-outlined radar-wx-ico">${st.wmo.icon}</span>
+              <span class="radar-wx-city">${escHazardHtml(st.name)}</span>
+              <span class="radar-wx-val">${st.temp !== null ? `${st.temp}°` : '--'}</span>
+              <span class="radar-wx-wind">${st.wind}km/h</span>
+            </div>`
+          });
+
+          const marker = L.marker([st.lat, st.lng], {
+            icon,
+            pane: 'hazardMarkerPane',
+            interactive: true
+          });
+
+          marker.on('mousedown', (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            isProvinceClickRef.current = true;
+            setTimeout(() => { isProvinceClickRef.current = false; }, 250);
+          });
+
+          marker.bindTooltip(
+            `<div class="radar-quake-tip">
+              <div class="radar-quake-tip-head">
+                <span class="radar-quake-mag" style="color:${isStorm ? '#f43f5e' : isRain ? '#38bdf8' : '#34d399'}">${escHazardHtml(st.name)} · ${st.temp !== null ? `${st.temp}°C` : '--'}</span>
+                <span class="radar-quake-ago">${escHazardHtml(st.wmo.label)}</span>
+              </div>
+              <div class="radar-quake-place">Wind: ${st.wind} km/h ${st.dir}${st.gusts > st.wind ? ` (gusts ${st.gusts} km/h)` : ''}</div>
+              <div class="radar-quake-depth">Rain: ${st.rain.toFixed(2)} mm/h${st.feels !== null ? ` · Feels ${st.feels}°C` : ''} · Open-Meteo Live</div>
+            </div>`,
+            { direction: 'top', offset: [0, -14], className: 'radar-quake-leaflet-tip' }
+          );
+          group.addLayer(marker);
+        });
+
+        group.addTo(mapRef.current);
+        weatherStationsGroupRef.current = group;
+      })
+      .catch(() => {
+        if (!cancelled) setWeatherStationsError('Weather telemetry unavailable');
+      })
+      .finally(() => {
+        if (!cancelled) setWeatherStationsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (weatherStationsGroupRef.current && mapRef.current && mapRef.current.hasLayer(weatherStationsGroupRef.current)) {
+        mapRef.current.removeLayer(weatherStationsGroupRef.current);
+      }
+      weatherStationsGroupRef.current = null;
+    };
+  }, [showWeatherStations, mapReady]);
+
+  // ── 3. Live Philippine Earthquakes Overlay (USGS 7d/30d M2.5+ in Elevated hazardMarkerPane) ──
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!showEarthquakes || !map || !mapReady) {
       if (earthquakeGroupRef.current && map && map.hasLayer(earthquakeGroupRef.current)) {
         map.removeLayer(earthquakeGroupRef.current);
       }
       earthquakeGroupRef.current = null;
+      if (!showEarthquakes) setEarthquakesError('');
       return;
     }
 
     let cancelled = false;
     setEarthquakesLoading(true);
-    const startIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const usgsUrl = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${encodeURIComponent(startIso)}&minmagnitude=2.5&minlatitude=4&maxlatitude=22&minlongitude=115&maxlongitude=128&limit=40`;
+    setEarthquakesError('');
+    const startIso = new Date(Date.now() - quakeWindowDays * 24 * 60 * 60 * 1000).toISOString();
+    const usgsUrl = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${encodeURIComponent(startIso)}&minmagnitude=2.5&minlatitude=4&maxlatitude=22&minlongitude=115&maxlongitude=128&limit=60`;
 
     fetch(usgsUrl)
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((geo) => {
         if (cancelled || !mapRef.current) return;
         const feats = Array.isArray(geo?.features) ? geo.features : [];
@@ -1887,39 +2232,74 @@ function DisasterRadarHeatmapInner({
           const lat = Number(coords[1]);
           const depthKm = coords[2] !== undefined ? Math.round(Number(coords[2])) : null;
           const mag = Number(f?.properties?.mag || 0);
-          const place = f?.properties?.place || 'Philippine Archipelago';
+          const place = escHazardHtml(f?.properties?.place || 'Philippine Archipelago');
           const ago = formatQuakeAgo(f?.properties?.time);
+          const reportUrl = typeof f?.properties?.url === 'string' && f.properties.url.startsWith('https://')
+            ? f.properties.url
+            : '';
 
-          const color = mag >= 5.5 ? '#ef4444' : mag >= 4.2 ? '#f97316' : '#eab308';
-          const radius = Math.max(5, Math.min(18, Math.round((mag - 1.5) * 3.4)));
+          const color = mag >= 5.5 ? '#ef4444' : mag >= 4.5 ? '#f97316' : '#eab308';
+          const size = Math.max(16, Math.min(34, Math.round((mag - 1.8) * 8.5)));
+          const showLabel = mag >= 4.4;
 
-          const marker = L.circleMarker([lat, lng], {
-            radius,
-            color,
-            weight: 1.5,
-            fillColor: color,
-            fillOpacity: 0.28,
-            className: 'radar-quake-epicenter'
+          const icon = L.divIcon({
+            className: 'radar-quake-divicon-wrap',
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2],
+            html: `<div class="radar-quake-beacon${mag >= 5.0 ? ' is-major' : ''}" style="--q-color:${color};--q-size:${size}px;">
+              <span class="radar-quake-pulse"></span>
+              <span class="radar-quake-core">${showLabel ? mag.toFixed(1) : ''}</span>
+            </div>`
+          });
+
+          const marker = L.marker([lat, lng], {
+            icon,
+            pane: 'hazardMarkerPane',
+            interactive: true
+          });
+
+          marker.on('mousedown', (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            isProvinceClickRef.current = true;
+            setTimeout(() => { isProvinceClickRef.current = false; }, 250);
           });
 
           marker.bindTooltip(
             `<div class="radar-quake-tip">
               <div class="radar-quake-tip-head">
-                <span class="radar-quake-mag" style="color:${color}">M${mag.toFixed(1)}</span>
+                <span class="radar-quake-mag" style="color:${color}">M${mag.toFixed(1)} Earthquake</span>
                 <span class="radar-quake-ago">${ago}</span>
               </div>
               <div class="radar-quake-place">${place}</div>
-              ${depthKm !== null ? `<div class="radar-quake-depth">Depth: ${depthKm} km · USGS Live</div>` : ''}
+              ${depthKm !== null ? `<div class="radar-quake-depth">Depth: ${depthKm} km · USGS Live (${quakeWindowDays}d)</div>` : ''}
             </div>`,
-            { direction: 'top', offset: [0, -radius], className: 'radar-quake-leaflet-tip' }
+            { direction: 'top', offset: [0, -(size / 2 + 4)], className: 'radar-quake-leaflet-tip' }
           );
+
+          if (reportUrl) {
+            marker.bindPopup(
+              `<div class="radar-hazard-popup">
+                <div class="radar-quake-tip-head">
+                  <span class="radar-quake-mag" style="color:${color}">Magnitude ${mag.toFixed(1)}</span>
+                  <span class="radar-quake-ago">${ago}</span>
+                </div>
+                <div class="radar-quake-place">${place}</div>
+                <div class="radar-quake-depth">${depthKm !== null ? `Depth: ${depthKm} km · ` : ''}${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E</div>
+                <a class="radar-hazard-popup-link" href="${escHazardHtml(reportUrl)}" target="_blank" rel="noopener noreferrer">Open USGS Event Report ↗</a>
+              </div>`,
+              { className: 'radar-hazard-leaflet-popup', closeButton: true }
+            );
+          }
+
           group.addLayer(marker);
         });
 
         group.addTo(mapRef.current);
         earthquakeGroupRef.current = group;
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setEarthquakesError('USGS seismic feed unreachable');
+      })
       .finally(() => {
         if (!cancelled) setEarthquakesLoading(false);
       });
@@ -1931,7 +2311,245 @@ function DisasterRadarHeatmapInner({
       }
       earthquakeGroupRef.current = null;
     };
-  }, [showEarthquakes]);
+  }, [showEarthquakes, quakeWindowDays, mapReady]);
+
+  // ── 4. Active PH Volcanoes (PHIVOLCS) + Live NASA EONET Natural Events ──
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!showVolcanoes || !map || !mapReady) {
+      if (volcanoesGroupRef.current && map && map.hasLayer(volcanoesGroupRef.current)) {
+        map.removeLayer(volcanoesGroupRef.current);
+      }
+      volcanoesGroupRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+    setVolcanoesLoading(true);
+
+    const renderVolcanoAndEonetLayer = (liveEvents = []) => {
+      if (cancelled || !mapRef.current) return;
+      if (volcanoesGroupRef.current && mapRef.current.hasLayer(volcanoesGroupRef.current)) {
+        mapRef.current.removeLayer(volcanoesGroupRef.current);
+      }
+
+      const group = L.layerGroup();
+      const matchedEventIds = new Set();
+
+      PH_ACTIVE_VOLCANOES.forEach((v) => {
+        const keyToken = v.name.toLowerCase().replace(/^mt\.\s*/i, '').split(' ')[0];
+        const liveMatch = liveEvents.find((ev) => String(ev?.title || '').toLowerCase().includes(keyToken));
+        if (liveMatch?.id) matchedEventIds.add(liveMatch.id);
+        const isLiveActive = Boolean(liveMatch);
+
+        // Permanent Danger Zone (PDZ) circle
+        const pdzCircle = L.circle([v.lat, v.lng], {
+          radius: v.pdzKm * 1000,
+          renderer: hazardVectorRendererRef.current,
+          pane: 'hazardVectorPane',
+          color: isLiveActive ? '#ef4444' : '#f59e0b',
+          weight: 1.5,
+          dashArray: '4 4',
+          fillColor: isLiveActive ? '#ef4444' : '#f59e0b',
+          fillOpacity: isLiveActive ? 0.16 : 0.08,
+          interactive: false
+        });
+        group.addLayer(pdzCircle);
+
+        const icon = L.divIcon({
+          className: 'radar-volcano-divicon-wrap',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+          html: `<div class="radar-volcano-pin${isLiveActive ? ' is-live-alert' : ''}">
+            ${isLiveActive ? '<span class="radar-volcano-pulse"></span>' : ''}
+            <span class="material-symbols-outlined">volcano</span>
+          </div>`
+        });
+
+        const marker = L.marker([v.lat, v.lng], {
+          icon,
+          pane: 'hazardMarkerPane',
+          interactive: true
+        });
+
+        marker.on('mousedown', (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          isProvinceClickRef.current = true;
+          setTimeout(() => { isProvinceClickRef.current = false; }, 250);
+        });
+
+        marker.bindTooltip(
+          `<div class="radar-quake-tip">
+            <div class="radar-quake-tip-head">
+              <span class="radar-quake-mag" style="color:${isLiveActive ? '#ef4444' : '#f59e0b'}">${escHazardHtml(v.name)}</span>
+              <span class="radar-quake-ago">${isLiveActive ? 'NASA EONET ACTIVE' : 'PHIVOLCS Monitored'}</span>
+            </div>
+            <div class="radar-quake-place">${escHazardHtml(v.province)} · ${v.elevationM.toLocaleString()}m</div>
+            <div class="radar-quake-depth">${v.pdzKm} km Permanent Danger Zone · ${escHazardHtml(v.note)}</div>
+          </div>`,
+          { direction: 'top', offset: [0, -16], className: 'radar-quake-leaflet-tip' }
+        );
+        group.addLayer(marker);
+      });
+
+      // Plot any additional live NASA EONET events (severe storms, wildfires, floods, other volcanoes)
+      liveEvents.forEach((ev) => {
+        if (matchedEventIds.has(ev.id)) return;
+        const geom = Array.isArray(ev.geometry) && ev.geometry.length ? ev.geometry[ev.geometry.length - 1] : null;
+        if (!geom || !Array.isArray(geom.coordinates) || geom.coordinates.length < 2) return;
+        const lng = Number(geom.coordinates[0]);
+        const lat = Number(geom.coordinates[1]);
+        if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+        const catTitle = ev?.categories?.[0]?.title || 'Natural Hazard';
+        const isStorm = /storm|cyclone|typhoon/i.test(catTitle);
+        const isFire = /fire/i.test(catTitle);
+        const matIcon = isStorm ? 'cyclone' : isFire ? 'local_fire_department' : 'warning';
+        const color = isStorm ? '#38bdf8' : isFire ? '#f97316' : '#ef4444';
+
+        const icon = L.divIcon({
+          className: 'radar-volcano-divicon-wrap',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+          html: `<div class="radar-volcano-pin is-live-alert" style="--v-color:${color}">
+            <span class="radar-volcano-pulse"></span>
+            <span class="material-symbols-outlined">${matIcon}</span>
+          </div>`
+        });
+
+        const marker = L.marker([lat, lng], { icon, pane: 'hazardMarkerPane', interactive: true });
+        marker.bindTooltip(
+          `<div class="radar-quake-tip">
+            <div class="radar-quake-tip-head">
+              <span class="radar-quake-mag" style="color:${color}">${escHazardHtml(catTitle)}</span>
+              <span class="radar-quake-ago">NASA EONET Live</span>
+            </div>
+            <div class="radar-quake-place">${escHazardHtml(ev.title)}</div>
+          </div>`,
+          { direction: 'top', offset: [0, -16], className: 'radar-quake-leaflet-tip' }
+        );
+        group.addLayer(marker);
+      });
+
+      group.addTo(mapRef.current);
+      volcanoesGroupRef.current = group;
+    };
+
+    // Render PHIVOLCS volcanoes immediately so the toggle feels instantaneous, then enrich with NASA EONET live alerts
+    renderVolcanoAndEonetLayer([]);
+
+    fetch('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&bbox=114,3,132,23&limit=25')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        const evs = Array.isArray(data?.events) ? data.events : [];
+        setEonetEvents(evs);
+        renderVolcanoAndEonetLayer(evs);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setVolcanoesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (volcanoesGroupRef.current && mapRef.current && mapRef.current.hasLayer(volcanoesGroupRef.current)) {
+        mapRef.current.removeLayer(volcanoesGroupRef.current);
+      }
+      volcanoesGroupRef.current = null;
+    };
+  }, [showVolcanoes, mapReady]);
+
+  // ── 5. PHIVOLCS Active Fault Lines, Subduction Trenches & Official PAGASA PAR Perimeter ──
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!showFaultsPar || !map || !mapReady) {
+      if (tectonicParGroupRef.current && map && map.hasLayer(tectonicParGroupRef.current)) {
+        map.removeLayer(tectonicParGroupRef.current);
+      }
+      tectonicParGroupRef.current = null;
+      return;
+    }
+
+    if (tectonicParGroupRef.current && map.hasLayer(tectonicParGroupRef.current)) {
+      map.removeLayer(tectonicParGroupRef.current);
+    }
+
+    const group = L.layerGroup();
+
+    // Official PAGASA Philippine Area of Responsibility (PAR) Perimeter
+    const parPoly = L.polyline(PAGASA_PAR_POLYGON, {
+      renderer: hazardVectorRendererRef.current,
+      pane: 'hazardVectorPane',
+      color: '#38bdf8',
+      weight: 1.75,
+      opacity: 0.78,
+      dashArray: '8 6',
+      interactive: true
+    });
+    parPoly.bindTooltip(
+      `<div class="radar-quake-tip">
+        <div class="radar-quake-tip-head">
+          <span class="radar-quake-mag" style="color:#38bdf8">PAGASA PAR Perimeter</span>
+          <span class="radar-quake-ago">Official</span>
+        </div>
+        <div class="radar-quake-place">Philippine Area of Responsibility (5°N–25°N, 115°E–135°E)</div>
+        <div class="radar-quake-depth">Tropical cyclones entering this boundary trigger PAGASA bulletins.</div>
+      </div>`,
+      { sticky: true, className: 'radar-quake-leaflet-tip' }
+    );
+    group.addLayer(parPoly);
+
+    // PAGASA PAR Corner Tag
+    const parTag = L.marker([20.6, 129.8], {
+      pane: 'hazardMarkerPane',
+      interactive: false,
+      icon: L.divIcon({
+        className: 'radar-par-label-wrap',
+        iconSize: [0, 0],
+        html: '<div class="radar-par-badge">PAGASA PAR</div>'
+      })
+    });
+    group.addLayer(parTag);
+
+    // Major PHIVOLCS Fault Lines & Offshore Subduction Trenches
+    PH_TECTONIC_FAULTS.forEach((fault) => {
+      const line = L.polyline(fault.coords, {
+        renderer: hazardVectorRendererRef.current,
+        pane: 'hazardVectorPane',
+        color: fault.color,
+        weight: fault.id === 'wvf' ? 3 : 2.2,
+        opacity: 0.85,
+        dashArray: fault.kind.includes('Trench') ? '5 6' : undefined,
+        interactive: true
+      });
+
+      line.on('mouseover', () => line.setStyle({ weight: 4, opacity: 1 }));
+      line.on('mouseout', () => line.setStyle({ weight: fault.id === 'wvf' ? 3 : 2.2, opacity: 0.85 }));
+
+      line.bindTooltip(
+        `<div class="radar-quake-tip">
+          <div class="radar-quake-tip-head">
+            <span class="radar-quake-mag" style="color:${fault.color}">${escHazardHtml(fault.name)}</span>
+            <span class="radar-quake-ago">${escHazardHtml(fault.kind)}</span>
+          </div>
+          <div class="radar-quake-place">${escHazardHtml(fault.detail)}</div>
+          <div class="radar-quake-depth">PHIVOLCS Seismic Reference</div>
+        </div>`,
+        { sticky: true, className: 'radar-quake-leaflet-tip' }
+      );
+      group.addLayer(line);
+    });
+
+    group.addTo(map);
+    tectonicParGroupRef.current = group;
+
+    return () => {
+      if (tectonicParGroupRef.current && mapRef.current && mapRef.current.hasLayer(tectonicParGroupRef.current)) {
+        mapRef.current.removeLayer(tectonicParGroupRef.current);
+      }
+      tectonicParGroupRef.current = null;
+    };
+  }, [showFaultsPar, mapReady]);
 
   // Spatial clustering: Groups campaigns into provincial clusters with exact PHP funding sums
   const clusters = useMemo(() => {
@@ -2121,8 +2739,8 @@ function DisasterRadarHeatmapInner({
         markerZoomAnimation: !reducedMotion,
         renderer: provRenderer,
         maxBounds: [
-          [3.0, 114.0],
-          [22.5, 132.0]
+          [2.5, 113.0],
+          [25.5, 136.5]
         ],
         maxBoundsViscosity: 0.75
       });
@@ -2189,6 +2807,23 @@ function DisasterRadarHeatmapInner({
         spPane.style.pointerEvents = 'none';
       }
       spotlightRendererRef.current = L.svg({ pane: 'spotlightPane', padding: 2.0 });
+
+      if (!map.getPane('weatherPane')) {
+        const wp = map.createPane('weatherPane');
+        wp.style.zIndex = '440';
+        wp.style.pointerEvents = 'none';
+      }
+      if (!map.getPane('hazardVectorPane')) {
+        const hvp = map.createPane('hazardVectorPane');
+        hvp.style.zIndex = '460';
+        hvp.style.pointerEvents = 'auto';
+      }
+      if (!map.getPane('hazardMarkerPane')) {
+        const hmp = map.createPane('hazardMarkerPane');
+        hmp.style.zIndex = '560';
+        hmp.style.pointerEvents = 'auto';
+      }
+      hazardVectorRendererRef.current = L.svg({ pane: 'hazardVectorPane', padding: 2.0 });
 
       provinceGeoGroupRef.current = L.layerGroup().addTo(map);
       heatCloudGroupRef.current = L.layerGroup().addTo(map);
@@ -2356,9 +2991,11 @@ function DisasterRadarHeatmapInner({
     const timer = setTimeout(() => {
       if (mapRef.current) mapRef.current.invalidateSize();
     }, 200);
+    setMapReady(true);
 
     return () => {
       clearTimeout(timer);
+      setMapReady(false);
       if (spotlightLayerRef.current && mapRef.current) {
         if (mapRef.current.hasLayer(spotlightLayerRef.current)) {
           mapRef.current.removeLayer(spotlightLayerRef.current);
@@ -2366,7 +3003,14 @@ function DisasterRadarHeatmapInner({
         spotlightLayerRef.current = null;
       }
       spotlightRendererRef.current = null;
+      hazardVectorRendererRef.current = null;
       provinceRendererRef.current = null;
+      weatherFrameLayersRef.current = [];
+      weatherLayerRef.current = null;
+      weatherStationsGroupRef.current = null;
+      earthquakeGroupRef.current = null;
+      volcanoesGroupRef.current = null;
+      tectonicParGroupRef.current = null;
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
@@ -4502,49 +5146,184 @@ function DisasterRadarHeatmapInner({
               {isLayersOpen && (
                 <div className="radar-hazards-popover" role="dialog" aria-label="Live hazard overlays">
                   <div className="radar-layers-section">
-                    <div className="radar-layers-sec-title">Live Hazard Overlays</div>
+                    <div className="radar-layers-sec-header">
+                      <span className="radar-layers-sec-title">Live Hazard Overlays</span>
+                      {activeHazardCount > 0 && (
+                        <button
+                          type="button"
+                          className="radar-hazards-clear-btn"
+                          onClick={handleClearAllHazards}
+                        >
+                          Clear All
+                        </button>
+                      )}
+                    </div>
 
-                    <button
-                      type="button"
-                      className={`radar-overlay-toggle-row${showWeatherRadar ? ' is-on' : ''}`}
-                      onClick={() => setShowWeatherRadar((prev) => !prev)}
-                      disabled={lowBandwidthMode}
-                      title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay live RainViewer precipitation radar'}
-                    >
-                      <span className="radar-overlay-row-left">
-                        <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
-                        <span className="radar-overlay-copy">
-                          <span className="radar-overlay-name">Live Rain Radar</span>
-                          <span className="radar-overlay-sub">
-                            {weatherRadarLoading
-                              ? 'Fetching live frame...'
-                              : showWeatherRadar && weatherRadarMeta?.timeLabel
-                                ? `RainViewer · Updated ${weatherRadarMeta.timeLabel}`
-                                : 'Real-time PH storm & rain bands'}
+                    {/* 1. Animated Doppler Rain Radar (RainViewer) */}
+                    <div className="radar-overlay-group">
+                      <button
+                        type="button"
+                        className={`radar-overlay-toggle-row${showWeatherRadar ? ' is-on' : ''}`}
+                        onClick={() => setShowWeatherRadar((prev) => !prev)}
+                        disabled={lowBandwidthMode}
+                        title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay animated RainViewer Doppler precipitation radar'}
+                      >
+                        <span className="radar-overlay-row-left">
+                          <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
+                          <span className="radar-overlay-copy">
+                            <span className="radar-overlay-name">Live Rain Radar</span>
+                            <span className="radar-overlay-sub">
+                              {weatherRadarLoading
+                                ? 'Loading RainViewer frames...'
+                                : weatherRadarError
+                                  ? weatherRadarError
+                                  : showWeatherRadar && weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel
+                                    ? `Doppler Loop · ${weatherRadarFrames[weatherRadarFrameIdx].timeLabel} PHT`
+                                    : 'Animated 60-min PH storm & rain bands'}
+                            </span>
                           </span>
                         </span>
-                      </span>
-                      <span className={`radar-mini-switch${showWeatherRadar ? ' is-on' : ''}`} />
-                    </button>
+                        <span className={`radar-mini-switch${showWeatherRadar ? ' is-on' : ''}`} />
+                      </button>
 
+                      {showWeatherRadar && weatherRadarFrames.length > 0 && (
+                        <div className="radar-hazard-subcontrols">
+                          <button
+                            type="button"
+                            className="radar-hazard-mini-btn"
+                            onClick={() => setWeatherRadarPlaying((p) => !p)}
+                            title={weatherRadarPlaying ? 'Pause radar animation' : 'Play radar animation'}
+                          >
+                            <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
+                            <span>{weatherRadarPlaying ? 'Pause' : 'Play'}</span>
+                          </button>
+                          <div className="radar-dbz-scale" title="Precipitation Intensity (Light to Extreme)">
+                            <span className="radar-dbz-lbl">Light</span>
+                            <span className="radar-dbz-bar" />
+                            <span className="radar-dbz-lbl">Heavy</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 2. Live PH Weather & Wind Stations (Open-Meteo) */}
                     <button
                       type="button"
-                      className={`radar-overlay-toggle-row${showEarthquakes ? ' is-on' : ''}`}
-                      onClick={() => setShowEarthquakes((prev) => !prev)}
-                      title="Overlay recent M2.5+ Philippine earthquakes from USGS"
+                      className={`radar-overlay-toggle-row${showWeatherStations ? ' is-on' : ''}`}
+                      onClick={() => setShowWeatherStations((prev) => !prev)}
+                      title="Overlay live wind speed, rainfall, and temperature across 12 PH disaster hubs"
                     >
                       <span className="radar-overlay-row-left">
-                        <span className="material-symbols-outlined radar-overlay-ico quake">crisis_alert</span>
+                        <span className="material-symbols-outlined radar-overlay-ico wind">air</span>
                         <span className="radar-overlay-copy">
                           <span className="radar-overlay-name">
-                            PH Earthquakes (7d){showEarthquakes && earthquakes.length > 0 ? ` · ${earthquakes.length}` : ''}
+                            PH Weather &amp; Wind{showWeatherStations && weatherStations.length > 0 ? ` · ${weatherStations.length}` : ''}
                           </span>
                           <span className="radar-overlay-sub">
-                            {earthquakesLoading ? 'Querying USGS feed...' : 'USGS live M2.5+ seismic epicenters'}
+                            {weatherStationsLoading
+                              ? 'Querying 12 PH stations...'
+                              : weatherStationsError
+                                ? weatherStationsError
+                                : 'Live wind, rain & temp across 12 hubs'}
                           </span>
                         </span>
                       </span>
-                      <span className={`radar-mini-switch${showEarthquakes ? ' is-on' : ''}`} />
+                      <span className={`radar-mini-switch${showWeatherStations ? ' is-on' : ''}`} />
+                    </button>
+
+                    {/* 3. PH Earthquakes (USGS Live M2.5+) */}
+                    <div className="radar-overlay-group">
+                      <button
+                        type="button"
+                        className={`radar-overlay-toggle-row${showEarthquakes ? ' is-on' : ''}`}
+                        onClick={() => setShowEarthquakes((prev) => !prev)}
+                        title="Overlay recent M2.5+ Philippine earthquakes from USGS"
+                      >
+                        <span className="radar-overlay-row-left">
+                          <span className="material-symbols-outlined radar-overlay-ico quake">crisis_alert</span>
+                          <span className="radar-overlay-copy">
+                            <span className="radar-overlay-name">
+                              PH Earthquakes ({quakeWindowDays}d){showEarthquakes && !earthquakesLoading ? ` · ${earthquakes.length}` : ''}
+                            </span>
+                            <span className="radar-overlay-sub">
+                              {earthquakesLoading
+                                ? 'Querying USGS seismic feed...'
+                                : earthquakesError
+                                  ? earthquakesError
+                                  : 'Pulsing USGS M2.5+ epicenters & reports'}
+                            </span>
+                          </span>
+                        </span>
+                        <span className={`radar-mini-switch${showEarthquakes ? ' is-on' : ''}`} />
+                      </button>
+
+                      {showEarthquakes && (
+                        <div className="radar-hazard-subcontrols">
+                          <div className="radar-quake-window-pills">
+                            {[7, 30].map((d) => (
+                              <button
+                                key={d}
+                                type="button"
+                                className={`radar-hazard-mini-btn${quakeWindowDays === d ? ' active' : ''}`}
+                                onClick={() => setQuakeWindowDays(d)}
+                              >
+                                {d}d
+                              </button>
+                            ))}
+                          </div>
+                          {strongestQuake && (
+                            <button
+                              type="button"
+                              className="radar-hazard-mini-btn"
+                              onClick={handleFlyToStrongestQuake}
+                              title={`Fly to strongest recent quake: ${strongestQuake?.properties?.place || ''}`}
+                            >
+                              <span className="material-symbols-outlined">my_location</span>
+                              <span>Peak M{Number(strongestQuake?.properties?.mag || 0).toFixed(1)}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 4. Active PH Volcanoes & NASA EONET Live Alerts */}
+                    <button
+                      type="button"
+                      className={`radar-overlay-toggle-row${showVolcanoes ? ' is-on' : ''}`}
+                      onClick={() => setShowVolcanoes((prev) => !prev)}
+                      title="Overlay PHIVOLCS monitored volcanoes (4–6km PDZ rings) & live NASA EONET natural alerts"
+                    >
+                      <span className="radar-overlay-row-left">
+                        <span className="material-symbols-outlined radar-overlay-ico volcano">volcano</span>
+                        <span className="radar-overlay-copy">
+                          <span className="radar-overlay-name">
+                            Volcanoes &amp; Live Alerts{showVolcanoes && eonetEvents.length > 0 ? ` · ${eonetEvents.length} Active` : ''}
+                          </span>
+                          <span className="radar-overlay-sub">
+                            {volcanoesLoading
+                              ? 'Syncing NASA EONET alerts...'
+                              : 'PHIVOLCS PDZ rings + NASA live events'}
+                          </span>
+                        </span>
+                      </span>
+                      <span className={`radar-mini-switch${showVolcanoes ? ' is-on' : ''}`} />
+                    </button>
+
+                    {/* 5. Tectonic Fault Lines & PAGASA PAR Perimeter */}
+                    <button
+                      type="button"
+                      className={`radar-overlay-toggle-row${showFaultsPar ? ' is-on' : ''}`}
+                      onClick={() => setShowFaultsPar((prev) => !prev)}
+                      title="Overlay PHIVOLCS active fault zones, subduction trenches & official PAGASA PAR boundary"
+                    >
+                      <span className="radar-overlay-row-left">
+                        <span className="material-symbols-outlined radar-overlay-ico fault">polyline</span>
+                        <span className="radar-overlay-copy">
+                          <span className="radar-overlay-name">Fault Lines &amp; PAGASA PAR</span>
+                          <span className="radar-overlay-sub">West Valley Fault, Trenches &amp; PAR grid</span>
+                        </span>
+                      </span>
+                      <span className={`radar-mini-switch${showFaultsPar ? ' is-on' : ''}`} />
                     </button>
                   </div>
 
@@ -4585,7 +5364,7 @@ function DisasterRadarHeatmapInner({
 
               <button
                 type="button"
-                className={`radar-hazards-trigger-pill${isLayersOpen ? ' is-open' : ''}${(showWeatherRadar || showEarthquakes || simulateDensity) ? ' has-hazards' : ''}`}
+                className={`radar-hazards-trigger-pill${isLayersOpen ? ' is-open' : ''}${activeHazardCount > 0 ? ' has-hazards' : ''}`}
                 onClick={() => {
                   setIsLayersOpen((prev) => {
                     const next = !prev;
@@ -4593,21 +5372,51 @@ function DisasterRadarHeatmapInner({
                     return next;
                   });
                 }}
-                title="Live Hazard Overlays (Rain Radar, Earthquakes & Simulation)"
+                title="Live Hazard Overlays (Rain Radar, Weather & Wind, Earthquakes, Volcanoes, Faults & PAR)"
                 aria-expanded={isLayersOpen}
               >
                 <span className="material-symbols-outlined radar-hazards-ico">thunderstorm</span>
                 <span className="radar-hazards-label">HAZARDS</span>
-                {(showWeatherRadar || showEarthquakes || simulateDensity) && (
-                  <span className="radar-layers-hazard-badge">
-                    {(showWeatherRadar ? 1 : 0) + (showEarthquakes ? 1 : 0) + (simulateDensity ? 1 : 0)}
-                  </span>
+                {activeHazardCount > 0 && (
+                  <span className="radar-layers-hazard-badge">{activeHazardCount}</span>
                 )}
                 <span className="material-symbols-outlined radar-layers-chevron">
                   {isLayersOpen ? 'expand_more' : 'expand_less'}
                 </span>
               </button>
             </div>
+
+            {/* Compact Live Radar Playback Pill (Appears only while Rain Radar is active) */}
+            {showWeatherRadar && weatherRadarFrames.length > 0 && (
+              <div className="radar-live-playback-pill" title="Live RainViewer Doppler Radar Loop">
+                <button
+                  type="button"
+                  className="radar-playback-btn"
+                  onClick={() => setWeatherRadarPlaying((p) => !p)}
+                  aria-label={weatherRadarPlaying ? 'Pause radar loop' : 'Play radar loop'}
+                >
+                  <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
+                </button>
+                <span className="radar-playback-time">
+                  {weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel || '--:--'} PHT
+                </span>
+                <div className="radar-playback-dots">
+                  {weatherRadarFrames.map((f, idx) => (
+                    <button
+                      key={f.time || idx}
+                      type="button"
+                      className={`radar-playback-dot${idx === weatherRadarFrameIdx ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setWeatherRadarPlaying(false);
+                        setWeatherRadarFrameIdx(idx);
+                      }}
+                      title={f.timeLabel}
+                      aria-label={`Jump to radar frame ${f.timeLabel}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ── Hotspot Dossier HUD Drawer (Automatically hides when individual Beacon Dossier is open to prevent overlap) ── */}
