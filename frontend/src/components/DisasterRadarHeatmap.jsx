@@ -1796,7 +1796,9 @@ function DisasterRadarHeatmapInner({
 
   // ── Core Live Philippine Hazard Overlays (Rain Radar, Wind Flow, Earthquakes, Volcanoes) ──
   const [mapReady, setMapReady] = useState(false);
-  const [isHazardIntelCollapsed, setIsHazardIntelCollapsed] = useState(false);
+  const [isHazardIntelCollapsed, setIsHazardIntelCollapsed] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 640 : false
+  );
 
   const [showWindFlow, setShowWindFlow] = useState(false);
   const [windFlowLoading, setWindFlowLoading] = useState(false);
@@ -5076,6 +5078,25 @@ function DisasterRadarHeatmapInner({
     });
   };
 
+  // Keep Leaflet map tiles & weatherPane aligned whenever viewport resizes (mobile/tablet/orientation)
+  useEffect(() => {
+    if (!mapReady || !containerRef.current || typeof ResizeObserver === 'undefined') return;
+    let rafId = null;
+    const ro = new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (mapRef.current) {
+          mapRef.current.invalidateSize({ animate: false });
+        }
+      });
+    });
+    ro.observe(containerRef.current);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [mapReady]);
+
   // Manage body scroll lock, scroll-wheel zoom policy, and Escape key listener for fullscreen mode
   useEffect(() => {
     const map = mapRef.current;
@@ -5338,7 +5359,7 @@ function DisasterRadarHeatmapInner({
         {/* ── Viewport ── */}
         <div
           className={`radar-map-viewport ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${focusedProvince ? 'has-focused-province' : ''} ${selectedBeaconCampaign ? 'has-selected-beacon' : ''}`}
-          style={{ height: isFullscreen ? 'calc(100vh - 48px)' : height }}
+          style={isFullscreen ? undefined : { height }}
           onClick={() => {
             if (isLayersOpen) setIsLayersOpen(false);
             if (isLegendExpanded) setIsLegendExpanded(false);
@@ -5810,6 +5831,7 @@ function DisasterRadarHeatmapInner({
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
           >
+            <div className="radar-bottom-left-pills">
             {/* Sleek Micro-Scale Severity Dock */}
             <div className="radar-micro-legend-dock">
               <button
@@ -6081,6 +6103,7 @@ function DisasterRadarHeatmapInner({
                   {isLayersOpen ? 'expand_more' : 'expand_less'}
                 </span>
               </button>
+            </div>
             </div>
 
             {/* Sleek Live Radar Playback Pill with Custom Track, NOW Marker & Non-Jittering Timestamp */}
