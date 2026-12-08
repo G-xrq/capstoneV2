@@ -1638,97 +1638,6 @@ function getWindSpeedColor(kmh) {
   return 'rgba(45, 212, 191, 0.78)';                 // Light breeze teal
 }
 
-const PH_RAIN_GRID_LATS = Array.from({ length: 8 }, (_, i) => +(2.5 + i * (23.0 / 7)).toFixed(2));
-const PH_RAIN_GRID_LNGS = Array.from({ length: 8 }, (_, j) => +(112.0 + j * (25.0 / 7)).toFixed(2));
-
-function catmullRom1D(p0, p1, p2, p3, t) {
-  const t2 = t * t;
-  const t3 = t2 * t;
-  return 0.5 * (
-    2 * p1 +
-    (-p0 + p2) * t +
-    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
-    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
-  );
-}
-
-function bicubicScalarGrid(lats, lngs, matrix, lat, lng) {
-  if (!matrix || !matrix.length) return 0;
-  const rows = lats.length;
-  const cols = lngs.length;
-  const minLat = lats[0];
-  const maxLat = lats[rows - 1];
-  const minLng = lngs[0];
-  const maxLng = lngs[cols - 1];
-  if (lat < minLat || lat > maxLat || lng < minLng || lng > maxLng) return 0;
-
-  const rPos = ((lat - minLat) / (maxLat - minLat)) * (rows - 1);
-  const cPos = ((lng - minLng) / (maxLng - minLng)) * (cols - 1);
-  const r1 = Math.min(rows - 2, Math.floor(rPos));
-  const c1 = Math.min(cols - 2, Math.floor(cPos));
-  const fr = rPos - r1;
-  const fc = cPos - c1;
-
-  const clampR = (r) => Math.max(0, Math.min(rows - 1, r));
-  const clampC = (c) => Math.max(0, Math.min(cols - 1, c));
-
-  const rowVals = [0, 0, 0, 0];
-  for (let dr = -1; dr <= 2; dr++) {
-    const rr = clampR(r1 + dr);
-    rowVals[dr + 1] = catmullRom1D(
-      matrix[rr][clampC(c1 - 1)],
-      matrix[rr][clampC(c1)],
-      matrix[rr][clampC(c1 + 1)],
-      matrix[rr][clampC(c1 + 2)],
-      fc
-    );
-  }
-  return Math.max(0, catmullRom1D(rowVals[0], rowVals[1], rowVals[2], rowVals[3], fr));
-}
-
-// Windy / Apple Weather-inspired silky meteorological precipitation ramp (mm/h -> [r, g, b, alpha 0-255])
-function rainMmToRgba(mm, opacityScale = 0.88) {
-  if (mm < 0.04) return null;
-  let r = 56, g = 189, b = 248, a = 0;
-  if (mm < 0.25) {
-    // Soft translucent atmospheric blue mist
-    const t = (mm - 0.04) / 0.21;
-    r = Math.round(56 - 24 * t);
-    g = Math.round(189 - 14 * t);
-    b = Math.round(248 - 8 * t);
-    a = Math.round((15 + 110 * Math.pow(t, 0.85)) * opacityScale);
-  } else if (mm < 0.85) {
-    // Rich azure -> vibrant cyan-teal
-    const t = (mm - 0.25) / 0.60;
-    r = Math.round(32 - 12 * t);
-    g = Math.round(175 + 40 * t);
-    b = Math.round(240 - 65 * t);
-    a = Math.round((125 + 55 * t) * opacityScale);
-  } else if (mm < 1.8) {
-    // Vivid emerald -> luminous yellow-green
-    const t = (mm - 0.85) / 0.95;
-    r = Math.round(20 + 205 * t);
-    g = Math.round(215 - 5 * t);
-    b = Math.round(175 - 145 * t);
-    a = Math.round((180 + 35 * t) * opacityScale);
-  } else if (mm < 3.8) {
-    // Golden amber -> intense orange heavy core
-    const t = (mm - 1.8) / 2.0;
-    r = Math.round(225 + 24 * t);
-    g = Math.round(210 - 105 * t);
-    b = Math.round(30 - 12 * t);
-    a = Math.round((215 + 22 * t) * opacityScale);
-  } else {
-    // Torrential crimson-magenta storm core
-    const t = Math.min(1, (mm - 3.8) / 4.2);
-    r = Math.round(249 - 24 * t);
-    g = Math.round(105 - 55 * t);
-    b = Math.round(18 + 205 * t);
-    a = Math.round(242 * opacityScale);
-  }
-  return [r, g, b, Math.min(248, Math.max(0, a))];
-}
-
 function DisasterRadarHeatmapInner({
   campaigns = [],
   onSelectCampaign,
@@ -1747,9 +1656,6 @@ function DisasterRadarHeatmapInner({
   const mapRef = useRef(null);
   const baseLayerRef = useRef(null);
   const labelLayerRef = useRef(null);
-  const weatherLayerRef = useRef(null);
-  const rainOverlayRef = useRef(null);
-  const rainGridFramesRef = useRef([]);
   const himawariLayerRef = useRef(null);
   const windCanvasRef = useRef(null);
   const windFieldGridRef = useRef(null);
@@ -1814,12 +1720,10 @@ function DisasterRadarHeatmapInner({
 
   const [showHimawariClouds, setShowHimawariClouds] = useState(false);
 
-  const [showWeatherRadar, setShowWeatherRadar] = useState(false);
-  const [weatherRadarFrames, setWeatherRadarFrames] = useState([]);
-  const [weatherRadarFrameIdx, setWeatherRadarFrameIdx] = useState(0);
-  const [weatherRadarPlaying, setWeatherRadarPlaying] = useState(true);
-  const [weatherRadarLoading, setWeatherRadarLoading] = useState(false);
-  const [weatherRadarError, setWeatherRadarError] = useState('');
+  // Official Windy.com ECMWF HD Live Rain Radar View (Zero API Key)
+  const [showWindyRadar, setShowWindyRadar] = useState(false);
+  const [windyOverlay, setWindyOverlay] = useState('rain');
+  const [windyViewport, setWindyViewport] = useState({ lat: 12.3, lon: 122.4, zoom: 6 });
 
   const [showWeatherStations, setShowWeatherStations] = useState(false);
   const [weatherStations, setWeatherStations] = useState([]);
@@ -1842,7 +1746,7 @@ function DisasterRadarHeatmapInner({
   const activeHazardCount =
     (showWindFlow ? 1 : 0) +
     (showHimawariClouds ? 1 : 0) +
-    (showWeatherRadar ? 1 : 0) +
+    (showWindyRadar ? 1 : 0) +
     (showWeatherStations ? 1 : 0) +
     (showEarthquakes ? 1 : 0) +
     (showVolcanoes ? 1 : 0) +
@@ -1850,7 +1754,7 @@ function DisasterRadarHeatmapInner({
     (simulateDensity ? 1 : 0);
 
   const hasLiveHazardTelemetry =
-    showWindFlow || showHimawariClouds || showWeatherRadar || showWeatherStations || showEarthquakes || showVolcanoes || showFaultsPar;
+    showWindFlow || showHimawariClouds || showWeatherStations || showEarthquakes || showVolcanoes || showFaultsPar;
 
   const strongestQuake = useMemo(() => {
     if (!earthquakes.length) return null;
@@ -1866,10 +1770,26 @@ function DisasterRadarHeatmapInner({
     return weatherStations.reduce((best, cur) => (cur.wind > best.wind ? cur : best), weatherStations[0]);
   }, [weatherStations]);
 
+  const handleOpenWindyRadar = (overlayType = 'rain') => {
+    if (mapRef.current) {
+      const c = mapRef.current.getCenter();
+      const z = Math.max(5, Math.min(10, Math.round(mapRef.current.getZoom())));
+      setWindyViewport({
+        lat: Number(c.lat.toFixed(3)),
+        lon: Number(c.lng.toFixed(3)),
+        zoom: z
+      });
+    }
+    setWindyOverlay(overlayType);
+    setShowWindyRadar(true);
+    setIsLayersOpen(false);
+    setIsLegendExpanded(false);
+  };
+
   const handleClearAllHazards = () => {
     setShowWindFlow(false);
     setShowHimawariClouds(false);
-    setShowWeatherRadar(false);
+    setShowWindyRadar(false);
     setShowWeatherStations(false);
     setShowEarthquakes(false);
     setShowVolcanoes(false);
@@ -1878,11 +1798,11 @@ function DisasterRadarHeatmapInner({
   };
 
   const applyHazardPreset = (preset) => {
+    setShowWindyRadar(false);
     setIsHazardIntelCollapsed(false);
     if (preset === 'typhoon') {
       setShowWindFlow(true);
       setShowHimawariClouds(!lowBandwidthMode);
-      setShowWeatherRadar(!lowBandwidthMode);
       setShowWeatherStations(true);
       setShowFaultsPar(true);
       setShowEarthquakes(false);
@@ -1893,12 +1813,10 @@ function DisasterRadarHeatmapInner({
       setShowFaultsPar(true);
       setShowWindFlow(false);
       setShowHimawariClouds(false);
-      setShowWeatherRadar(false);
       setShowWeatherStations(false);
     } else if (preset === 'full') {
       setShowWindFlow(true);
       setShowHimawariClouds(!lowBandwidthMode);
-      setShowWeatherRadar(!lowBandwidthMode);
       setShowWeatherStations(true);
       setShowEarthquakes(true);
       setShowVolcanoes(true);
@@ -2452,392 +2370,12 @@ function DisasterRadarHeatmapInner({
     return () => clearHimawari();
   }, [showHimawariClouds, lowBandwidthMode, mapReady]);
 
-  // Live opacity sync for Himawari-9 IR clouds and RainViewer radar without refetching
+  // Live opacity sync for Himawari-9 IR clouds without refetching
   useEffect(() => {
     if (himawariLayerRef.current && typeof himawariLayerRef.current.setOpacity === 'function') {
       himawariLayerRef.current.setOpacity(Math.max(0.25, Math.min(0.85, hazardOpacity * 0.72)));
     }
-    if (rainOverlayRef.current && typeof rainOverlayRef.current.setOpacity === 'function') {
-      rainOverlayRef.current.setOpacity(Math.max(0.25, Math.min(0.95, hazardOpacity * 0.88)));
-    }
   }, [hazardOpacity]);
-
-  // Pre-render a silky, full-PAR bicubic Catmull-Rom + organic cloud-edge PNG data URL for an 8x8 PH precipitation frame
-  const buildRainFrameDataUrl = useCallback((matrix, phase = 0) => {
-    if (!matrix || !matrix.length) return '';
-    const minLat = 2.5, maxLat = 25.5, minLng = 112.0, maxLng = 137.0;
-    const sw = 200, sh = 200;
-    const raw = document.createElement('canvas');
-    raw.width = sw;
-    raw.height = sh;
-    const rctx = raw.getContext('2d');
-    if (!rctx) return '';
-    const img = rctx.createImageData(sw, sh);
-    const buf = img.data;
-
-    for (let y = 0; y < sh; y++) {
-      const lat = maxLat - (y / (sh - 1)) * (maxLat - minLat);
-      const edgeY = Math.min(1, Math.min(y, sh - 1 - y) / 14);
-      for (let x = 0; x < sw; x++) {
-        const lng = minLng + (x / (sw - 1)) * (maxLng - minLng);
-        const edgeX = Math.min(1, Math.min(x, sw - 1 - x) / 14);
-        const baseMm = bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, matrix, lat, lng);
-        if (baseMm >= 0.03) {
-          // Subtle multi-octave meteorological cloud turbulence so edges look organic instead of geometric
-          const driftLng = lng + phase * 0.16;
-          const driftLat = lat + phase * 0.06;
-          const organic =
-            0.10 * Math.sin(driftLat * 2.4 + driftLng * 1.9) +
-            0.07 * Math.cos(driftLat * 5.1 - driftLng * 4.3) +
-            0.04 * Math.sin(driftLat * 9.5 + driftLng * 8.2);
-          const mm = Math.max(0, baseMm * (1 + organic));
-          const rgba = rainMmToRgba(mm, 0.96);
-          if (rgba) {
-            const idx = (y * sw + x) * 4;
-            buf[idx] = rgba[0];
-            buf[idx + 1] = rgba[1];
-            buf[idx + 2] = rgba[2];
-            buf[idx + 3] = Math.round(rgba[3] * edgeX * edgeY);
-          }
-        }
-      }
-    }
-    rctx.putImageData(img, 0, 0);
-
-    const out = document.createElement('canvas');
-    out.width = 400;
-    out.height = 400;
-    const octx = out.getContext('2d');
-    if (!octx) return '';
-    octx.imageSmoothingEnabled = true;
-    octx.imageSmoothingQuality = 'high';
-    octx.filter = 'blur(3px)';
-    octx.drawImage(raw, 0, 0, out.width, out.height);
-    return out.toDataURL('image/png');
-  }, []);
-
-  // Build a smooth 256-entry RGBA lookup table from official DOST-PAGASA dBZ reflectivity stops
-  const buildPagasaDbzLut = useCallback((colormap, scale) => {
-    const maxVal = Number(scale?.max || 80);
-    const useSqrt = Boolean(scale?.sqrt);
-    const defaultStops = [
-      [0, [56, 189, 248, 0]],
-      [8, [56, 189, 248, 70]],
-      [14, [34, 211, 238, 165]],
-      [18, [83, 228, 83, 230]],
-      [25, [0, 201, 0, 245]],
-      [30, [229, 239, 0, 250]],
-      [35, [255, 196, 0, 255]],
-      [40, [255, 112, 0, 255]],
-      [45, [249, 10, 0, 255]],
-      [52, [198, 0, 0, 255]],
-      [58, [234, 0, 237, 255]],
-      [66, [157, 0, 255, 255]]
-    ];
-    let stops = defaultStops;
-    if (Array.isArray(colormap) && colormap.length >= 6) {
-      stops = colormap.map((entry) => {
-        const range = entry?.[0] || [0, 5];
-        const rgba = entry?.[1] || [0, 0, 0, 0];
-        const low = Number(range[0] || 0);
-        // Replace noisy low-dBZ gray clutter (<15 dBZ) with clean translucent sky-blue atmospheric mist
-        if (low < 10) return [low, [56, 189, 248, Math.round(Number(rgba[3] || 60) * 0.9)]];
-        if (low < 15) return [low, [34, 211, 238, 175]];
-        return [low, [Number(rgba[0]), Number(rgba[1]), Number(rgba[2]), Number(rgba[3] ?? 255)]];
-      });
-      stops.sort((a, b) => a[0] - b[0]);
-    }
-
-    const lut = new Uint8ClampedArray(256 * 4);
-    for (let i = 0; i < 256; i++) {
-      const norm = i / 255;
-      const val = (useSqrt ? norm * norm : norm) * maxVal;
-      if (val < 3) {
-        lut[i * 4 + 3] = 0;
-        continue;
-      }
-      let lo = stops[0];
-      let hi = stops[stops.length - 1];
-      for (let s = 0; s < stops.length - 1; s++) {
-        if (val >= stops[s][0] && val <= stops[s + 1][0]) {
-          lo = stops[s];
-          hi = stops[s + 1];
-          break;
-        }
-      }
-      const span = Math.max(0.001, hi[0] - lo[0]);
-      const t = Math.max(0, Math.min(1, (val - lo[0]) / span));
-      lut[i * 4] = Math.round(lo[1][0] + (hi[1][0] - lo[1][0]) * t);
-      lut[i * 4 + 1] = Math.round(lo[1][1] + (hi[1][1] - lo[1][1]) * t);
-      lut[i * 4 + 2] = Math.round(lo[1][2] + (hi[1][2] - lo[1][2]) * t);
-      lut[i * 4 + 3] = Math.round(lo[1][3] + (hi[1][3] - lo[1][3]) * t);
-    }
-    return lut;
-  }, []);
-
-  // Colorize an official 1125x1536 DOST-PAGASA grayscale+alpha Doppler PNG off-thread into a crisp RGBA Blob URL
-  const colorizePagasaRadarBlob = useCallback(async (blob, lut) => {
-    const bmp = await createImageBitmap(blob);
-    const w = bmp.width;
-    const h = bmp.height;
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) {
-      bmp.close();
-      return null;
-    }
-    ctx.drawImage(bmp, 0, 0);
-    bmp.close();
-
-    const imgData = ctx.getImageData(0, 0, w, h);
-    const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const a = d[i + 3];
-      if (a === 0) continue;
-      const g = d[i];
-      const li = g * 4;
-      const outA = (lut[li + 3] * a) >> 8;
-      if (outA <= 2) {
-        d[i + 3] = 0;
-        continue;
-      }
-      d[i] = lut[li];
-      d[i + 1] = lut[li + 1];
-      d[i + 2] = lut[li + 2];
-      d[i + 3] = outA;
-    }
-    ctx.putImageData(imgData, 0, 0);
-
-    const outBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!outBlob) return null;
-    return { url: URL.createObjectURL(outBlob), width: w, height: h };
-  }, []);
-
-  // ── 1. Official DOST-PAGASA National Doppler Radar Mosaic (1125x1536 HD, 9 Live 10-Min Frames) ──
-  useEffect(() => {
-    const map = mapRef.current;
-    const createdUrls = [];
-
-    const clearRadar = () => {
-      if (weatherLayerRef.current && mapRef.current && mapRef.current.hasLayer(weatherLayerRef.current)) {
-        mapRef.current.removeLayer(weatherLayerRef.current);
-      }
-      weatherLayerRef.current = null;
-      if (rainOverlayRef.current && mapRef.current && mapRef.current.hasLayer(rainOverlayRef.current)) {
-        mapRef.current.removeLayer(rainOverlayRef.current);
-      }
-      rainOverlayRef.current = null;
-      createdUrls.forEach((u) => {
-        try { URL.revokeObjectURL(u); } catch {}
-      });
-      createdUrls.length = 0;
-    };
-
-    if (!showWeatherRadar || lowBandwidthMode || !map || !mapReady) {
-      clearRadar();
-      if (!showWeatherRadar) {
-        setWeatherRadarFrames([]);
-        setWeatherRadarFrameIdx(0);
-        setWeatherRadarError('');
-      }
-      return;
-    }
-
-    let cancelled = false;
-    setWeatherRadarLoading(true);
-    setWeatherRadarError('');
-    clearRadar();
-
-    const formatPagasaTime = (unixSec) => {
-      const d = new Date(Number(unixSec) * 1000);
-      return d.toLocaleTimeString('en-PH', {
-        timeZone: 'Asia/Manila',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    };
-
-    const loadPagasaDoppler = async () => {
-      const metaRes = await fetch('https://panahon.gov.ph/api/v1/radar/timeline?sublayer=mosaic-reflectivity');
-      if (!metaRes.ok) throw new Error(`PAGASA HTTP ${metaRes.status}`);
-      const metaJson = await metaRes.json();
-      const d = metaJson?.data;
-      const timeline = Array.isArray(d?.timeline) ? d.timeline : [];
-      const bounds = Array.isArray(d?.bounds) && d.bounds.length === 4 ? d.bounds : [115.4155, 3.8016, 129.5173, 22.4585];
-      if (!timeline.length || d?.no_data) throw new Error('PAGASA no active frames');
-
-      const lut = buildPagasaDbzLut(d.colormap, d.scale);
-      const tileVer = d.tile_version || 5;
-      const mode = d?.scale?.mode || 'dbz';
-      const sizes = Array.isArray(d.image_sizes) && d.image_sizes.length ? d.image_sizes : [1024, 1536];
-      const targetSize = sizes.includes(1536) ? 1536 : sizes[sizes.length - 1];
-
-      // Fetch & colorize all 9 official 10-minute PAGASA Doppler radar frames in parallel
-      const results = await Promise.allSettled(
-        timeline.map(async (item) => {
-          const ts = item.observed_at_unix;
-          const imgUrl = `https://panahon.gov.ph/api/v1/radar-data-image?sublayer=mosaic-reflectivity&t=${ts}&mode=${encodeURIComponent(mode)}&size=${targetSize}&v=${tileVer}`;
-          const imgRes = await fetch(imgUrl);
-          if (!imgRes.ok) throw new Error(`Frame ${ts} HTTP ${imgRes.status}`);
-          const blob = await imgRes.blob();
-          const colored = await colorizePagasaRadarBlob(blob, lut);
-          if (!colored) throw new Error('Colorize failed');
-          return {
-            time: ts,
-            timeLabel: formatPagasaTime(ts),
-            relTag: 'PAGASA',
-            dataUrl: colored.url,
-            width: colored.width,
-            height: colored.height
-          };
-        })
-      );
-
-      if (cancelled || !mapRef.current) {
-        results.forEach((r) => {
-          if (r.status === 'fulfilled' && r.value?.dataUrl) {
-            try { URL.revokeObjectURL(r.value.dataUrl); } catch {}
-          }
-        });
-        return;
-      }
-
-      const validFrames = results
-        .filter((r) => r.status === 'fulfilled' && r.value?.dataUrl)
-        .map((r) => {
-          createdUrls.push(r.value.dataUrl);
-          return r.value;
-        });
-
-      if (!validFrames.length) throw new Error('No PAGASA radar frames decoded');
-
-      // Exact official PAGASA square-pixel georeferencing: south = north - imgH * ((east - west) / imgW)
-      const west = Number(bounds[0]);
-      const east = Number(bounds[2]);
-      const north = Number(bounds[3]);
-      const sample = validFrames[validFrames.length - 1];
-      const degPerPx = (east - west) / sample.width;
-      const exactSouth = north - sample.height * degPerPx;
-
-      const latestIdx = validFrames.length - 1;
-      rainGridFramesRef.current = validFrames;
-
-      const overlay = L.imageOverlay(
-        validFrames[latestIdx].dataUrl,
-        [[exactSouth, west], [north, east]],
-        {
-          pane: 'weatherPane',
-          opacity: Math.max(0.25, Math.min(0.96, hazardOpacity * 0.92)),
-          interactive: false,
-          className: 'radar-rain-overlay-img'
-        }
-      );
-      overlay.addTo(mapRef.current);
-      rainOverlayRef.current = overlay;
-
-      setWeatherRadarFrames(validFrames.map(({ time, timeLabel, relTag }) => ({
-        time,
-        timeLabel,
-        relTag,
-        source: 'PAGASA'
-      })));
-      setWeatherRadarFrameIdx(latestIdx);
-    };
-
-    const loadOpenMeteoFallback = async () => {
-      const lats = [];
-      const lngs = [];
-      PH_RAIN_GRID_LATS.forEach((la) => {
-        PH_RAIN_GRID_LNGS.forEach((lo) => {
-          lats.push(la);
-          lngs.push(lo);
-        });
-      });
-      const rainUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&hourly=precipitation,rain&past_hours=3&forecast_hours=6&timezone=Asia%2FManila`;
-      const r = await fetch(rainUrl);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const payload = await r.json();
-      if (cancelled || !mapRef.current) return;
-      const list = Array.isArray(payload) ? payload : [payload];
-      const times = Array.isArray(list[0]?.hourly?.time) ? list[0].hourly.time : [];
-      if (!times.length) throw new Error('No fallback frames');
-
-      const rows = PH_RAIN_GRID_LATS.length;
-      const cols = PH_RAIN_GRID_LNGS.length;
-      const nowHourIdx = Math.min(3, times.length - 1);
-      const builtFrames = times.map((isoStr, tIdx) => {
-        const mat = Array.from({ length: rows }, () => Array(cols).fill(0));
-        for (let row = 0; row < rows; row++) {
-          for (let col = 0; col < cols; col++) {
-            const pData = list[row * cols + col]?.hourly;
-            mat[row][col] = Number(pData?.precipitation?.[tIdx] ?? pData?.rain?.[tIdx] ?? 0);
-          }
-        }
-        const hhmm = String(isoStr).split('T')[1] || '00:00';
-        const hNum = Number(hhmm.split(':')[0]);
-        const ampm = hNum >= 12 ? 'PM' : 'AM';
-        const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
-        const rel = tIdx === nowHourIdx ? 'NOW' : tIdx < nowHourIdx ? `${tIdx - nowHourIdx}h` : `+${tIdx - nowHourIdx}h`;
-        return {
-          time: isoStr,
-          timeLabel: `${h12}:00 ${ampm}`,
-          relTag: rel,
-          source: 'Open-Meteo',
-          dataUrl: buildRainFrameDataUrl(mat, tIdx * 0.45)
-        };
-      });
-
-      rainGridFramesRef.current = builtFrames;
-      const overlay = L.imageOverlay(
-        builtFrames[nowHourIdx].dataUrl,
-        [[2.5, 112.0], [25.5, 137.0]],
-        {
-          pane: 'weatherPane',
-          opacity: Math.max(0.25, Math.min(0.95, hazardOpacity * 0.88)),
-          interactive: false,
-          className: 'radar-rain-overlay-img'
-        }
-      );
-      overlay.addTo(mapRef.current);
-      rainOverlayRef.current = overlay;
-      setWeatherRadarFrames(builtFrames.map(({ time, timeLabel, relTag, source }) => ({ time, timeLabel, relTag, source })));
-      setWeatherRadarFrameIdx(nowHourIdx);
-    };
-
-    loadPagasaDoppler()
-      .catch(() => loadOpenMeteoFallback())
-      .catch(() => {
-        if (!cancelled) setWeatherRadarError('PAGASA Doppler radar temporarily unreachable');
-      })
-      .finally(() => {
-        if (!cancelled) setWeatherRadarLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-      clearRadar();
-    };
-  }, [showWeatherRadar, lowBandwidthMode, mapReady, buildPagasaDbzLut, colorizePagasaRadarBlob, buildRainFrameDataUrl]);
-
-  // Swap pre-rendered HD DOST-PAGASA Doppler radar frame cleanly inside Leaflet weatherPane
-  useEffect(() => {
-    if (!showWeatherRadar || !rainOverlayRef.current) return;
-    const frame = rainGridFramesRef.current[weatherRadarFrameIdx];
-    if (frame?.dataUrl && typeof rainOverlayRef.current.setUrl === 'function') {
-      rainOverlayRef.current.setUrl(frame.dataUrl);
-    }
-  }, [showWeatherRadar, weatherRadarFrameIdx]);
-
-  // Official DOST-PAGASA 10-minute Doppler radar loop animation (650ms per real 10-min scan)
-  useEffect(() => {
-    if (!showWeatherRadar || !weatherRadarPlaying || weatherRadarFrames.length <= 1 || reducedMotion) return;
-    const interval = setInterval(() => {
-      setWeatherRadarFrameIdx((prev) => (prev + 1) % weatherRadarFrames.length);
-    }, 650);
-    return () => clearInterval(interval);
-  }, [showWeatherRadar, weatherRadarPlaying, weatherRadarFrames.length, reducedMotion]);
 
   // ── 2. Live Philippine Weather & Wind Stations (Open-Meteo Real-Time 12-Hub Telemetry) ──
   useEffect(() => {
@@ -3973,9 +3511,7 @@ function DisasterRadarHeatmapInner({
       spotlightRendererRef.current = null;
       hazardVectorRendererRef.current = null;
       provinceRendererRef.current = null;
-      rainOverlayRef.current = null;
       himawariLayerRef.current = null;
-      weatherLayerRef.current = null;
       weatherStationsGroupRef.current = null;
       earthquakeGroupRef.current = null;
       volcanoesGroupRef.current = null;
@@ -5577,6 +5113,10 @@ function DisasterRadarHeatmapInner({
         return;
       }
       if (e.key === 'Escape') {
+        if (showWindyRadar) {
+          setShowWindyRadar(false);
+          return;
+        }
         if (isLayersOpen) {
           setIsLayersOpen(false);
           return;
@@ -5592,7 +5132,7 @@ function DisasterRadarHeatmapInner({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedBeaconCampaign, activeLightboxIdx, lightboxPhotos.length, isLayersOpen, isLegendExpanded]);
+  }, [selectedBeaconCampaign, activeLightboxIdx, lightboxPhotos.length, isLayersOpen, isLegendExpanded, showWindyRadar]);
 
   return (
     <>
@@ -5989,9 +5529,67 @@ function DisasterRadarHeatmapInner({
           {/* 60 FPS Live Animated Wind Streamlines Canvas Overlay (Pointer-Events None) */}
           <canvas
             ref={windCanvasRef}
-            className={`radar-wind-canvas${showWindFlow ? ' is-active' : ''}`}
+            className={`radar-wind-canvas${showWindFlow && !showWindyRadar ? ' is-active' : ''}`}
             aria-hidden="true"
           />
+
+          {/* ── Official Windy.com ECMWF HD Live Rain & Storm Radar Stage (Zero API Key) ── */}
+          {showWindyRadar && (
+            <div
+              className="radar-windy-stage"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              <div className="radar-windy-topbar">
+                <div className="radar-windy-brand">
+                  <span className="radar-intel-live-dot" />
+                  <span className="radar-windy-title">WINDY ECMWF HD</span>
+                </div>
+
+                <div className="radar-windy-modes" role="tablist" aria-label="Windy radar layers">
+                  {[
+                    { id: 'rain', label: 'Rain & Thunder', icon: 'rainy' },
+                    { id: 'wind', label: 'Wind', icon: 'air' },
+                    { id: 'clouds', label: 'Clouds', icon: 'cloud' },
+                    { id: 'rainAccu', label: 'Rain 3d', icon: 'water_drop' },
+                    { id: 'waves', label: 'Waves', icon: 'waves' }
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={windyOverlay === mode.id}
+                      className={`radar-windy-chip${windyOverlay === mode.id ? ' active' : ''}`}
+                      onClick={() => setWindyOverlay(mode.id)}
+                    >
+                      <span className="material-symbols-outlined">{mode.icon}</span>
+                      <span>{mode.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="radar-windy-close-btn"
+                  onClick={() => setShowWindyRadar(false)}
+                  title="Return to Philippine Relief Map (Esc)"
+                >
+                  <span className="material-symbols-outlined">arrow_back</span>
+                  <span>Relief Map</span>
+                </button>
+              </div>
+
+              <iframe
+                key={`${windyOverlay}-${windyViewport.lat}-${windyViewport.lon}-${windyViewport.zoom}`}
+                className="radar-windy-iframe"
+                title="Windy.com ECMWF HD Live Philippine Rain Radar"
+                src={`https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km/h&zoom=${windyViewport.zoom}&overlay=${windyOverlay}&product=ecmwf&level=surface&lat=${windyViewport.lat}&lon=${windyViewport.lon}&calendar=now&pressure=true&message=true`}
+                frameBorder="0"
+                allowFullScreen
+              />
+            </div>
+          )}
 
           {/* ── Top-Right Collapsible Live Hazard Intelligence HUD (Auto-hides if Dossier is open) ── */}
           {hasLiveHazardTelemetry && !isDossierOpen && !selectedBeaconCampaign && (
@@ -6071,7 +5669,6 @@ function DisasterRadarHeatmapInner({
                   <div className="radar-intel-active-tags">
                     {showWindFlow && <span className="radar-intel-tag sky">Wind Flow</span>}
                     {showHimawariClouds && <span className="radar-intel-tag">Himawari-9 IR</span>}
-                    {showWeatherRadar && <span className="radar-intel-tag sky">Doppler Radar</span>}
                     {showWeatherStations && <span className="radar-intel-tag teal">12 Weather Hubs</span>}
                     {showEarthquakes && <span className="radar-intel-tag orange">USGS {quakeWindowDays}d</span>}
                     {showVolcanoes && <span className="radar-intel-tag crimson">Volcanoes &amp; Plumes</span>}
@@ -6331,54 +5928,23 @@ function DisasterRadarHeatmapInner({
                       <span className={`radar-mini-switch${showHimawariClouds ? ' is-on' : ''}`} />
                     </button>
 
-                    {/* 3. Official DOST-PAGASA National Doppler Radar Mosaic (1125x1536 HD, 10-Min Live Scans) */}
-                    <div className="radar-overlay-group">
-                      <button
-                        type="button"
-                        className={`radar-overlay-toggle-row${showWeatherRadar ? ' is-on' : ''}`}
-                        onClick={() => setShowWeatherRadar((prev) => !prev)}
-                        disabled={lowBandwidthMode}
-                        title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay official DOST-PAGASA national HD Doppler rain radar mosaic'}
-                      >
-                        <span className="radar-overlay-row-left">
-                          <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
-                          <span className="radar-overlay-copy">
-                            <span className="radar-overlay-name">
-                              PAGASA Doppler Radar{showWeatherRadar && weatherRadarFrames.length > 0 ? ` · ${weatherRadarFrames.length} Scans` : ''}
-                            </span>
-                            <span className="radar-overlay-sub">
-                              {weatherRadarLoading
-                                ? 'Loading DOST-PAGASA HD radar mosaic...'
-                                : weatherRadarError
-                                  ? weatherRadarError
-                                  : showWeatherRadar && weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel
-                                    ? `${weatherRadarFrames[weatherRadarFrameIdx].source || 'PAGASA'} · ${weatherRadarFrames[weatherRadarFrameIdx].timeLabel} PHT`
-                                    : 'Official DOST-PAGASA 10-min HD Doppler'}
-                            </span>
-                          </span>
+                    {/* 3. Official Windy.com ECMWF HD Live Rain & Storm Radar View */}
+                    <button
+                      type="button"
+                      className={`radar-overlay-toggle-row${showWindyRadar ? ' is-on' : ''}`}
+                      onClick={() => (showWindyRadar ? setShowWindyRadar(false) : handleOpenWindyRadar('rain'))}
+                      disabled={lowBandwidthMode}
+                      title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Open official Windy.com ECMWF HD animated rain, wind & storm radar'}
+                    >
+                      <span className="radar-overlay-row-left">
+                        <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
+                        <span className="radar-overlay-copy">
+                          <span className="radar-overlay-name">Live Rain Radar</span>
+                          <span className="radar-overlay-sub">Windy.com ECMWF 9km HD animated rain</span>
                         </span>
-                        <span className={`radar-mini-switch${showWeatherRadar ? ' is-on' : ''}`} />
-                      </button>
-
-                      {showWeatherRadar && weatherRadarFrames.length > 0 && (
-                        <div className="radar-hazard-subcontrols">
-                          <button
-                            type="button"
-                            className="radar-hazard-mini-btn"
-                            onClick={() => setWeatherRadarPlaying((p) => !p)}
-                            title={weatherRadarPlaying ? 'Pause radar animation' : 'Play radar animation'}
-                          >
-                            <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
-                            <span>{weatherRadarPlaying ? 'Pause' : 'Play'}</span>
-                          </button>
-                          <div className="radar-dbz-scale" title="Precipitation Intensity (Light to Extreme)">
-                            <span className="radar-dbz-lbl">Light</span>
-                            <span className="radar-dbz-bar" />
-                            <span className="radar-dbz-lbl">Heavy</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                      </span>
+                      <span className="radar-windy-badge">{showWindyRadar ? 'OPEN' : 'HD ↗'}</span>
+                    </button>
 
                     {/* 4. Live PH Weather & Wind Stations (Open-Meteo) */}
                     <button
@@ -6405,9 +5971,9 @@ function DisasterRadarHeatmapInner({
                       <span className={`radar-mini-switch${showWeatherStations ? ' is-on' : ''}`} />
                     </button>
 
-                    {(showWeatherRadar || showHimawariClouds) && (
+                    {showHimawariClouds && (
                       <div className="radar-opacity-row">
-                        <span className="radar-opacity-lbl">Layer Opacity</span>
+                        <span className="radar-opacity-lbl">Cloud Opacity</span>
                         <input
                           type="range"
                           min="35"
@@ -6416,7 +5982,7 @@ function DisasterRadarHeatmapInner({
                           value={Math.round(hazardOpacity * 100)}
                           onChange={(e) => setHazardOpacity(Number(e.target.value) / 100)}
                           className="radar-opacity-slider"
-                          aria-label="Atmosphere overlay opacity"
+                          aria-label="Satellite cloud overlay opacity"
                         />
                         <span className="radar-opacity-val">{Math.round(hazardOpacity * 100)}%</span>
                       </div>
@@ -6582,37 +6148,6 @@ function DisasterRadarHeatmapInner({
                 </span>
               </button>
             </div>
-
-            {/* Compact Live Radar Playback Pill with Smooth Scrubber (Appears only while Rain Radar is active) */}
-            {showWeatherRadar && weatherRadarFrames.length > 0 && (
-              <div className="radar-live-playback-pill" title="Official DOST-PAGASA 10-Minute Doppler Radar Loop">
-                <button
-                  type="button"
-                  className="radar-playback-btn"
-                  onClick={() => setWeatherRadarPlaying((p) => !p)}
-                  aria-label={weatherRadarPlaying ? 'Pause radar loop' : 'Play radar loop'}
-                >
-                  <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
-                </button>
-                <span className="radar-playback-time">
-                  {weatherRadarFrames[weatherRadarFrameIdx]?.source === 'PAGASA' ? 'PAGASA · ' : ''}
-                  {weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel || '--:--'} PHT
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.max(0, weatherRadarFrames.length - 1)}
-                  step={1}
-                  value={weatherRadarFrameIdx}
-                  onChange={(e) => {
-                    setWeatherRadarPlaying(false);
-                    setWeatherRadarFrameIdx(Number(e.target.value));
-                  }}
-                  className="radar-playback-scrubber"
-                  aria-label="Scrub DOST-PAGASA Doppler radar timeline"
-                />
-              </div>
-            )}
           </div>
 
           {/* ── Hotspot Dossier HUD Drawer (Automatically hides when individual Beacon Dossier is open to prevent overlap) ── */}

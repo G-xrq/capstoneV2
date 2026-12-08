@@ -7459,11 +7459,169 @@ path.leaflet-interactive:active,
   filter: saturate(1.18);
 }
 
-.bbdrts-radar-command .radar-playback-scrubber {
-  width: 82px;
-  height: 4px;
-  accent-color: #38bdf8;
+/* ── Official Windy.com ECMWF HD Live Rain Radar Overlay Stage ── */
+.bbdrts-radar-command .radar-windy-badge {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #38bdf8;
+  flex-shrink: 0;
+  letter-spacing: 0.03em;
+}
+
+[data-theme="light"] .bbdrts-radar-command .radar-windy-badge {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.bbdrts-radar-command .radar-windy-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 660;
+  background: #090b10;
+  display: flex;
+  flex-direction: column;
+}
+
+.bbdrts-radar-command .radar-windy-topbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 670;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.bbdrts-radar-command .radar-windy-brand,
+.bbdrts-radar-command .radar-windy-modes,
+.bbdrts-radar-command .radar-windy-close-btn {
+  pointer-events: auto;
+}
+
+.bbdrts-radar-command .radar-windy-brand {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  background: rgba(10, 10, 12, 0.9);
+  border: 1px solid #27272a;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.bbdrts-radar-command .radar-windy-title {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: #f4f4f5;
+}
+
+.bbdrts-radar-command .radar-windy-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: rgba(10, 10, 12, 0.9);
+  border: 1px solid #27272a;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bbdrts-radar-command .radar-windy-modes::-webkit-scrollbar {
+  display: none;
+}
+
+.bbdrts-radar-command .radar-windy-chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.bbdrts-radar-command .radar-windy-chip .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.bbdrts-radar-command .radar-windy-chip:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.bbdrts-radar-command .radar-windy-chip.active {
+  background: #ffffff;
+  color: #09090b;
+  font-weight: 700;
+}
+
+.bbdrts-radar-command .radar-windy-close-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid #3f3f46;
+  background: rgba(10, 10, 12, 0.92);
+  color: #fafafa;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.bbdrts-radar-command .radar-windy-close-btn .material-symbols-outlined {
+  font-size: 15px;
+}
+
+.bbdrts-radar-command .radar-windy-close-btn:hover {
+  background: #18181b;
+  border-color: #71717a;
+}
+
+.bbdrts-radar-command .radar-windy-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+@media (max-width: 760px) {
+  .bbdrts-radar-command .radar-windy-brand {
+    display: none;
+  }
 }
 
 .bbdrts-radar-command .radar-wind-canvas {
