@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import PH_PROVINCES_GEOJSON from '../data/philippines_provinces.json';
@@ -1638,6 +1638,64 @@ function getWindSpeedColor(kmh) {
   return 'rgba(45, 212, 191, 0.78)';                 // Light breeze teal
 }
 
+const PH_RAIN_GRID_LATS = [5, 7.5, 10, 12.5, 15, 17.5, 20];
+const PH_RAIN_GRID_LNGS = [117, 118.7, 120.4, 122.1, 123.8, 125.5, 127.2];
+
+function interpolateScalarGrid(lats, lngs, matrix, lat, lng) {
+  if (!matrix || !matrix.length) return 0;
+  const minLat = lats[0];
+  const maxLat = lats[lats.length - 1];
+  const minLng = lngs[0];
+  const maxLng = lngs[lngs.length - 1];
+  if (lat < minLat - 0.6 || lat > maxLat + 0.6 || lng < minLng - 0.6 || lng > maxLng + 0.6) return 0;
+  const clLat = Math.max(minLat, Math.min(maxLat, lat));
+  const clLng = Math.max(minLng, Math.min(maxLng, lng));
+  const rPos = ((clLat - minLat) / (maxLat - minLat)) * (lats.length - 1);
+  const cPos = ((clLng - minLng) / (maxLng - minLng)) * (lngs.length - 1);
+  const r0 = Math.min(lats.length - 2, Math.floor(rPos));
+  const c0 = Math.min(lngs.length - 2, Math.floor(cPos));
+  const fr = rPos - r0;
+  const fc = cPos - c0;
+  const a = matrix[r0][c0] * (1 - fc) + matrix[r0][c0 + 1] * fc;
+  const b = matrix[r0 + 1][c0] * (1 - fc) + matrix[r0 + 1][c0 + 1] * fc;
+  return a * (1 - fr) + b * fr;
+}
+
+// Authentic PAGASA / Doppler precipitation color ramp (mm/h -> [r, g, b, alpha 0-255])
+function rainMmToRgba(mm, opacityScale = 0.78) {
+  if (mm < 0.04) return null;
+  let r = 56, g = 189, b = 248, a = 70;
+  if (mm < 0.25) {
+    const t = (mm - 0.04) / 0.21;
+    r = Math.round(56 - 22 * t);
+    g = Math.round(189 + 22 * t);
+    b = Math.round(248 - 78 * t);
+    a = Math.round((55 + 65 * t) * opacityScale);
+  } else if (mm < 1.0) {
+    const t = (mm - 0.25) / 0.75;
+    r = Math.round(34 + 130 * t);
+    g = Math.round(211 + 20 * t);
+    b = Math.round(153 - 110 * t);
+    a = Math.round((120 + 55 * t) * opacityScale);
+  } else if (mm < 3.0) {
+    const t = (mm - 1.0) / 2.0;
+    r = Math.round(234 + 15 * t);
+    g = Math.round(205 - 90 * t);
+    b = Math.round(30 - 10 * t);
+    a = Math.round((175 + 35 * t) * opacityScale);
+  } else if (mm < 7.5) {
+    const t = (mm - 3.0) / 4.5;
+    r = Math.round(249 - 10 * t);
+    g = Math.round(115 - 65 * t);
+    b = Math.round(22 + 46 * t);
+    a = Math.round((210 + 25 * t) * opacityScale);
+  } else {
+    r = 217; g = 70; b = 239;
+    a = Math.round(240 * opacityScale);
+  }
+  return [r, g, b, Math.min(245, Math.max(0, a))];
+}
+
 function DisasterRadarHeatmapInner({
   campaigns = [],
   onSelectCampaign,
@@ -1658,6 +1716,8 @@ function DisasterRadarHeatmapInner({
   const labelLayerRef = useRef(null);
   const weatherLayerRef = useRef(null);
   const weatherFrameLayersRef = useRef([]);
+  const rainCanvasRef = useRef(null);
+  const rainGridFramesRef = useRef([]);
   const himawariLayerRef = useRef(null);
   const windCanvasRef = useRef(null);
   const windFieldGridRef = useRef(null);
@@ -2366,35 +2426,94 @@ function DisasterRadarHeatmapInner({
     if (himawariLayerRef.current && typeof himawariLayerRef.current.setOpacity === 'function') {
       himawariLayerRef.current.setOpacity(Math.max(0.25, Math.min(0.85, hazardOpacity * 0.72)));
     }
-    if (weatherFrameLayersRef.current.length) {
-      weatherFrameLayersRef.current.forEach((lyr, idx) => {
-        if (typeof lyr?.setOpacity === 'function') {
-          lyr.setOpacity(idx === weatherRadarFrameIdx ? hazardOpacity : 0);
-        }
-      });
+    if (weatherLayerRef.current && typeof weatherLayerRef.current.setOpacity === 'function') {
+      weatherLayerRef.current.setOpacity(Math.max(0.25, Math.min(0.88, hazardOpacity * 0.74)));
     }
-  }, [hazardOpacity, weatherRadarFrameIdx]);
+  }, [hazardOpacity]);
 
-  // ── 1. Live Philippine Doppler Rain Radar (RainViewer Multi-Frame Animated Loop in weatherPane) ──
+  // Helper to paint an interpolated Philippine Doppler precipitation frame onto rainCanvasRef
+  const paintRainCanvasFrame = useCallback((frameIdx) => {
+    const map = mapRef.current;
+    const canvas = rainCanvasRef.current;
+    const frames = rainGridFramesRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (!showWeatherRadar || !map || !frames.length || !canvas.parentElement) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+
+    const frame = frames[Math.min(frameIdx, frames.length - 1)];
+    if (!frame || !frame.matrix) return;
+
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ctx.clearRect(0, 0, w, h);
+
+    // Compute smooth bilinear precipitation heatmap on a fast downsampled buffer, then upscale with smoothing
+    const step = 6;
+    const bw = Math.max(2, Math.ceil(w / step));
+    const bh = Math.max(2, Math.ceil(h / step));
+    const off = document.createElement('canvas');
+    off.width = bw;
+    off.height = bh;
+    const octx = off.getContext('2d');
+    if (!octx) return;
+    const img = octx.createImageData(bw, bh);
+    const buf = img.data;
+
+    for (let gy = 0; gy < bh; gy++) {
+      const py = gy * step + step * 0.5;
+      for (let gx = 0; gx < bw; gx++) {
+        const px = gx * step + step * 0.5;
+        const ll = map.containerPointToLatLng([px, py]);
+        const mm = interpolateScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, frame.matrix, ll.lat, ll.lng);
+        if (mm >= 0.04) {
+          const rgba = rainMmToRgba(mm, hazardOpacity);
+          if (rgba) {
+            const idx = (gy * bw + gx) * 4;
+            buf[idx] = rgba[0];
+            buf[idx + 1] = rgba[1];
+            buf[idx + 2] = rgba[2];
+            buf[idx + 3] = rgba[3];
+          }
+        }
+      }
+    }
+
+    octx.putImageData(img, 0, 0);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.filter = 'blur(8px)';
+    ctx.drawImage(off, 0, 0, w, h);
+    ctx.restore();
+  }, [showWeatherRadar, hazardOpacity]);
+
+  // ── 1. Live Philippine Rain & Precipitation Radar (NASA GPM IMERG Satellite + 49-Pt Open-Meteo Live Nowcast) ──
   useEffect(() => {
     const map = mapRef.current;
-    const clearRadarLayers = () => {
-      if (weatherFrameLayersRef.current.length && mapRef.current) {
-        weatherFrameLayersRef.current.forEach((lyr) => {
-          if (lyr && mapRef.current.hasLayer(lyr)) {
-            mapRef.current.removeLayer(lyr);
-          }
-        });
-      }
-      weatherFrameLayersRef.current = [];
+    const clearRadar = () => {
       if (weatherLayerRef.current && mapRef.current && mapRef.current.hasLayer(weatherLayerRef.current)) {
         mapRef.current.removeLayer(weatherLayerRef.current);
       }
       weatherLayerRef.current = null;
+      if (rainCanvasRef.current) {
+        const c = rainCanvasRef.current;
+        const ctx = c.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, c.width, c.height);
+      }
     };
 
     if (!showWeatherRadar || lowBandwidthMode || !map || !mapReady) {
-      clearRadarLayers();
+      clearRadar();
       if (!showWeatherRadar) {
         setWeatherRadarFrames([]);
         setWeatherRadarFrameIdx(0);
@@ -2407,55 +2526,86 @@ function DisasterRadarHeatmapInner({
     setWeatherRadarLoading(true);
     setWeatherRadarError('');
 
-    fetch('https://api.rainviewer.com/public/weather-maps.json')
+    // Layer A: Instant NASA GPM IMERG Satellite Precipitation Swaths (Full Philippine Coverage!)
+    clearRadar();
+    const imergUrl = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate/default/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png';
+    const imergLayer = L.tileLayer(imergUrl, {
+      pane: 'weatherPane',
+      opacity: Math.max(0.25, Math.min(0.88, hazardOpacity * 0.74)),
+      maxNativeZoom: 6,
+      maxZoom: 17,
+      crossOrigin: true
+    });
+    imergLayer.addTo(map);
+    weatherLayerRef.current = imergLayer;
+
+    // Layer B: Open-Meteo 49-Point Philippine Hourly Precipitation + 3-Hour Animated Nowcast Grid
+    const lats = [];
+    const lngs = [];
+    PH_RAIN_GRID_LATS.forEach((la) => {
+      PH_RAIN_GRID_LNGS.forEach((lo) => {
+        lats.push(la);
+        lngs.push(lo);
+      });
+    });
+
+    const rainUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&hourly=precipitation,rain,showers&past_hours=2&forecast_hours=4&timezone=Asia%2FManila`;
+
+    fetch(rainUrl)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
-      .then((data) => {
+      .then((payload) => {
         if (cancelled || !mapRef.current) return;
-        const past = Array.isArray(data?.radar?.past) ? data.radar.past : [];
-        if (!past.length) {
-          setWeatherRadarError('No live radar frames available');
+        const list = Array.isArray(payload) ? payload : [payload];
+        const times = Array.isArray(list[0]?.hourly?.time) ? list[0].hourly.time : [];
+        if (!times.length) {
+          setWeatherRadarError('Live precipitation grid unavailable');
           return;
         }
 
-        clearRadarLayers();
-        const host = data.host || 'https://tilecache.rainviewer.com';
-        const recent = past.slice(-6);
-        const frameObjs = recent.map((f) => {
-          const frameDate = f.time ? new Date(f.time * 1000) : new Date();
+        const rows = PH_RAIN_GRID_LATS.length;
+        const cols = PH_RAIN_GRID_LNGS.length;
+        const nowIdx = Math.min(2, times.length - 1);
+
+        const builtFrames = times.map((isoStr, tIdx) => {
+          const matrix = Array.from({ length: rows }, () => Array(cols).fill(0));
+          let peakMm = 0;
+          let activeCells = 0;
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const pData = list[r * cols + c]?.hourly;
+              const mm = Number(pData?.precipitation?.[tIdx] ?? pData?.rain?.[tIdx] ?? 0);
+              matrix[r][c] = mm;
+              if (mm >= 0.05) activeCells += 1;
+              if (mm > peakMm) peakMm = mm;
+            }
+          }
+          const hhmm = String(isoStr).split('T')[1] || '00:00';
+          const [hStr, mStr] = hhmm.split(':');
+          const hNum = Number(hStr);
+          const ampm = hNum >= 12 ? 'PM' : 'AM';
+          const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
+          const relTag = tIdx === nowIdx ? 'NOW' : tIdx < nowIdx ? `${tIdx - nowIdx}h` : `+${tIdx - nowIdx}h`;
           return {
-            time: f.time,
-            path: f.path,
-            timeLabel: frameDate.toLocaleTimeString('en-PH', {
-              timeZone: 'Asia/Manila',
-              hour: '2-digit',
-              minute: '2-digit'
-            })
+            time: isoStr,
+            timeLabel: `${h12}:${mStr || '00'} ${ampm}`,
+            relTag,
+            peakMm,
+            activeCells,
+            matrix
           };
         });
 
-        const tileLayers = frameObjs.map((f, idx) => {
-          const tileUrl = `${host}${f.path}/256/{z}/{x}/{y}/6/1_1.png`;
-          const lyr = L.tileLayer(tileUrl, {
-            pane: 'weatherPane',
-            opacity: idx === frameObjs.length - 1 ? 0.78 : 0,
-            maxNativeZoom: 7,
-            maxZoom: 17,
-            crossOrigin: true
-          });
-          lyr.addTo(mapRef.current);
-          return lyr;
-        });
-
-        weatherFrameLayersRef.current = tileLayers;
-        weatherLayerRef.current = tileLayers[tileLayers.length - 1] || null;
-        setWeatherRadarFrames(frameObjs);
-        setWeatherRadarFrameIdx(frameObjs.length - 1);
+        rainGridFramesRef.current = builtFrames;
+        setWeatherRadarFrames(builtFrames.map(({ time, timeLabel, relTag, peakMm, activeCells }) => ({
+          time, timeLabel, relTag, peakMm, activeCells
+        })));
+        setWeatherRadarFrameIdx(nowIdx);
       })
       .catch(() => {
-        if (!cancelled) setWeatherRadarError('Radar feed temporarily unreachable');
+        if (!cancelled) setWeatherRadarError('NASA GPM active · hourly grid offline');
       })
       .finally(() => {
         if (!cancelled) setWeatherRadarLoading(false);
@@ -2463,29 +2613,31 @@ function DisasterRadarHeatmapInner({
 
     return () => {
       cancelled = true;
-      clearRadarLayers();
+      clearRadar();
     };
   }, [showWeatherRadar, lowBandwidthMode, mapReady]);
 
-  // Step radar animation loop smoothly without recreating tile layers
+  // Redraw rain heatmap canvas whenever frame, opacity, fullscreen, or map pan/zoom updates
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!showWeatherRadar || !map || !mapReady) return;
+    paintRainCanvasFrame(weatherRadarFrameIdx);
+
+    const onMapMove = () => paintRainCanvasFrame(weatherRadarFrameIdx);
+    map.on('moveend zoomend resize', onMapMove);
+    return () => {
+      map.off('moveend zoomend resize', onMapMove);
+    };
+  }, [showWeatherRadar, weatherRadarFrameIdx, weatherRadarFrames.length, mapReady, isFullscreen, paintRainCanvasFrame]);
+
+  // Step 6-hour PH rain nowcast animation smoothly
   useEffect(() => {
     if (!showWeatherRadar || !weatherRadarPlaying || weatherRadarFrames.length <= 1 || reducedMotion) return;
     const interval = setInterval(() => {
       setWeatherRadarFrameIdx((prev) => (prev + 1) % weatherRadarFrames.length);
-    }, 950);
+    }, 1100);
     return () => clearInterval(interval);
   }, [showWeatherRadar, weatherRadarPlaying, weatherRadarFrames.length, reducedMotion]);
-
-  useEffect(() => {
-    const layers = weatherFrameLayersRef.current;
-    if (!layers.length) return;
-    layers.forEach((lyr, idx) => {
-      if (typeof lyr?.setOpacity === 'function') {
-        lyr.setOpacity(idx === weatherRadarFrameIdx ? 0.78 : 0);
-      }
-    });
-    weatherLayerRef.current = layers[weatherRadarFrameIdx] || null;
-  }, [weatherRadarFrameIdx, weatherRadarFrames.length]);
 
   // ── 2. Live Philippine Weather & Wind Stations (Open-Meteo Real-Time 12-Hub Telemetry) ──
   useEffect(() => {
@@ -5633,6 +5785,13 @@ function DisasterRadarHeatmapInner({
             className={`radar-leaflet-stage ${activeLayer === 'provinces' ? 'is-plain-white-mode' : ''} ${activeLayer === 'satellite' ? 'is-satellite-mode' : ''} ${currentZoomLevel >= 13 ? 'is-ultra-zoom' : currentZoomLevel >= 11 ? 'is-deep-zoom' : ''}`}
           />
 
+          {/* Live Philippine Interpolated Precipitation Radar Heatmap Canvas (Pointer-Events None) */}
+          <canvas
+            ref={rainCanvasRef}
+            className={`radar-rain-canvas${showWeatherRadar ? ' is-active' : ''}`}
+            aria-hidden="true"
+          />
+
           {/* 60 FPS Live Animated Wind Streamlines Canvas Overlay (Pointer-Events None) */}
           <canvas
             ref={windCanvasRef}
@@ -5978,27 +6137,29 @@ function DisasterRadarHeatmapInner({
                       <span className={`radar-mini-switch${showHimawariClouds ? ' is-on' : ''}`} />
                     </button>
 
-                    {/* 3. Animated Doppler Rain Radar (RainViewer) */}
+                    {/* 3. Live PH Precipitation Radar (NASA GPM IMERG + 49-Pt Open-Meteo 6h Nowcast) */}
                     <div className="radar-overlay-group">
                       <button
                         type="button"
                         className={`radar-overlay-toggle-row${showWeatherRadar ? ' is-on' : ''}`}
                         onClick={() => setShowWeatherRadar((prev) => !prev)}
                         disabled={lowBandwidthMode}
-                        title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay animated RainViewer Doppler precipitation radar'}
+                        title={lowBandwidthMode ? 'Disabled in Low-Bandwidth Mode' : 'Overlay NASA GPM satellite rainfall & animated 6-hour PH precipitation nowcast'}
                       >
                         <span className="radar-overlay-row-left">
                           <span className="material-symbols-outlined radar-overlay-ico weather">rainy</span>
                           <span className="radar-overlay-copy">
-                            <span className="radar-overlay-name">Live Rain Radar</span>
+                            <span className="radar-overlay-name">
+                              Live Rain Radar{showWeatherRadar && weatherRadarFrames[weatherRadarFrameIdx]?.peakMm > 0 ? ` · ${weatherRadarFrames[weatherRadarFrameIdx].peakMm.toFixed(1)} mm/h` : ''}
+                            </span>
                             <span className="radar-overlay-sub">
                               {weatherRadarLoading
-                                ? 'Loading RainViewer frames...'
+                                ? 'Loading NASA GPM + 49-pt PH rain grid...'
                                 : weatherRadarError
                                   ? weatherRadarError
                                   : showWeatherRadar && weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel
-                                    ? `Doppler Loop · ${weatherRadarFrames[weatherRadarFrameIdx].timeLabel} PHT`
-                                    : 'Animated 60-min PH precipitation loop'}
+                                    ? `NASA GPM + Nowcast · ${weatherRadarFrames[weatherRadarFrameIdx].timeLabel} (${weatherRadarFrames[weatherRadarFrameIdx].relTag})`
+                                    : 'NASA GPM satellite rain + 6h PH nowcast'}
                             </span>
                           </span>
                         </span>
@@ -6230,7 +6391,7 @@ function DisasterRadarHeatmapInner({
 
             {/* Compact Live Radar Playback Pill (Appears only while Rain Radar is active) */}
             {showWeatherRadar && weatherRadarFrames.length > 0 && (
-              <div className="radar-live-playback-pill" title="Live RainViewer Doppler Radar Loop">
+              <div className="radar-live-playback-pill" title="NASA GPM + 6-Hour PH Precipitation Nowcast Loop">
                 <button
                   type="button"
                   className="radar-playback-btn"
@@ -6240,7 +6401,8 @@ function DisasterRadarHeatmapInner({
                   <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
                 </button>
                 <span className="radar-playback-time">
-                  {weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel || '--:--'} PHT
+                  {weatherRadarFrames[weatherRadarFrameIdx]?.timeLabel || '--:--'}{' '}
+                  {weatherRadarFrames[weatherRadarFrameIdx]?.relTag ? `(${weatherRadarFrames[weatherRadarFrameIdx].relTag})` : 'PHT'}
                 </span>
                 <div className="radar-playback-dots">
                   {weatherRadarFrames.map((f, idx) => (
@@ -6252,7 +6414,7 @@ function DisasterRadarHeatmapInner({
                         setWeatherRadarPlaying(false);
                         setWeatherRadarFrameIdx(idx);
                       }}
-                      title={f.timeLabel}
+                      title={`${f.timeLabel} (${f.relTag || ''})`}
                       aria-label={`Jump to radar frame ${f.timeLabel}`}
                     />
                   ))}
