@@ -13,6 +13,7 @@ import NgoProfileModal from './NgoProfileModal';
 import { autoCropQrScreenshot, extractQrVoucherText } from '../utils/qrCropper';
 import SmartQrUploadModal from './SmartQrUploadModal';
 import OtpPinBoxes from './OtpPinBoxes';
+import PasswordRequirementsPopover from './PasswordRequirementsPopover';
 import { getWorkspaceStrings } from '../data/workspaceTranslations';
 import { ACCENT_THEMES, normalizeAccentTheme } from '../data/accentThemes';
 
@@ -2873,23 +2874,13 @@ export default function SettingsPanel({
                       />
                     </div>
 
-                    {/* Floating Password Requirement Dropdown (only while input is active) */}
+                    {/* Floating Interactive Password Requirements Checklist (only while input is active) */}
                     {newPasswordFocused && (
-                      <div
+                      <PasswordRequirementsPopover
                         id="settings-pwd-requirements-panel"
-                        className={`vs-pwd-callout ${newPwdMetCount === 5 ? 'is-valid' : 'is-invalid'}`}
-                        role="status"
-                        aria-live="polite"
-                      >
-                        <span className="material-symbols-outlined vs-pwd-callout-icon">
-                          {newPwdMetCount === 5 ? 'check_circle' : 'error'}
-                        </span>
-                        <span>
-                          {newPwdMetCount === 5
-                            ? 'Password meets all security requirements.'
-                            : 'You must use a password that is at least 8 characters long, with one uppercase letter, one lowercase letter, one number, and one symbol.'}
-                        </span>
-                      </div>
+                        requirements={newPasswordRequirements}
+                        metCount={newPwdMetCount}
+                      />
                     )}
                   </div>
 

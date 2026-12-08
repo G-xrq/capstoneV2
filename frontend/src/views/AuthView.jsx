@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import TermsPolicyModal from '../components/TermsPolicyModal';
 import OtpPinBoxes from '../components/OtpPinBoxes';
+import PasswordRequirementsPopover from '../components/PasswordRequirementsPopover';
 import './AuthView.css';
 
 import { API_URL, apiFetch } from '../config';
@@ -1399,23 +1400,13 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
                     />
                   </div>
 
-                  {/* Floating Password Requirement Dropdown (only while input is active) */}
+                  {/* Floating Interactive Password Requirements Checklist (only while input is active) */}
                   {passwordFocused && (
-                    <div
+                    <PasswordRequirementsPopover
                       id="pwd-requirements-panel"
-                      className={`pwd-req-callout ${metRequirementsCount === 5 ? 'is-valid' : 'is-invalid'}`}
-                      role="status"
-                      aria-live="polite"
-                    >
-                      <span className="material-symbols-outlined pwd-req-callout-icon">
-                        {metRequirementsCount === 5 ? 'check_circle' : 'error'}
-                      </span>
-                      <span className="pwd-req-callout-text">
-                        {metRequirementsCount === 5
-                          ? 'Password meets all security requirements.'
-                          : 'You must use a password that is at least 8 characters long, with one uppercase letter, one lowercase letter, one number, and one symbol.'}
-                      </span>
-                    </div>
+                      requirements={passwordRequirements}
+                      metCount={metRequirementsCount}
+                    />
                   )}
                 </div>
 
@@ -2345,23 +2336,13 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
                     />
                   </div>
 
-                  {/* Floating Password Requirement Dropdown (only while input is active) */}
+                  {/* Floating Interactive Password Requirements Checklist (only while input is active) */}
                   {resetPasswordFocused && (
-                    <div
+                    <PasswordRequirementsPopover
                       id="reset-pwd-requirements-panel"
-                      className={`pwd-req-callout ${resetMetRequirementsCount === 5 ? 'is-valid' : 'is-invalid'}`}
-                      role="status"
-                      aria-live="polite"
-                    >
-                      <span className="material-symbols-outlined pwd-req-callout-icon">
-                        {resetMetRequirementsCount === 5 ? 'check_circle' : 'error'}
-                      </span>
-                      <span className="pwd-req-callout-text">
-                        {resetMetRequirementsCount === 5
-                          ? 'Password meets all security requirements.'
-                          : 'You must use a password that is at least 8 characters long, with one uppercase letter, one lowercase letter, one number, and one symbol.'}
-                      </span>
-                    </div>
+                      requirements={resetPasswordRequirements}
+                      metCount={resetMetRequirementsCount}
+                    />
                   )}
                 </div>
 
@@ -2558,23 +2539,13 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
                     />
                   </div>
 
-                  {/* Floating Password Requirement Dropdown (only while input is active) */}
+                  {/* Floating Interactive Password Requirements Checklist (only while input is active) */}
                   {securePasswordFocused && (
-                    <div
+                    <PasswordRequirementsPopover
                       id="secure-pwd-requirements-panel"
-                      className={`pwd-req-callout ${secureMetRequirementsCount === 5 ? 'is-valid' : 'is-invalid'}`}
-                      role="status"
-                      aria-live="polite"
-                    >
-                      <span className="material-symbols-outlined pwd-req-callout-icon">
-                        {secureMetRequirementsCount === 5 ? 'check_circle' : 'error'}
-                      </span>
-                      <span className="pwd-req-callout-text">
-                        {secureMetRequirementsCount === 5
-                          ? 'Password meets all security requirements.'
-                          : 'You must use a password that is at least 8 characters long, with one uppercase letter, one lowercase letter, one number, and one symbol.'}
-                      </span>
-                    </div>
+                      requirements={securePasswordRequirements}
+                      metCount={secureMetRequirementsCount}
+                    />
                   )}
                 </div>
 
