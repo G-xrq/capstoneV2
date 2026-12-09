@@ -4943,3 +4943,628 @@
     gap: 6px;
   }
 }
+
+/* ============================================================
+   UNIFIED SETTINGS SECURITY & VERIFICATION DIALOGS (.vs-modal-*)
+   1:1 Match with .vs-card / .vs-card-head / .vs-card-foot / .epm2
+   ============================================================ */
+.vs-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  animation: vsModalBackdropIn 0.16s ease-out;
+}
+
+[data-theme="light"] .vs-modal-backdrop {
+  background: rgba(9, 9, 11, 0.44);
+}
+
+@keyframes vsModalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vsModalCardIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.vs-modal-card {
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100vh - 36px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #e4e4e7);
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+  margin: auto;
+  color: var(--text-primary, #09090b);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  animation: vsModalCardIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme="dark"] .vs-modal-card {
+  background: #0a0a0a;
+  border-color: #262626;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 64px -12px rgba(0, 0, 0, 0.85);
+}
+
+.vs-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border, #e4e4e7);
+  background: var(--bg-card, #ffffff);
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .vs-modal-head {
+  background: #0a0a0a;
+  border-bottom-color: #18181b;
+}
+
+.vs-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.vs-modal-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.10);
+  border: 1px solid rgba(var(--ui-accent-rgb, 16, 185, 129), 0.24);
+  color: var(--ui-accent, #10b981);
+}
+
+.vs-modal-icon .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.vs-modal-icon.is-danger {
+  background: rgba(239, 68, 68, 0.10);
+  border-color: rgba(239, 68, 68, 0.26);
+  color: #ef4444;
+}
+
+.vs-modal-icon.is-warn {
+  background: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.26);
+  color: #f59e0b;
+}
+
+.vs-modal-title-wrap {
+  min-width: 0;
+}
+
+.vs-modal-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--text-primary, #09090b);
+}
+
+[data-theme="dark"] .vs-modal-title {
+  color: #ffffff;
+}
+
+.vs-modal-sub {
+  margin: 2px 0 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted, #71717a);
+  line-height: 1.35;
+}
+
+.vs-modal-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border, #e4e4e7);
+  background: transparent;
+  color: var(--text-muted, #71717a);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.vs-modal-close:hover {
+  background: var(--bg-inset, #f4f4f5);
+  color: var(--text-primary, #09090b);
+  border-color: var(--border-strong, #d4d4d8);
+}
+
+[data-theme="dark"] .vs-modal-close {
+  border-color: #262626;
+  color: #71717a;
+}
+
+[data-theme="dark"] .vs-modal-close:hover {
+  background: #18181b;
+  color: #ffffff;
+  border-color: #3f3f46;
+}
+
+.vs-modal-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.vs-modal-body {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.vs-modal-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #e4e4e7);
+  background: var(--bg-inset, #fafafa);
+  color: var(--text-secondary, #52525b);
+  font-size: 0.76rem;
+  line-height: 1.48;
+}
+
+[data-theme="dark"] .vs-modal-callout {
+  background: #111111;
+  border-color: #222224;
+  color: #a1a1aa;
+}
+
+.vs-modal-callout strong {
+  color: var(--text-primary, #09090b);
+  font-weight: 600;
+}
+
+[data-theme="dark"] .vs-modal-callout strong {
+  color: #ededed;
+}
+
+.vs-modal-callout .material-symbols-outlined {
+  font-size: 17px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.vs-modal-callout.is-warn {
+  background: rgba(245, 158, 11, 0.06);
+  border-color: rgba(245, 158, 11, 0.25);
+}
+
+.vs-modal-callout.is-warn .material-symbols-outlined {
+  color: #f59e0b;
+}
+
+.vs-modal-callout.is-danger {
+  background: rgba(239, 68, 68, 0.06);
+  border-color: rgba(239, 68, 68, 0.26);
+}
+
+.vs-modal-callout.is-danger .material-symbols-outlined {
+  color: #ef4444;
+}
+
+.vs-modal-callout.is-accent {
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.06);
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.25);
+}
+
+.vs-modal-callout.is-accent .material-symbols-outlined {
+  color: var(--ui-accent, #10b981);
+}
+
+.vs-modal-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.vs-modal-input-icon {
+  position: absolute;
+  left: 11px;
+  font-size: 16px;
+  color: var(--text-muted, #71717a);
+  pointer-events: none;
+  transition: color 0.14s ease;
+}
+
+.vs-modal-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 35px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #e4e4e7);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #09090b);
+  font-family: inherit;
+  font-size: 0.83rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.vs-modal-input::placeholder {
+  color: var(--text-muted, #71717a);
+  opacity: 0.72;
+}
+
+[data-theme="dark"] .vs-modal-input {
+  background: #000000;
+  border-color: #262626;
+  color: #ffffff;
+}
+
+.vs-modal-input:focus {
+  border-color: var(--ui-accent, #10b981);
+  box-shadow: 0 0 0 3px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.14);
+}
+
+.vs-modal-input-wrap:focus-within .vs-modal-input-icon {
+  color: var(--ui-accent, #10b981);
+}
+
+.vs-modal-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 35px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #e4e4e7);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #09090b);
+  font-family: inherit;
+  font-size: 0.82rem;
+  outline: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+[data-theme="dark"] .vs-modal-select {
+  background: #000000;
+  border-color: #262626;
+  color: #ededed;
+}
+
+.vs-modal-select:focus {
+  border-color: var(--ui-accent, #10b981);
+  box-shadow: 0 0 0 3px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.14);
+}
+
+.vs-modal-otp-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+
+.vs-modal-otp-stage .vs-modal-otp-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary, #09090b);
+  margin: 0;
+}
+
+[data-theme="dark"] .vs-modal-otp-stage .vs-modal-otp-title {
+  color: #ededed;
+}
+
+.vs-modal-otp-stage .vs-modal-otp-desc {
+  margin: 0 0 6px;
+  font-size: 0.76rem;
+  color: var(--text-muted, #71717a);
+  line-height: 1.45;
+  max-width: 340px;
+}
+
+.vs-modal-otp-stage .vs-modal-otp-desc strong {
+  color: var(--text-primary, #09090b);
+}
+
+[data-theme="dark"] .vs-modal-otp-stage .vs-modal-otp-desc strong {
+  color: #ededed;
+}
+
+.vs-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--bg-inset, #fafafa);
+  border-top: 1px solid var(--border, #e4e4e7);
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .vs-modal-foot {
+  background: #060606;
+  border-top-color: #18181b;
+}
+
+.vs-modal-foot.is-end {
+  justify-content: flex-end;
+}
+
+.vs-modal-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted, #71717a);
+}
+
+.vs-modal-step-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vs-modal-step-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-strong, #d4d4d8);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+[data-theme="dark"] .vs-modal-step-dot {
+  background: #2e2e32;
+}
+
+.vs-modal-step-dot.is-active {
+  width: 16px;
+  background: var(--ui-accent, #10b981);
+}
+
+.vs-modal-step-dot.is-done {
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.45);
+}
+
+.vs-modal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.vs-modal-btn-cancel {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #e4e4e7);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #09090b);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.vs-modal-btn-cancel:hover {
+  background: var(--bg-inset, #f4f4f5);
+  border-color: var(--border-strong, #d4d4d8);
+}
+
+[data-theme="dark"] .vs-modal-btn-cancel {
+  background: #111111;
+  border-color: #262626;
+  color: #d4d4d8;
+}
+
+[data-theme="dark"] .vs-modal-btn-cancel:hover {
+  background: #1a1a1c;
+  border-color: #3f3f46;
+  color: #ffffff;
+}
+
+.vs-modal-btn-primary {
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 8px;
+  border: 1px solid #09090b;
+  background: #09090b;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
+}
+
+.vs-modal-btn-primary:hover:not(:disabled) {
+  background: #27272a;
+}
+
+[data-theme="dark"] .vs-modal-btn-primary {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #09090b;
+}
+
+[data-theme="dark"] .vs-modal-btn-primary:hover:not(:disabled) {
+  background: #e4e4e7;
+}
+
+.vs-modal-btn-danger {
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 8px;
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, opacity 0.14s ease;
+}
+
+.vs-modal-btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.vs-modal-btn-primary:disabled,
+.vs-modal-btn-danger:disabled,
+.vs-modal-btn-cancel:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+/* Crisp OTP Pin Boxes inside Settings Modals (Dark + Light + Accent) */
+.vs-modal-card .otp-boxes-container {
+  gap: 8px;
+}
+
+.vs-modal-card .otp-single-box {
+  width: 44px;
+  height: 48px;
+  border-radius: 8px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #d4d4d8);
+  color: var(--text-primary, #09090b);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+[data-theme="dark"] .vs-modal-card .otp-single-box {
+  background: #000000;
+  border-color: #262626;
+  color: #ffffff;
+}
+
+.vs-modal-card .otp-single-box:focus {
+  border-color: var(--ui-accent, #10b981);
+  box-shadow: 0 0 0 3px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.16);
+  background: var(--bg-card, #ffffff);
+}
+
+[data-theme="dark"] .vs-modal-card .otp-single-box:focus {
+  background: #09090b;
+}
+
+.vs-modal-card .otp-single-box.filled {
+  border-color: var(--border-strong, #a1a1aa);
+}
+
+[data-theme="dark"] .vs-modal-card .otp-single-box.filled {
+  border-color: #3f3f46;
+  background: #0d0d0f;
+}
+
+/* Refined Backup Code Grid inside Settings Modals */
+.vs-modal-card .security-backup-grid {
+  background: var(--bg-inset, #fafafa);
+  border: 1px solid var(--border, #e4e4e7);
+  border-radius: 8px;
+  padding: 10px;
+  gap: 6px;
+}
+
+[data-theme="dark"] .vs-modal-card .security-backup-grid {
+  background: #050505;
+  border-color: #222224;
+}
+
+.vs-modal-card .security-backup-pill {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #e4e4e7);
+  color: var(--text-primary, #09090b);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.76rem;
+}
+
+[data-theme="dark"] .vs-modal-card .security-backup-pill {
+  background: #111111;
+  border-color: #222224;
+  color: #ededed;
+}
+
+.vs-modal-inline-action {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-muted, #71717a);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+
+.vs-modal-inline-action:hover {
+  color: var(--text-primary, #09090b);
+}
+
+[data-theme="dark"] .vs-modal-inline-action:hover {
+  color: #ffffff;
+}
+
+@media (max-width: 480px) {
+  .vs-modal-card .otp-single-box {
+    width: 38px;
+    height: 44px;
+    font-size: 1.1rem;
+  }
+
+  .vs-modal-foot {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}

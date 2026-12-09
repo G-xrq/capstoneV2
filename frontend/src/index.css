@@ -2804,6 +2804,23 @@ path.leaflet-interactive:focus-visible,
   background: #09090b;
 }
 
+[data-theme="light"] .otp-single-box {
+  background: #ffffff;
+  border-color: #d4d4d8;
+  color: #09090b;
+}
+
+[data-theme="light"] .otp-single-box:focus {
+  border-color: var(--ui-accent, #10b981);
+  box-shadow: 0 0 0 3px rgba(var(--ui-accent-rgb, 16, 185, 129), 0.16);
+  background: #ffffff;
+}
+
+[data-theme="light"] .otp-single-box.filled {
+  border-color: #a1a1aa;
+  background: #fafafa;
+}
+
 @media (max-width: 480px) {
   .otp-boxes-container {
     gap: 6px;

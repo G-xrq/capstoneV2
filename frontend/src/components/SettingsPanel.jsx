@@ -3868,139 +3868,141 @@ export default function SettingsPanel({
       )}
 
       {/* ══════════════════════════════════════════════════════════════════
-          FEATURE 4: TWO-FACTOR AUTHENTICATION (2FA) SETUP MODAL (STEPPER WIZARD)
-          Matching the Log In with Email Code Layout & Visual Tokens
+          TWO-FACTOR AUTHENTICATION (2FA) SETUP MODAL (3-STEP DIALOG)
           ══════════════════════════════════════════════════════════════════ */}
       {showTfaSetupModal && tfaSetupData && createPortal(
-        <div className="modal-backdrop-auth">
-          <div className="forgot-modal-card" style={{ maxWidth: '440px' }}>
-            <div className="forgot-modal-header">
-              <div className="forgot-header-icon">
-                <span className="material-symbols-outlined">verified_user</span>
-              </div>
-              <div className="forgot-header-text">
-                <h3>Set Up Two-Factor Authentication</h3>
-                <p>Step {tfaWizardStep} of 3 · Authenticator App Configuration</p>
+        <div
+          className="vs-modal-backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget && !tfaSubmitting) setShowTfaSetupModal(false); }}
+        >
+          <div className="vs-modal-card" style={{ maxWidth: '450px' }}>
+            <div className="vs-modal-head">
+              <div className="vs-modal-head-left">
+                <div className="vs-modal-icon">
+                  <span className="material-symbols-outlined">verified_user</span>
+                </div>
+                <div className="vs-modal-title-wrap">
+                  <h3 className="vs-modal-title">Set Up Two-Factor Authentication</h3>
+                  <p className="vs-modal-sub">
+                    {tfaWizardStep === 1
+                      ? 'Scan the QR code with your authenticator app'
+                      : tfaWizardStep === 2
+                        ? 'Save your single-use recovery codes offline'
+                        : 'Verify with a 6-digit code to activate 2FA'}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                className="forgot-close-btn"
+                className="vs-modal-close"
                 onClick={() => setShowTfaSetupModal(false)}
                 title="Close"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
               </button>
             </div>
 
-            <div className="forgot-form-body">
-              {/* Stepper Progress Bar */}
-              <div className="tfa-stepper-bar">
-                <div className={`tfa-step-pill ${tfaWizardStep === 1 ? 'active' : tfaWizardStep > 1 ? 'completed' : ''}`}>
-                  <span className="tfa-step-num">{tfaWizardStep > 1 ? '✓' : '1'}</span>
-                  <span>Scan QR</span>
-                </div>
-                <span className="tfa-step-arrow">➔</span>
-                <div className={`tfa-step-pill ${tfaWizardStep === 2 ? 'active' : tfaWizardStep > 2 ? 'completed' : ''}`}>
-                  <span className="tfa-step-num">{tfaWizardStep > 2 ? '✓' : '2'}</span>
-                  <span>Backup Codes</span>
-                </div>
-                <span className="tfa-step-arrow">➔</span>
-                <div className={`tfa-step-pill ${tfaWizardStep === 3 ? 'active' : ''}`}>
-                  <span className="tfa-step-num">3</span>
-                  <span>Confirm</span>
-                </div>
-              </div>
-
-              {/* Step 1: Scan QR Code */}
-              {tfaWizardStep === 1 && (
-                <div>
-                  <div className="input-group-modern">
-                    <label>STEP 1: SCAN QR CODE WITH AUTHENTICATOR</label>
-                    <p style={{ margin: '0 0 8px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4 }}>
-                      Open Google Authenticator, Microsoft Authenticator, Authy, or Apple Keychain:
-                    </p>
-                    <div className="security-qr-frame">
-                      <img src={tfaSetupData.qrCode} alt="2FA Barcode" style={{ width: '130px', height: '130px', display: 'block' }} />
-                    </div>
-                    <label style={{ marginTop: '8px' }}>CAN'T SCAN? ENTER SECRET KEY MANUALLY</label>
-                    <div className="input-container">
-                      <span className="material-symbols-outlined input-icon">key</span>
+            {tfaWizardStep === 1 && (
+              <div className="vs-modal-form">
+                <div className="vs-modal-body">
+                  <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted, #71717a)', lineHeight: 1.5 }}>
+                    Open Google Authenticator, Microsoft Authenticator, Authy, or Apple Passwords and scan the code below.
+                  </p>
+                  <div className="security-qr-frame">
+                    <img src={tfaSetupData.qrCode} alt="2FA QR Code" style={{ width: '136px', height: '136px', display: 'block' }} />
+                  </div>
+                  <div className="vs-form-field">
+                    <label className="vs-field-lbl">Can&apos;t scan? Enter setup key manually</label>
+                    <div className="vs-modal-input-wrap">
+                      <span className="material-symbols-outlined vs-modal-input-icon">key</span>
                       <input
                         type="text"
                         readOnly
+                        className="vs-modal-input"
                         value={tfaSetupData.secret}
-                        style={{ fontFamily: 'var(--font-mono, monospace)', letterSpacing: '0.04em', paddingRight: '40px', fontSize: '0.80rem' }}
+                        style={{ fontFamily: 'var(--font-mono, monospace)', letterSpacing: '0.04em', paddingRight: '38px', fontSize: '0.78rem' }}
                       />
                       <button
                         type="button"
+                        className="vs-input-eye"
                         title="Copy secret key"
                         onClick={() => {
                           navigator.clipboard.writeText(tfaSetupData.secret);
                           setCopiedSecret(true);
                           setTimeout(() => setCopiedSecret(false), 2000);
                         }}
-                        style={{ position: 'absolute', right: '10px', background: 'none', border: 'none', color: '#71717a', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}
                       >
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
                           {copiedSecret ? 'check' : 'content_copy'}
                         </span>
                       </button>
                     </div>
                   </div>
+                </div>
 
-                  <div className="forgot-action-row" style={{ marginTop: '16px' }}>
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-active" />
+                      <span className="vs-modal-step-dot" />
+                      <span className="vs-modal-step-dot" />
+                    </div>
+                    <span>Step 1 of 3</span>
+                  </div>
+                  <div className="vs-modal-actions">
                     <button
                       type="button"
-                      className="forgot-cancel-btn"
+                      className="vs-modal-btn-cancel"
                       onClick={() => setShowTfaSetupModal(false)}
                     >
                       Cancel
                     </button>
                     <button
                       type="button"
-                      className="btn-modern-primary"
+                      className="vs-modal-btn-primary"
                       onClick={() => setTfaWizardStep(2)}
                     >
-                      <span>Next: Backup Codes</span>
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
+                      <span>Continue</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
                     </button>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Step 2: Emergency Backup Codes */}
-              {tfaWizardStep === 2 && (
-                <div>
-                  <div className="input-group-modern">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                      <label style={{ margin: 0 }}>STEP 2: SAVE EMERGENCY RECOVERY CODES</label>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+            {tfaWizardStep === 2 && (
+              <div className="vs-modal-form">
+                <div className="vs-modal-body">
+                  <div className="vs-form-field">
+                    <div className="vs-field-lbl-row">
+                      <label className="vs-field-lbl">Emergency Recovery Codes</label>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
                         <button
                           type="button"
+                          className="vs-modal-inline-action"
                           onClick={() => handleDownloadBackupCodesTxt(tfaSetupData.recoveryCodes)}
-                          style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: 0 }}
                         >
-                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>download</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>download</span>
                           <span>Download .txt</span>
                         </button>
                         <button
                           type="button"
+                          className="vs-modal-inline-action"
                           onClick={() => {
                             navigator.clipboard.writeText(tfaSetupData.recoveryCodes.join('\n'));
                             setCopiedCodes(true);
                             setTimeout(() => setCopiedCodes(false), 2000);
                           }}
-                          style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: 0 }}
                         >
-                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
                             {copiedCodes ? 'check' : 'content_copy'}
                           </span>
                           <span>{copiedCodes ? 'Copied' : 'Copy All'}</span>
                         </button>
                       </div>
                     </div>
-                    <p style={{ margin: '0 0 8px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4 }}>
-                      Store these 8 single-use codes safely. If you lose your phone, you can sign in using one of these codes:
+                    <p style={{ margin: '0 0 4px 0', fontSize: '0.75rem', color: 'var(--text-muted, #71717a)', lineHeight: 1.45 }}>
+                      Store these 8 single-use codes safely. If you lose your device, you can sign in using one of these codes.
                     </p>
                     <div className="security-backup-grid">
                       {tfaSetupData.recoveryCodes.map((code, idx) => (
@@ -4009,70 +4011,89 @@ export default function SettingsPanel({
                     </div>
                   </div>
 
-                  <div className="forgot-info-alert" style={{ marginTop: '10px' }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#22c55e' }}>verified</span>
-                    <span>Make sure you have copied or noted these backup codes before proceeding to verification.</span>
+                  <div className="vs-modal-callout is-accent">
+                    <span className="material-symbols-outlined">verified</span>
+                    <span>Make sure you have copied or downloaded these recovery codes before continuing to verification.</span>
                   </div>
+                </div>
 
-                  <div className="forgot-action-row" style={{ marginTop: '16px' }}>
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-done" />
+                      <span className="vs-modal-step-dot is-active" />
+                      <span className="vs-modal-step-dot" />
+                    </div>
+                    <span>Step 2 of 3</span>
+                  </div>
+                  <div className="vs-modal-actions">
                     <button
                       type="button"
-                      className="forgot-cancel-btn"
+                      className="vs-modal-btn-cancel"
                       onClick={() => setTfaWizardStep(1)}
                     >
                       Back
                     </button>
                     <button
                       type="button"
-                      className="btn-modern-primary"
+                      className="vs-modal-btn-primary"
                       onClick={() => setTfaWizardStep(3)}
                     >
-                      <span>Next: Verify Code</span>
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
+                      <span>Continue</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
                     </button>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Step 3: Enter 6-digit Code */}
-              {tfaWizardStep === 3 && (
-                <form onSubmit={handleConfirmEnableTfa}>
-                  <div className="input-group-modern">
-                    <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>STEP 3: 6-DIGIT AUTHENTICATOR CODE</label>
-                    <p style={{ margin: '0 0 10px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4, textAlign: 'center' }}>
-                      Enter the 6-digit verification code currently shown in your authenticator app:
+            {tfaWizardStep === 3 && (
+              <form onSubmit={handleConfirmEnableTfa} className="vs-modal-form">
+                <div className="vs-modal-body">
+                  <div className="vs-modal-otp-stage">
+                    <p className="vs-modal-otp-title">Enter 6-Digit Authenticator Code</p>
+                    <p className="vs-modal-otp-desc">
+                      Enter the 6-digit verification code currently shown in your authenticator app.
                     </p>
-                    <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0 14px 0' }}>
-                      <OtpPinBoxes
-                        value={tfaVerificationCode}
-                        onChange={setTfaVerificationCode}
-                        autoFocus={true}
-                        onComplete={(code) => {
-                          if (!tfaSubmitting && code.length === 6) {
-                            handleConfirmEnableTfa(null, code);
-                          }
-                        }}
-                        onSubmit={(e, code) => handleConfirmEnableTfa(e, code || tfaVerificationCode)}
-                      />
+                    <OtpPinBoxes
+                      value={tfaVerificationCode}
+                      onChange={setTfaVerificationCode}
+                      autoFocus={true}
+                      onComplete={(code) => {
+                        if (!tfaSubmitting && code.length === 6) {
+                          handleConfirmEnableTfa(null, code);
+                        }
+                      }}
+                      onSubmit={(e, code) => handleConfirmEnableTfa(e, code || tfaVerificationCode)}
+                    />
+                  </div>
+
+                  <div className="vs-modal-callout is-accent">
+                    <span className="material-symbols-outlined">shield</span>
+                    <span>Once active, signing in on new devices will require a 6-digit authenticator code.</span>
+                  </div>
+                </div>
+
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-done" />
+                      <span className="vs-modal-step-dot is-done" />
+                      <span className="vs-modal-step-dot is-active" />
                     </div>
+                    <span>Step 3 of 3</span>
                   </div>
-
-                  <div className="forgot-info-alert" style={{ marginTop: '10px' }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#22c55e' }}>verified</span>
-                    <span>Once enabled, your account will require a verification code from your authenticator app every time you sign in.</span>
-                  </div>
-
-                  <div className="forgot-action-row" style={{ marginTop: '16px' }}>
+                  <div className="vs-modal-actions">
                     <button
                       type="button"
-                      className="forgot-cancel-btn"
+                      className="vs-modal-btn-cancel"
                       onClick={() => setTfaWizardStep(2)}
                     >
                       Back
                     </button>
                     <button
                       type="submit"
-                      className="btn-modern-primary"
+                      className="vs-modal-btn-primary"
                       disabled={tfaSubmitting || tfaVerificationCode.replace(/\D/g, '').length !== 6}
                     >
                       {tfaSubmitting ? (
@@ -4082,42 +4103,48 @@ export default function SettingsPanel({
                         </>
                       ) : (
                         <>
-                          <span>Verify &amp; Enable 2FA</span>
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>check_circle</span>
+                          <span>Verify &amp; Enable</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>check</span>
                         </>
                       )}
                     </button>
                   </div>
-                </form>
-              )}
-            </div>
+                </div>
+              </form>
+            )}
           </div>
         </div>,
         document.body
       )}
 
       {/* ══════════════════════════════════════════════════════════════════
-          FEATURE 4: TWO-FACTOR AUTHENTICATION (2FA) DISABLE MODAL
-          Matching the Log In with Email Code Layout & Visual Tokens
+          TWO-FACTOR AUTHENTICATION (2FA) DISABLE MODAL (2-STEP DIALOG)
           ══════════════════════════════════════════════════════════════════ */}
       {showTfaDisableModal && createPortal(
-        <div className="modal-backdrop-auth">
-          <div className="forgot-modal-card" style={{ maxWidth: '430px' }}>
-            <div className="forgot-modal-header">
-              <div className="forgot-header-icon">
-                <span className="material-symbols-outlined">lock_open</span>
-              </div>
-              <div className="forgot-header-text">
-                <h3>Disable Two-Factor Authentication</h3>
-                <p>Step {tfaDisableStep} of 2 · {tfaDisableStep === 1 ? 'Confirm account password' : 'Verify authenticator code'}</p>
+        <div
+          className="vs-modal-backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget && !tfaSubmitting) setShowTfaDisableModal(false); }}
+        >
+          <div className="vs-modal-card" style={{ maxWidth: '430px' }}>
+            <div className="vs-modal-head">
+              <div className="vs-modal-head-left">
+                <div className="vs-modal-icon is-danger">
+                  <span className="material-symbols-outlined">lock_open</span>
+                </div>
+                <div className="vs-modal-title-wrap">
+                  <h3 className="vs-modal-title">Disable Two-Factor Authentication</h3>
+                  <p className="vs-modal-sub">
+                    {tfaDisableStep === 1 ? 'Confirm your account password to continue' : 'Verify with your authenticator or backup code'}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                className="forgot-close-btn"
+                className="vs-modal-close"
                 onClick={() => setShowTfaDisableModal(false)}
                 title="Close"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
               </button>
             </div>
 
@@ -4129,125 +4156,159 @@ export default function SettingsPanel({
                   setTfaDisableCode('');
                   setTfaDisableStep(2);
                 }}
-                className="forgot-form-body"
+                className="vs-modal-form"
               >
-                <div className="forgot-info-alert" style={{ background: 'rgba(239, 68, 68, 0.08)', borderColor: 'rgba(239, 68, 68, 0.25)', color: '#fca5a5' }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#ef4444' }}>warning</span>
-                  <span>Disabling two-factor authentication reduces your account security. Future logins will only require your account password.</span>
-                </div>
+                <div className="vs-modal-body">
+                  <div className="vs-modal-callout is-danger">
+                    <span className="material-symbols-outlined">warning</span>
+                    <span>Disabling two-factor authentication reduces your account security. Future sign-ins will only require your password.</span>
+                  </div>
 
-                <div className="input-group-modern">
-                  <label>CURRENT PASSWORD (FOR SECURITY VERIFICATION)</label>
-                  <div className="input-container">
-                    <span className="material-symbols-outlined input-icon">lock</span>
-                    <input
-                      type="password"
-                      placeholder="Enter current password"
-                      value={tfaDisablePassword}
-                      onChange={e => setTfaDisablePassword(e.target.value)}
-                      required
-                      autoFocus
-                    />
+                  <div className="vs-form-field">
+                    <label className="vs-field-lbl">Current password</label>
+                    <div className="vs-modal-input-wrap">
+                      <span className="material-symbols-outlined vs-modal-input-icon">lock</span>
+                      <input
+                        type="password"
+                        className="vs-modal-input"
+                        placeholder="Enter current password"
+                        value={tfaDisablePassword}
+                        onChange={e => setTfaDisablePassword(e.target.value)}
+                        required
+                        autoFocus
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="forgot-action-row">
-                  <button
-                    type="button"
-                    className="forgot-cancel-btn"
-                    onClick={() => setShowTfaDisableModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-modern-primary"
-                    disabled={!tfaDisablePassword}
-                  >
-                    <span>Next: Verify 2FA</span>
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
-                  </button>
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-active" />
+                      <span className="vs-modal-step-dot" />
+                    </div>
+                    <span>Step 1 of 2</span>
+                  </div>
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-cancel"
+                      onClick={() => setShowTfaDisableModal(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="vs-modal-btn-primary"
+                      disabled={!tfaDisablePassword}
+                    >
+                      <span>Continue</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
+                    </button>
+                  </div>
                 </div>
               </form>
             ) : (
-              <form onSubmit={handleConfirmDisableTfa} className="forgot-form-body">
-                <div className="input-group-modern">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <label style={{ margin: 0 }}>
-                      {tfaDisableUseBackup ? 'BACKUP RECOVERY CODE' : '6-DIGIT AUTHENTICATOR CODE'}
-                    </label>
-                    <button
-                      type="button"
-                      className="vs-otp-switch-link"
-                      onClick={() => {
-                        setTfaDisableUseBackup((prev) => !prev);
-                        setTfaDisableCode('');
-                      }}
-                    >
-                      {tfaDisableUseBackup ? 'Use 6-digit code instead' : 'Use backup code'}
-                    </button>
-                  </div>
-                  <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4 }}>
-                    {tfaDisableUseBackup
-                      ? 'Enter one of your single-use emergency backup codes to confirm disabling 2FA.'
-                      : 'Enter the 6-digit code from your authenticator app to confirm disabling 2FA.'}
-                  </p>
+              <form onSubmit={handleConfirmDisableTfa} className="vs-modal-form">
+                <div className="vs-modal-body">
                   {tfaDisableUseBackup ? (
-                    <div className="input-container">
-                      <span className="material-symbols-outlined input-icon">key</span>
-                      <input
-                        type="text"
-                        name="bbdrts-recovery-code"
-                        autoComplete="off"
-                        placeholder="XXXX-XXXX"
-                        value={tfaDisableCode}
-                        onChange={e => setTfaDisableCode(e.target.value.toUpperCase().trim().slice(0, 12))}
-                        style={{ fontFamily: 'var(--font-mono, monospace)', letterSpacing: '0.06em' }}
-                        autoFocus
-                        required
-                      />
+                    <div className="vs-form-field">
+                      <div className="vs-field-lbl-row">
+                        <label className="vs-field-lbl">Backup recovery code</label>
+                        <button
+                          type="button"
+                          className="vs-otp-switch-link"
+                          onClick={() => {
+                            setTfaDisableUseBackup(false);
+                            setTfaDisableCode('');
+                          }}
+                        >
+                          Use 6-digit code instead
+                        </button>
+                      </div>
+                      <p style={{ margin: '0 0 4px 0', fontSize: '0.75rem', color: 'var(--text-muted, #71717a)', lineHeight: 1.45 }}>
+                        Enter one of your single-use emergency backup codes to confirm disabling 2FA.
+                      </p>
+                      <div className="vs-modal-input-wrap">
+                        <span className="material-symbols-outlined vs-modal-input-icon">key</span>
+                        <input
+                          type="text"
+                          className="vs-modal-input"
+                          name="bbdrts-recovery-code"
+                          autoComplete="off"
+                          placeholder="XXXX-XXXX"
+                          value={tfaDisableCode}
+                          onChange={e => setTfaDisableCode(e.target.value.toUpperCase().trim().slice(0, 12))}
+                          style={{ fontFamily: 'var(--font-mono, monospace)', letterSpacing: '0.06em' }}
+                          autoFocus
+                          required
+                        />
+                      </div>
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 6px 0' }}>
+                    <div className="vs-modal-otp-stage">
+                      <p className="vs-modal-otp-title">Enter 6-Digit Authenticator Code</p>
+                      <p className="vs-modal-otp-desc">
+                        Open your authenticator app and enter the current 6-digit code to disable 2FA.
+                      </p>
                       <OtpPinBoxes
                         value={tfaDisableCode}
                         onChange={setTfaDisableCode}
                         autoFocus={true}
                       />
+                      <button
+                        type="button"
+                        className="vs-otp-switch-link"
+                        style={{ marginTop: '6px' }}
+                        onClick={() => {
+                          setTfaDisableUseBackup(true);
+                          setTfaDisableCode('');
+                        }}
+                      >
+                        Use a backup recovery code instead
+                      </button>
                     </div>
                   )}
                 </div>
 
-                <div className="forgot-action-row">
-                  <button
-                    type="button"
-                    className="forgot-cancel-btn"
-                    onClick={() => setTfaDisableStep(1)}
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-modern-primary"
-                    style={{ background: '#ef4444', borderColor: '#ef4444', color: '#ffffff' }}
-                    disabled={
-                      tfaSubmitting ||
-                      !tfaDisablePassword ||
-                      (tfaDisableUseBackup ? tfaDisableCode.trim().length < 6 : tfaDisableCode.replace(/\D/g, '').length !== 6)
-                    }
-                  >
-                    {tfaSubmitting ? (
-                      <>
-                        <span className="spinner-before"></span>
-                        <span>Disabling...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Disable 2FA</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>lock_open</span>
-                      </>
-                    )}
-                  </button>
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-done" />
+                      <span className="vs-modal-step-dot is-active" />
+                    </div>
+                    <span>Step 2 of 2</span>
+                  </div>
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-cancel"
+                      onClick={() => setTfaDisableStep(1)}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      className="vs-modal-btn-danger"
+                      disabled={
+                        tfaSubmitting ||
+                        !tfaDisablePassword ||
+                        (tfaDisableUseBackup ? tfaDisableCode.trim().length < 6 : tfaDisableCode.replace(/\D/g, '').length !== 6)
+                      }
+                    >
+                      {tfaSubmitting ? (
+                        <>
+                          <span className="spinner-before"></span>
+                          <span>Disabling...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Disable 2FA</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>lock_open</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </form>
             )}
@@ -4260,33 +4321,38 @@ export default function SettingsPanel({
           PASSWORD UPDATE 2FA VERIFICATION MODAL (DEDICATED STEP)
           ══════════════════════════════════════════════════════════════════ */}
       {showPasswordTfaModal && createPortal(
-        <div className="modal-backdrop-auth">
-          <div className="forgot-modal-card" style={{ maxWidth: '420px' }}>
-            <div className="forgot-modal-header">
-              <div className="forgot-header-icon">
-                <span className="material-symbols-outlined">verified_user</span>
-              </div>
-              <div className="forgot-header-text">
-                <h3>Verify Identity</h3>
-                <p>Enter your 6-digit authenticator code to save your new password</p>
+        <div
+          className="vs-modal-backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget && !savingPassword) setShowPasswordTfaModal(false); }}
+        >
+          <div className="vs-modal-card" style={{ maxWidth: '420px' }}>
+            <div className="vs-modal-head">
+              <div className="vs-modal-head-left">
+                <div className="vs-modal-icon">
+                  <span className="material-symbols-outlined">verified_user</span>
+                </div>
+                <div className="vs-modal-title-wrap">
+                  <h3 className="vs-modal-title">Verify Identity</h3>
+                  <p className="vs-modal-sub">Confirm your 6-digit code to save your new password</p>
+                </div>
               </div>
               <button
                 type="button"
-                className="forgot-close-btn"
+                className="vs-modal-close"
                 onClick={() => setShowPasswordTfaModal(false)}
                 title="Close"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
               </button>
             </div>
 
-            <form onSubmit={handleChangePassword} className="forgot-form-body">
-              <div className="input-group-modern">
-                <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>6-DIGIT AUTHENTICATOR CODE</label>
-                <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4, textAlign: 'center' }}>
-                  Open your authenticator app and enter the current 6-digit verification code.
-                </p>
-                <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 8px 0' }}>
+            <form onSubmit={handleChangePassword} className="vs-modal-form">
+              <div className="vs-modal-body">
+                <div className="vs-modal-otp-stage">
+                  <p className="vs-modal-otp-title">6-Digit Authenticator Code</p>
+                  <p className="vs-modal-otp-desc">
+                    Open your authenticator app and enter the current 6-digit verification code.
+                  </p>
                   <OtpPinBoxes
                     value={passwordTfaCode}
                     onChange={setPasswordTfaCode}
@@ -4301,31 +4367,33 @@ export default function SettingsPanel({
                 </div>
               </div>
 
-              <div className="forgot-action-row">
-                <button
-                  type="button"
-                  className="forgot-cancel-btn"
-                  onClick={() => setShowPasswordTfaModal(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-modern-primary"
-                  disabled={savingPassword || passwordTfaCode.replace(/\D/g, '').length !== 6}
-                >
-                  {savingPassword ? (
-                    <>
-                      <span className="spinner-before"></span>
-                      <span>Updating...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Verify &amp; Update</span>
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>check_circle</span>
-                    </>
-                  )}
-                </button>
+              <div className="vs-modal-foot is-end">
+                <div className="vs-modal-actions">
+                  <button
+                    type="button"
+                    className="vs-modal-btn-cancel"
+                    onClick={() => setShowPasswordTfaModal(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="vs-modal-btn-primary"
+                    disabled={savingPassword || passwordTfaCode.replace(/\D/g, '').length !== 6}
+                  >
+                    {savingPassword ? (
+                      <>
+                        <span className="spinner-before"></span>
+                        <span>Updating...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Verify &amp; Update</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>check</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -4334,88 +4402,99 @@ export default function SettingsPanel({
       )}
 
       {/* ══════════════════════════════════════════════════════════════════
-          REGENERATE 2FA BACKUP RECOVERY CODES MODAL
+          REGENERATE 2FA BACKUP RECOVERY CODES MODAL (2-STEP DIALOG)
           ══════════════════════════════════════════════════════════════════ */}
       {showRegenCodesModal && createPortal(
-        <div className="modal-backdrop-auth">
-          <div className="forgot-modal-card" style={{ maxWidth: '440px' }}>
-            <div className="forgot-modal-header">
-              <div className="forgot-header-icon">
-                <span className="material-symbols-outlined">key</span>
-              </div>
-              <div className="forgot-header-text">
-                <h3>Regenerate Recovery Codes</h3>
-                <p>
-                  {regenNewCodes.length > 0
-                    ? 'Save your 8 new single-use recovery codes'
-                    : `Step ${regenStep} of 2 · ${regenStep === 1 ? 'Confirm account password' : 'Verify authenticator code'}`}
-                </p>
+        <div
+          className="vs-modal-backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget && !regenSubmitting) setShowRegenCodesModal(false); }}
+        >
+          <div className="vs-modal-card" style={{ maxWidth: '440px' }}>
+            <div className="vs-modal-head">
+              <div className="vs-modal-head-left">
+                <div className={`vs-modal-icon ${regenNewCodes.length > 0 ? '' : 'is-warn'}`}>
+                  <span className="material-symbols-outlined">key</span>
+                </div>
+                <div className="vs-modal-title-wrap">
+                  <h3 className="vs-modal-title">Regenerate Recovery Codes</h3>
+                  <p className="vs-modal-sub">
+                    {regenNewCodes.length > 0
+                      ? 'Save your 8 new single-use recovery codes'
+                      : regenStep === 1
+                        ? 'Confirm your account password to continue'
+                        : 'Enter your 6-digit authenticator code'}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                className="forgot-close-btn"
+                className="vs-modal-close"
                 onClick={() => setShowRegenCodesModal(false)}
                 title="Close"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
               </button>
             </div>
 
             {regenNewCodes.length > 0 ? (
-              <div className="forgot-form-body">
-                <div className="input-group-modern">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <label style={{ margin: 0 }}>NEW SINGLE-USE BACKUP CODES</label>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadBackupCodesTxt(regenNewCodes)}
-                        style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: 0 }}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>download</span>
-                        <span>Download .txt</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(regenNewCodes.join('\n'));
-                          setCopiedRegenCodes(true);
-                          setTimeout(() => setCopiedRegenCodes(false), 2000);
-                        }}
-                        style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: 0 }}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                          {copiedRegenCodes ? 'check' : 'content_copy'}
-                        </span>
-                        <span>{copiedRegenCodes ? 'Copied' : 'Copy All'}</span>
-                      </button>
+              <div className="vs-modal-form">
+                <div className="vs-modal-body">
+                  <div className="vs-form-field">
+                    <div className="vs-field-lbl-row">
+                      <label className="vs-field-lbl">New Single-Use Recovery Codes</label>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+                        <button
+                          type="button"
+                          className="vs-modal-inline-action"
+                          onClick={() => handleDownloadBackupCodesTxt(regenNewCodes)}
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>download</span>
+                          <span>Download .txt</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="vs-modal-inline-action"
+                          onClick={() => {
+                            navigator.clipboard.writeText(regenNewCodes.join('\n'));
+                            setCopiedRegenCodes(true);
+                            setTimeout(() => setCopiedRegenCodes(false), 2000);
+                          }}
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
+                            {copiedRegenCodes ? 'check' : 'content_copy'}
+                          </span>
+                          <span>{copiedRegenCodes ? 'Copied' : 'Copy All'}</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <p style={{ margin: '0 0 8px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4 }}>
-                    Save these 8 codes offline now. All previous unused recovery codes have been permanently invalidated.
-                  </p>
-                  <div className="security-backup-grid">
-                    {regenNewCodes.map((code, idx) => (
-                      <div key={idx} className="security-backup-pill">{code}</div>
-                    ))}
+                    <p style={{ margin: '0 0 4px 0', fontSize: '0.75rem', color: 'var(--text-muted, #71717a)', lineHeight: 1.45 }}>
+                      Save these 8 codes offline now. All previous unused recovery codes have been permanently invalidated.
+                    </p>
+                    <div className="security-backup-grid">
+                      {regenNewCodes.map((code, idx) => (
+                        <div key={idx} className="security-backup-pill">{code}</div>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                <div className="forgot-action-row" style={{ gridTemplateColumns: '1fr', marginTop: '14px' }}>
-                  <button
-                    type="button"
-                    className="btn-modern-primary"
-                    onClick={() => {
-                      setShowRegenCodesModal(false);
-                      setRegenNewCodes([]);
-                      setRegenPassword('');
-                      setRegenTfaCode('');
-                      setRegenStep(1);
-                    }}
-                  >
-                    <span>I Have Saved My Codes</span>
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>check</span>
-                  </button>
+                <div className="vs-modal-foot is-end">
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-primary"
+                      onClick={() => {
+                        setShowRegenCodesModal(false);
+                        setRegenNewCodes([]);
+                        setRegenPassword('');
+                        setRegenTfaCode('');
+                        setRegenStep(1);
+                      }}
+                    >
+                      <span>I Have Saved My Codes</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>check</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : regenStep === 1 ? (
@@ -4426,54 +4505,66 @@ export default function SettingsPanel({
                   setRegenTfaCode('');
                   setRegenStep(2);
                 }}
-                className="forgot-form-body"
+                className="vs-modal-form"
               >
-                <div className="forgot-info-alert">
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#f59e0b' }}>warning</span>
-                  <span>Generating a new set will immediately invalidate any remaining unused recovery codes.</span>
-                </div>
+                <div className="vs-modal-body">
+                  <div className="vs-modal-callout is-warn">
+                    <span className="material-symbols-outlined">warning</span>
+                    <span>Generating a new set will immediately invalidate any remaining unused recovery codes.</span>
+                  </div>
 
-                <div className="input-group-modern">
-                  <label>CURRENT PASSWORD</label>
-                  <div className="input-container">
-                    <span className="material-symbols-outlined input-icon">lock</span>
-                    <input
-                      type="password"
-                      placeholder="Enter current password"
-                      value={regenPassword}
-                      onChange={(e) => setRegenPassword(e.target.value)}
-                      required
-                      autoFocus
-                    />
+                  <div className="vs-form-field">
+                    <label className="vs-field-lbl">Current password</label>
+                    <div className="vs-modal-input-wrap">
+                      <span className="material-symbols-outlined vs-modal-input-icon">lock</span>
+                      <input
+                        type="password"
+                        className="vs-modal-input"
+                        placeholder="Enter current password"
+                        value={regenPassword}
+                        onChange={(e) => setRegenPassword(e.target.value)}
+                        required
+                        autoFocus
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="forgot-action-row">
-                  <button
-                    type="button"
-                    className="forgot-cancel-btn"
-                    onClick={() => setShowRegenCodesModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-modern-primary"
-                    disabled={!regenPassword}
-                  >
-                    <span>Next: Verify 2FA</span>
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
-                  </button>
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-active" />
+                      <span className="vs-modal-step-dot" />
+                    </div>
+                    <span>Step 1 of 2</span>
+                  </div>
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-cancel"
+                      onClick={() => setShowRegenCodesModal(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="vs-modal-btn-primary"
+                      disabled={!regenPassword}
+                    >
+                      <span>Continue</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
+                    </button>
+                  </div>
                 </div>
               </form>
             ) : (
-              <form onSubmit={handleRegenerateBackupCodes} className="forgot-form-body">
-                <div className="input-group-modern">
-                  <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>6-DIGIT AUTHENTICATOR CODE</label>
-                  <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4, textAlign: 'center' }}>
-                    Enter the 6-digit code from your authenticator app to issue 8 fresh recovery codes.
-                  </p>
-                  <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 8px 0' }}>
+              <form onSubmit={handleRegenerateBackupCodes} className="vs-modal-form">
+                <div className="vs-modal-body">
+                  <div className="vs-modal-otp-stage">
+                    <p className="vs-modal-otp-title">6-Digit Authenticator Code</p>
+                    <p className="vs-modal-otp-desc">
+                      Enter the 6-digit code from your authenticator app to issue 8 fresh recovery codes.
+                    </p>
                     <OtpPinBoxes
                       value={regenTfaCode}
                       onChange={setRegenTfaCode}
@@ -4482,31 +4573,40 @@ export default function SettingsPanel({
                   </div>
                 </div>
 
-                <div className="forgot-action-row">
-                  <button
-                    type="button"
-                    className="forgot-cancel-btn"
-                    onClick={() => setRegenStep(1)}
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-modern-primary"
-                    disabled={regenSubmitting || !regenPassword || regenTfaCode.length !== 6}
-                  >
-                    {regenSubmitting ? (
-                      <>
-                        <span className="spinner-before"></span>
-                        <span>Generating...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Generate 8 New Codes</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>autorenew</span>
-                      </>
-                    )}
-                  </button>
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-done" />
+                      <span className="vs-modal-step-dot is-active" />
+                    </div>
+                    <span>Step 2 of 2</span>
+                  </div>
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-cancel"
+                      onClick={() => setRegenStep(1)}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      className="vs-modal-btn-primary"
+                      disabled={regenSubmitting || !regenPassword || regenTfaCode.length !== 6}
+                    >
+                      {regenSubmitting ? (
+                        <>
+                          <span className="spinner-before"></span>
+                          <span>Generating...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Generate Codes</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>autorenew</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </form>
             )}
@@ -4516,51 +4616,59 @@ export default function SettingsPanel({
       )}
 
       {/* ══════════════════════════════════════════════════════════════════
-          FEATURE 7: CHANGE ACCOUNT EMAIL ADDRESS MODAL
-          Matching the Log In with Email Code Layout & Visual Tokens
+          CHANGE ACCOUNT EMAIL ADDRESS MODAL (2-STEP WHEN 2FA ACTIVE)
           ══════════════════════════════════════════════════════════════════ */}
       {showEmailChangeModal && createPortal(
-        <div className="modal-backdrop-auth">
-          <div className="forgot-modal-card" style={{ maxWidth: '430px' }}>
-            <div className="forgot-modal-header">
-              <div className="forgot-header-icon">
-                <span className="material-symbols-outlined">mark_email_read</span>
-              </div>
-              <div className="forgot-header-text">
-                <h3>Change Account Email Address</h3>
-                <p>
-                  {emailChangeSuccess
-                    ? 'Verification link dispatched'
-                    : tfaStatus.enabled
-                      ? `Step ${emailChangeStep} of 2 · ${emailChangeStep === 1 ? 'Enter new email & password' : 'Verify authenticator code'}`
-                      : 'Update your primary login email with dual verification'}
-                </p>
+        <div
+          className="vs-modal-backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget && !emailChangeSubmitting) setShowEmailChangeModal(false); }}
+        >
+          <div className="vs-modal-card" style={{ maxWidth: '440px' }}>
+            <div className="vs-modal-head">
+              <div className="vs-modal-head-left">
+                <div className="vs-modal-icon">
+                  <span className="material-symbols-outlined">mark_email_read</span>
+                </div>
+                <div className="vs-modal-title-wrap">
+                  <h3 className="vs-modal-title">Change Account Email</h3>
+                  <p className="vs-modal-sub">
+                    {emailChangeSuccess
+                      ? 'Verification link dispatched to your inbox'
+                      : tfaStatus.enabled
+                        ? (emailChangeStep === 1 ? 'Enter your new email address and password' : 'Confirm with your 6-digit authenticator code')
+                        : 'Update your primary sign-in email with dual verification'}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                className="forgot-close-btn"
+                className="vs-modal-close"
                 onClick={() => setShowEmailChangeModal(false)}
                 title="Close"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
               </button>
             </div>
 
             {emailChangeSuccess ? (
-              <div className="forgot-form-body">
-                <div className="forgot-info-alert">
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#22c55e' }}>verified</span>
-                  <span>Confirmation link sent to <strong>{newEmailInput}</strong>. Please check your inbox and click the link within 60 minutes to finalize your email change.</span>
+              <div className="vs-modal-form">
+                <div className="vs-modal-body">
+                  <div className="vs-modal-callout is-accent">
+                    <span className="material-symbols-outlined">verified</span>
+                    <span>Confirmation link sent to <strong>{newEmailInput}</strong>. Check your inbox and click the link within 60 minutes to finalize your email change.</span>
+                  </div>
                 </div>
-                <div className="forgot-action-row" style={{ gridTemplateColumns: '1fr' }}>
-                  <button
-                    type="button"
-                    className="btn-modern-primary"
-                    onClick={() => setShowEmailChangeModal(false)}
-                  >
-                    <span>Done</span>
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>check</span>
-                  </button>
+                <div className="vs-modal-foot is-end">
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-primary"
+                      onClick={() => setShowEmailChangeModal(false)}
+                    >
+                      <span>Done</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>check</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (!tfaStatus.enabled || emailChangeStep === 1) ? (
@@ -4579,82 +4687,97 @@ export default function SettingsPanel({
                     handleRequestEmailChange(e);
                   }
                 }}
-                className="forgot-form-body"
+                className="vs-modal-form"
               >
-                <div className="forgot-info-alert">
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#22c55e' }}>verified</span>
-                  <span>A verification link valid for 60 minutes will be sent to your new email. Your current address (<strong>{currentUser?.email}</strong>) will also receive an emergency alert with an immediate cancel button.</span>
-                </div>
+                <div className="vs-modal-body">
+                  <div className="vs-modal-callout is-accent">
+                    <span className="material-symbols-outlined">verified</span>
+                    <span>A 60-minute verification link will be sent to your new email. Your current address (<strong>{currentUser?.email}</strong>) will also receive an alert with an immediate cancel link.</span>
+                  </div>
 
-                <div className="input-group-modern">
-                  <label>NEW EMAIL ADDRESS</label>
-                  <div className="input-container">
-                    <span className="material-symbols-outlined input-icon">mail</span>
-                    <input
-                      type="email"
-                      placeholder="name@example.com"
-                      value={newEmailInput}
-                      onChange={e => setNewEmailInput(e.target.value)}
-                      required
-                      autoFocus
-                    />
+                  <div className="vs-form-field">
+                    <label className="vs-field-lbl">New email address</label>
+                    <div className="vs-modal-input-wrap">
+                      <span className="material-symbols-outlined vs-modal-input-icon">mail</span>
+                      <input
+                        type="email"
+                        className="vs-modal-input"
+                        placeholder="name@example.com"
+                        value={newEmailInput}
+                        onChange={e => setNewEmailInput(e.target.value)}
+                        required
+                        autoFocus
+                      />
+                    </div>
+                  </div>
+
+                  <div className="vs-form-field">
+                    <label className="vs-field-lbl">Current password</label>
+                    <div className="vs-modal-input-wrap">
+                      <span className="material-symbols-outlined vs-modal-input-icon">lock</span>
+                      <input
+                        type="password"
+                        className="vs-modal-input"
+                        placeholder="Enter current password"
+                        value={emailChangePassword}
+                        onChange={e => setEmailChangePassword(e.target.value)}
+                        required
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="input-group-modern">
-                  <label>CURRENT PASSWORD (FOR SECURITY VERIFICATION)</label>
-                  <div className="input-container">
-                    <span className="material-symbols-outlined input-icon">lock</span>
-                    <input
-                      type="password"
-                      placeholder="Enter current password"
-                      value={emailChangePassword}
-                      onChange={e => setEmailChangePassword(e.target.value)}
-                      required
-                    />
+                <div className={`vs-modal-foot ${tfaStatus.enabled ? '' : 'is-end'}`}>
+                  {tfaStatus.enabled && (
+                    <div className="vs-modal-steps">
+                      <div className="vs-modal-step-dots">
+                        <span className="vs-modal-step-dot is-active" />
+                        <span className="vs-modal-step-dot" />
+                      </div>
+                      <span>Step 1 of 2</span>
+                    </div>
+                  )}
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-cancel"
+                      onClick={() => setShowEmailChangeModal(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="vs-modal-btn-primary"
+                      disabled={emailChangeSubmitting || !newEmailInput || !emailChangePassword}
+                    >
+                      {tfaStatus.enabled ? (
+                        <>
+                          <span>Continue</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
+                        </>
+                      ) : emailChangeSubmitting ? (
+                        <>
+                          <span className="spinner-before"></span>
+                          <span>Sending...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Send Verification Link</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>send</span>
+                        </>
+                      )}
+                    </button>
                   </div>
-                </div>
-
-                <div className="forgot-action-row">
-                  <button
-                    type="button"
-                    className="forgot-cancel-btn"
-                    onClick={() => setShowEmailChangeModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-modern-primary"
-                    disabled={emailChangeSubmitting || !newEmailInput || !emailChangePassword}
-                  >
-                    {tfaStatus.enabled ? (
-                      <>
-                        <span>Next: Verify 2FA</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
-                      </>
-                    ) : emailChangeSubmitting ? (
-                      <>
-                        <span className="spinner-before"></span>
-                        <span>Sending Link...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Send Verification Link</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>send</span>
-                      </>
-                    )}
-                  </button>
                 </div>
               </form>
             ) : (
-              <form onSubmit={handleRequestEmailChange} className="forgot-form-body">
-                <div className="input-group-modern">
-                  <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>6-DIGIT AUTHENTICATOR CODE</label>
-                  <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4, textAlign: 'center' }}>
-                    Confirm the change to <strong>{newEmailInput}</strong> with your 6-digit authenticator code.
-                  </p>
-                  <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 8px 0' }}>
+              <form onSubmit={handleRequestEmailChange} className="vs-modal-form">
+                <div className="vs-modal-body">
+                  <div className="vs-modal-otp-stage">
+                    <p className="vs-modal-otp-title">6-Digit Authenticator Code</p>
+                    <p className="vs-modal-otp-desc">
+                      Confirm updating your login email to <strong>{newEmailInput}</strong> with your 6-digit authenticator code.
+                    </p>
                     <OtpPinBoxes
                       value={emailChangeTfaCode}
                       onChange={setEmailChangeTfaCode}
@@ -4663,31 +4786,40 @@ export default function SettingsPanel({
                   </div>
                 </div>
 
-                <div className="forgot-action-row">
-                  <button
-                    type="button"
-                    className="forgot-cancel-btn"
-                    onClick={() => setEmailChangeStep(1)}
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-modern-primary"
-                    disabled={emailChangeSubmitting || emailChangeTfaCode.length < 6}
-                  >
-                    {emailChangeSubmitting ? (
-                      <>
-                        <span className="spinner-before"></span>
-                        <span>Sending Link...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Send Verification Link</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>send</span>
-                      </>
-                    )}
-                  </button>
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-done" />
+                      <span className="vs-modal-step-dot is-active" />
+                    </div>
+                    <span>Step 2 of 2</span>
+                  </div>
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-cancel"
+                      onClick={() => setEmailChangeStep(1)}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      className="vs-modal-btn-primary"
+                      disabled={emailChangeSubmitting || emailChangeTfaCode.length < 6}
+                    >
+                      {emailChangeSubmitting ? (
+                        <>
+                          <span className="spinner-before"></span>
+                          <span>Sending...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Send Link</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>send</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </form>
             )}
@@ -4697,90 +4829,104 @@ export default function SettingsPanel({
       )}
 
       {/* ══════════════════════════════════════════════════════════════════
-          FEATURE: MULTI-STEP ACCOUNT DELETION MODAL (30-DAY GRACE PERIOD)
+          MULTI-STEP ACCOUNT DELETION MODAL (30-DAY GRACE PERIOD)
           ══════════════════════════════════════════════════════════════════ */}
       {showDeleteAccountModal && createPortal(
-        <div className="modal-backdrop-auth">
-          <div className="forgot-modal-card" style={{ maxWidth: '440px' }}>
-            <div className="forgot-modal-header">
-              <div className="forgot-header-icon" style={{ background: 'rgba(239, 68, 68, 0.1)', borderColor: 'rgba(239, 68, 68, 0.25)', color: '#ef4444' }}>
-                <span className="material-symbols-outlined">person_remove</span>
-              </div>
-              <div className="forgot-header-text">
-                <h3>Request Account Deletion</h3>
-                <p>Step {deleteWizardStep} of {tfaStatus.enabled ? 3 : 2} · 30-Day Grace Period Safeguard</p>
+        <div
+          className="vs-modal-backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget && !deleteSubmitting) setShowDeleteAccountModal(false); }}
+        >
+          <div className="vs-modal-card" style={{ maxWidth: '450px' }}>
+            <div className="vs-modal-head">
+              <div className="vs-modal-head-left">
+                <div className="vs-modal-icon is-danger">
+                  <span className="material-symbols-outlined">person_remove</span>
+                </div>
+                <div className="vs-modal-title-wrap">
+                  <h3 className="vs-modal-title">Request Account Deletion</h3>
+                  <p className="vs-modal-sub">
+                    {deleteWizardStep === 1
+                      ? '30-day grace period safeguard & audit policy'
+                      : deleteWizardStep === 2
+                        ? 'Confirm phrase and account password'
+                        : 'Verify with your 6-digit authenticator code'}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                className="forgot-close-btn"
+                className="vs-modal-close"
                 onClick={() => setShowDeleteAccountModal(false)}
                 title="Close"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
               </button>
             </div>
 
             {deleteWizardStep === 1 ? (
-              <div className="forgot-form-body">
-                <div className="forgot-info-alert" style={{ background: 'rgba(239, 68, 68, 0.08)', borderColor: 'rgba(239, 68, 68, 0.25)', color: '#fca5a5' }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#ef4444' }}>warning</span>
-                  <div>
-                    <strong style={{ color: '#ffffff', display: 'block', marginBottom: '4px' }}>Mandatory 30-Day Grace Period</strong>
-                    Your account will enter a 30-day scheduled closure. During this time, your account is inactive, but you can cancel the deletion and restore all access anytime by simply logging back in.
+              <div className="vs-modal-form">
+                <div className="vs-modal-body">
+                  <div className="vs-modal-callout is-danger">
+                    <span className="material-symbols-outlined">warning</span>
+                    <div>
+                      <strong style={{ display: 'block', marginBottom: '2px' }}>Mandatory 30-Day Grace Period</strong>
+                      Your account will enter a 30-day scheduled closure. You can cancel deletion and restore full access anytime during this period by signing back in.
+                    </div>
+                  </div>
+
+                  <div className="vs-modal-callout is-accent">
+                    <span className="material-symbols-outlined">verified</span>
+                    <div>
+                      <strong style={{ display: 'block', marginBottom: '2px' }}>Compliance &amp; Audit Retention (RA 10173)</strong>
+                      Historical donations, relief disbursements, and blockchain verification proofs remain preserved in immutable audit archives.
+                    </div>
+                  </div>
+
+                  <div className="vs-form-field">
+                    <label className="vs-field-lbl">Reason for closure (optional)</label>
+                    <div className="vs-modal-input-wrap">
+                      <span className="material-symbols-outlined vs-modal-input-icon">help_outline</span>
+                      <select
+                        className="vs-modal-select"
+                        value={deleteReason}
+                        onChange={e => setDeleteReason(e.target.value)}
+                      >
+                        <option value="Personal reasons / switching email">Personal reasons / switching email</option>
+                        <option value="No longer actively donating or requesting relief">No longer actively donating or requesting relief</option>
+                        <option value="Privacy or data retention preferences">Privacy or data retention preferences</option>
+                        <option value="Created duplicate test account">Created duplicate test account</option>
+                        <option value="Other administrative reason">Other administrative reason</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
-                <div className="forgot-info-alert" style={{ marginTop: '8px' }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#22c55e' }}>verified</span>
-                  <div>
-                    <strong style={{ color: '#ffffff', display: 'block', marginBottom: '2px' }}>Compliance &amp; Audit Retention (RA 10173)</strong>
-                    Under Philippine statutory laws and Data Privacy regulations, historical financial transactions, relief disbursements, and blockchain verification proofs remain permanently preserved in administrative audit archives.
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-active" />
+                      <span className="vs-modal-step-dot" />
+                      {tfaStatus.enabled && <span className="vs-modal-step-dot" />}
+                    </div>
+                    <span>Step 1 of {tfaStatus.enabled ? 3 : 2}</span>
                   </div>
-                </div>
-
-                <div className="input-group-modern" style={{ marginTop: '12px' }}>
-                  <label>PRIMARY REASON FOR CLOSURE (OPTIONAL)</label>
-                  <div className="input-container">
-                    <span className="material-symbols-outlined input-icon">help_outline</span>
-                    <select
-                      value={deleteReason}
-                      onChange={e => setDeleteReason(e.target.value)}
-                      style={{
-                        width: '100%',
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'inherit',
-                        fontSize: '0.85rem',
-                        outline: 'none',
-                        padding: '10px 12px 10px 38px',
-                        cursor: 'pointer'
-                      }}
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-cancel"
+                      onClick={() => setShowDeleteAccountModal(false)}
                     >
-                      <option value="Personal reasons / switching email" style={{ background: '#18181b', color: '#ffffff' }}>Personal reasons / switching email</option>
-                      <option value="No longer actively donating or requesting relief" style={{ background: '#18181b', color: '#ffffff' }}>No longer actively donating or requesting relief</option>
-                      <option value="Privacy or data retention preferences" style={{ background: '#18181b', color: '#ffffff' }}>Privacy or data retention preferences</option>
-                      <option value="Created duplicate test account" style={{ background: '#18181b', color: '#ffffff' }}>Created duplicate test account</option>
-                      <option value="Other administrative reason" style={{ background: '#18181b', color: '#ffffff' }}>Other administrative reason</option>
-                    </select>
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="vs-modal-btn-danger"
+                      onClick={() => setDeleteWizardStep(2)}
+                    >
+                      <span>Continue</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
+                    </button>
                   </div>
-                </div>
-
-                <div className="forgot-action-row" style={{ marginTop: '18px' }}>
-                  <button
-                    type="button"
-                    className="forgot-cancel-btn"
-                    onClick={() => setShowDeleteAccountModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-modern-danger"
-                    onClick={() => setDeleteWizardStep(2)}
-                  >
-                    <span>Next: Verify Identity</span>
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
-                  </button>
                 </div>
               </div>
             ) : deleteWizardStep === 2 ? (
@@ -4795,83 +4941,97 @@ export default function SettingsPanel({
                     handleRequestAccountDeletion(e);
                   }
                 }}
-                className="forgot-form-body"
+                className="vs-modal-form"
               >
-                <div className="forgot-info-alert" style={{ background: 'rgba(239, 68, 68, 0.08)', borderColor: 'rgba(239, 68, 68, 0.25)', color: '#fca5a5' }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#ef4444' }}>lock</span>
-                  <span>To prevent accidental closure, confirm your identity and type <strong>DELETE MY ACCOUNT</strong> below.</span>
-                </div>
+                <div className="vs-modal-body">
+                  <div className="vs-modal-callout is-danger">
+                    <span className="material-symbols-outlined">lock</span>
+                    <span>To prevent accidental closure, type <strong>DELETE MY ACCOUNT</strong> and enter your current password below.</span>
+                  </div>
 
-                <div className="input-group-modern" style={{ marginTop: '10px' }}>
-                  <label>CONFIRMATION PHRASE (TYPE EXACTLY)</label>
-                  <div className="input-container">
-                    <span className="material-symbols-outlined input-icon">edit_note</span>
-                    <input
-                      type="text"
-                      placeholder="DELETE MY ACCOUNT"
-                      value={deleteConfirmationPhrase}
-                      onChange={e => setDeleteConfirmationPhrase(e.target.value)}
-                      required
-                      autoFocus
-                      style={{ fontFamily: 'var(--font-mono, monospace)', letterSpacing: '0.04em' }}
-                    />
+                  <div className="vs-form-field">
+                    <label className="vs-field-lbl">Confirmation phrase</label>
+                    <div className="vs-modal-input-wrap">
+                      <span className="material-symbols-outlined vs-modal-input-icon">edit_note</span>
+                      <input
+                        type="text"
+                        className="vs-modal-input"
+                        placeholder="DELETE MY ACCOUNT"
+                        value={deleteConfirmationPhrase}
+                        onChange={e => setDeleteConfirmationPhrase(e.target.value)}
+                        required
+                        autoFocus
+                        style={{ fontFamily: 'var(--font-mono, monospace)', letterSpacing: '0.04em' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="vs-form-field">
+                    <label className="vs-field-lbl">Current password</label>
+                    <div className="vs-modal-input-wrap">
+                      <span className="material-symbols-outlined vs-modal-input-icon">lock</span>
+                      <input
+                        type="password"
+                        className="vs-modal-input"
+                        placeholder="Enter current password"
+                        value={deletePassword}
+                        onChange={e => setDeletePassword(e.target.value)}
+                        required
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="input-group-modern">
-                  <label>CURRENT ACCOUNT PASSWORD</label>
-                  <div className="input-container">
-                    <span className="material-symbols-outlined input-icon">lock</span>
-                    <input
-                      type="password"
-                      placeholder="Enter current password"
-                      value={deletePassword}
-                      onChange={e => setDeletePassword(e.target.value)}
-                      required
-                    />
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-done" />
+                      <span className="vs-modal-step-dot is-active" />
+                      {tfaStatus.enabled && <span className="vs-modal-step-dot" />}
+                    </div>
+                    <span>Step 2 of {tfaStatus.enabled ? 3 : 2}</span>
                   </div>
-                </div>
-
-                <div className="forgot-action-row" style={{ marginTop: '18px' }}>
-                  <button
-                    type="button"
-                    className="forgot-cancel-btn"
-                    onClick={() => setDeleteWizardStep(1)}
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-modern-danger"
-                    disabled={deleteSubmitting || deleteConfirmationPhrase.trim() !== 'DELETE MY ACCOUNT' || !deletePassword}
-                  >
-                    {tfaStatus.enabled ? (
-                      <>
-                        <span>Next: Verify 2FA</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
-                      </>
-                    ) : deleteSubmitting ? (
-                      <>
-                        <span className="spinner-before"></span>
-                        <span>Scheduling...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Schedule Deletion (30 Days)</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>person_remove</span>
-                      </>
-                    )}
-                  </button>
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-cancel"
+                      onClick={() => setDeleteWizardStep(1)}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      className="vs-modal-btn-danger"
+                      disabled={deleteSubmitting || deleteConfirmationPhrase.trim() !== 'DELETE MY ACCOUNT' || !deletePassword}
+                    >
+                      {tfaStatus.enabled ? (
+                        <>
+                          <span>Continue</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
+                        </>
+                      ) : deleteSubmitting ? (
+                        <>
+                          <span className="spinner-before"></span>
+                          <span>Scheduling...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Schedule Deletion</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>person_remove</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </form>
             ) : (
-              <form onSubmit={handleRequestAccountDeletion} className="forgot-form-body">
-                <div className="input-group-modern">
-                  <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>6-DIGIT AUTHENTICATOR CODE</label>
-                  <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4, textAlign: 'center' }}>
-                    Enter the 6-digit code from your authenticator app to confirm scheduling account deletion.
-                  </p>
-                  <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 10px 0' }}>
+              <form onSubmit={handleRequestAccountDeletion} className="vs-modal-form">
+                <div className="vs-modal-body">
+                  <div className="vs-modal-otp-stage">
+                    <p className="vs-modal-otp-title">6-Digit Authenticator Code</p>
+                    <p className="vs-modal-otp-desc">
+                      Enter the 6-digit code from your authenticator app to confirm scheduling account deletion.
+                    </p>
                     <OtpPinBoxes
                       value={delete2faCode}
                       onChange={setDelete2faCode}
@@ -4880,31 +5040,41 @@ export default function SettingsPanel({
                   </div>
                 </div>
 
-                <div className="forgot-action-row" style={{ marginTop: '18px' }}>
-                  <button
-                    type="button"
-                    className="forgot-cancel-btn"
-                    onClick={() => setDeleteWizardStep(2)}
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-modern-danger"
-                    disabled={deleteSubmitting || delete2faCode.length < 6}
-                  >
-                    {deleteSubmitting ? (
-                      <>
-                        <span className="spinner-before"></span>
-                        <span>Scheduling...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Schedule Deletion (30 Days)</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>person_remove</span>
-                      </>
-                    )}
-                  </button>
+                <div className="vs-modal-foot">
+                  <div className="vs-modal-steps">
+                    <div className="vs-modal-step-dots">
+                      <span className="vs-modal-step-dot is-done" />
+                      <span className="vs-modal-step-dot is-done" />
+                      <span className="vs-modal-step-dot is-active" />
+                    </div>
+                    <span>Step 3 of 3</span>
+                  </div>
+                  <div className="vs-modal-actions">
+                    <button
+                      type="button"
+                      className="vs-modal-btn-cancel"
+                      onClick={() => setDeleteWizardStep(2)}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      className="vs-modal-btn-danger"
+                      disabled={deleteSubmitting || delete2faCode.length < 6}
+                    >
+                      {deleteSubmitting ? (
+                        <>
+                          <span className="spinner-before"></span>
+                          <span>Scheduling...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Schedule Deletion</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>person_remove</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </form>
             )}
