@@ -2559,13 +2559,13 @@ function DisasterRadarHeatmapInner({
       rainCurrentMaskRef.current = new Float32Array(RAIN_FIELD_W * RAIN_FIELD_H);
     }
 
-    // Pool of lightweight normalized-viewport raindrop streaks with deterministic rank for intensity-scaled density
-    const RAIN_STREAK_COUNT = reducedMotion ? 0 : 460;
+    // Pool of lightweight normalized-viewport rain droplets with deterministic rank for intensity-scaled count
+    const RAIN_STREAK_COUNT = reducedMotion ? 0 : 900;
     const rainStreaks = Array.from({ length: RAIN_STREAK_COUNT }, (_, idx) => ({
       x: Math.random(),
       y: Math.random(),
-      speed: 0.22 + Math.random() * 0.18,
-      len: 0.75 + Math.random() * 0.55,
+      speed: 0.22 + Math.random() * 0.16,
+      len: 0.7 + Math.random() * 0.45,
       rank: (idx + 0.5) / Math.max(1, RAIN_STREAK_COUNT)
     }));
 
@@ -2649,13 +2649,14 @@ function DisasterRadarHeatmapInner({
 
         if (mm < 0.055) continue;
 
-        // Smooth intensity-gated density: ~20% in light blue drizzle up to 100% in intense storm cores (capped tastefully)
-        const densityCap = Math.min(1, 0.18 + Math.pow(Math.min(mm, 3.6) / 3.6, 0.72) * 0.82);
+        // Intensity scales droplet COUNT (not length): ~9% in light drizzle -> ~35% moderate -> ~70% heavy -> 100% intense core
+        const densityCap = Math.min(1, 0.08 + Math.pow(Math.min(mm, 3.2) / 3.2, 0.85) * 0.92);
         if (p.rank > densityCap) continue;
 
         const sx = p.x * w;
         const sy = p.y * h;
-        const dropLen = (4.8 + inten * 10.5) * p.len;
+        // Keep raindrops uniformly short & crisp across all intensities (~4.5px to 6.5px)
+        const dropLen = 4.2 + p.len * 2.1;
         const dx = -dropLen * slantRatio;
         const dy = dropLen;
 
