@@ -6438,14 +6438,17 @@ function DisasterRadarHeatmapInner({
                 onClick={(e) => e.stopPropagation()}
                 onDoubleClick={(e) => e.stopPropagation()}
               >
-                {/* Popover 1: Severity Scale */}
+                {/* Popover 1: Map Legend & Province Campaign Density Filter */}
                 {isLegendExpanded && (
-                  <div className="radar-dock-popover is-severity" role="dialog" aria-label="Severity scale">
-                    <div className="popover-header">
-                      <span className="popover-title">SEVERITY SCALE</span>
+                  <div className="radar-dock-popover is-severity" role="dialog" aria-label="Map legend and campaign density filter">
+                    <div className="popover-header is-legend-head">
+                      <div className="popover-head-copy">
+                        <span className="popover-title">CAMPAIGN DENSITY</span>
+                        <span className="popover-subtitle">Province shading by active relief causes</span>
+                      </div>
                       {focusedTier !== null && (
                         <button type="button" className="popover-clear-btn" onClick={() => setFocusedTier(null)}>
-                          Reset Filter
+                          Reset
                         </button>
                       )}
                     </div>
@@ -6457,17 +6460,45 @@ function DisasterRadarHeatmapInner({
                         return (
                           <div
                             key={lvl}
-                            className={`popover-tier-row ${isFocused ? 'is-active' : ''}`}
+                            className={`popover-tier-row ${isFocused ? 'is-active' : ''}${count === 0 && !isFocused ? ' is-empty' : ''}`}
                             onClick={() => setFocusedTier(focusedTier === lvl ? null : lvl)}
+                            title={`Filter provinces with ${t.rangeTag.toLowerCase()}`}
                           >
                             <span className="popover-tier-dot" style={{ backgroundColor: t.color }}></span>
                             <span className="popover-tier-lvl">L{lvl}</span>
-                            <span className="popover-tier-label">{t.label}</span>
-                            <span className="popover-tier-count">{count > 0 ? `${count} ${count === 1 ? 'province' : 'provinces'}` : '0'}</span>
+                            <span className="popover-tier-label">{t.rangeTag}</span>
+                            <span className="popover-tier-count">
+                              {count > 0 ? `${count} ${count === 1 ? 'province' : 'provinces'}` : '0'}
+                            </span>
                           </div>
                         );
                       })}
                     </div>
+                    <div className="popover-legend-hint">Click a tier to filter provinces on the map</div>
+
+                    {showWeatherRadar && (
+                      <div className="popover-hazard-scale">
+                        <div className="popover-scale-title">RAIN INTENSITY (MM/H)</div>
+                        <div className="popover-scale-bar is-rain" />
+                        <div className="popover-scale-ticks">
+                          <span>Light 0.1</span>
+                          <span>Mod 1.5</span>
+                          <span>Heavy 4.0+</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {showWindFlow && (
+                      <div className="popover-hazard-scale">
+                        <div className="popover-scale-title">WIND SPEED (KM/H)</div>
+                        <div className="popover-scale-bar is-wind" />
+                        <div className="popover-scale-ticks">
+                          <span>Breeze 10</span>
+                          <span>Strong 30</span>
+                          <span>Gale 50+</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -6802,7 +6833,7 @@ function DisasterRadarHeatmapInner({
                           return next;
                         });
                       }}
-                      title="Severity Scale Filter"
+                      title="Map Legend & Province Campaign Density Filter"
                       aria-expanded={isLegendExpanded}
                     >
                       <span className="radar-dock-severity-bar" aria-hidden="true">
@@ -6813,7 +6844,7 @@ function DisasterRadarHeatmapInner({
                         <span style={{ backgroundColor: DOPPLER_TIERS[5].color }} />
                         <span style={{ backgroundColor: DOPPLER_TIERS[6].color }} />
                       </span>
-                      <span className="radar-dock-seg-label">{focusedTier !== null ? `L${focusedTier}` : 'L1–L6'}</span>
+                      <span className="radar-dock-seg-label">{focusedTier !== null ? `L${focusedTier}` : 'Legend'}</span>
                       <span className="material-symbols-outlined radar-dock-chevron">
                         {isLegendExpanded ? 'expand_more' : 'expand_less'}
                       </span>
