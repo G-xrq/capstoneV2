@@ -4569,10 +4569,16 @@ function DisasterRadarHeatmapInner({
       }
       hazardVectorRendererRef.current = L.svg({ pane: 'hazardVectorPane', padding: 2.0 });
 
-      provinceGeoGroupRef.current = L.layerGroup().addTo(map);
-      heatCloudGroupRef.current = L.layerGroup().addTo(map);
-      markersGroupRef.current = L.layerGroup().addTo(map);
-      campaignPinsGroupRef.current = L.layerGroup().addTo(map);
+      provinceGeoGroupRef.current = L.layerGroup();
+      heatCloudGroupRef.current = L.layerGroup();
+      markersGroupRef.current = L.layerGroup();
+      campaignPinsGroupRef.current = L.layerGroup();
+      if (RADAR_SESSION_STATE.showCampaigns) {
+        provinceGeoGroupRef.current.addTo(map);
+        heatCloudGroupRef.current.addTo(map);
+        markersGroupRef.current.addTo(map);
+        campaignPinsGroupRef.current.addTo(map);
+      }
 
       // User requirement: "clicking outside the country should deactivate the focus to improve efficiency"
       // User requirement: "I changed my mind, unfocusing on a country doesn't zoom out even a little"
@@ -5418,7 +5424,7 @@ function DisasterRadarHeatmapInner({
     const targetOpacity = currentTheme === 'light' ? 0.20 : 0.35;
     const targetColor = '#000000';
 
-    if (focusedProvince) {
+    if (focusedProvince && showCampaigns) {
       const holes = getProvinceHoles(focusedProvince);
       if (holes.length > 0) {
         const outerRing = getOuterRing(map);
@@ -5449,12 +5455,12 @@ function DisasterRadarHeatmapInner({
       }
     }
 
-    // Unfocus: smooth fade out transition
+    // Unfocus or campaigns hidden: smooth fade out transition
     if (spotlightLayerRef.current) {
       const layer = spotlightLayerRef.current;
       layer.setStyle({ fillOpacity: 0 });
       const timer = setTimeout(() => {
-        if (!focusedProvinceRef.current && spotlightLayerRef.current === layer) {
+        if ((!focusedProvinceRef.current || !showCampaigns) && spotlightLayerRef.current === layer) {
           if (mapRef.current && mapRef.current.hasLayer(layer)) {
             mapRef.current.removeLayer(layer);
           }
@@ -5463,7 +5469,7 @@ function DisasterRadarHeatmapInner({
       }, 350);
       return () => clearTimeout(timer);
     }
-  }, [focusedProvince, currentTheme]);
+  }, [focusedProvince, currentTheme, showCampaigns]);
 
   // Keep outer ring aligned with viewport bounds on motion end
   useEffect(() => {
@@ -5498,8 +5504,8 @@ function DisasterRadarHeatmapInner({
     markersGroup.clearLayers();
     clusterMarkersByProvinceRef.current.clear();
 
-    // When a province is focused, hide national cluster badges (exact campaign pins will show instead)
-    if (focusedProvince) {
+    // When a province is focused OR Relief Campaigns display is toggled off, keep national cluster beacons & heat clouds completely hidden
+    if (focusedProvince || !showCampaigns) {
       if (map.hasLayer(markersGroup)) {
         map.removeLayer(markersGroup);
       }
@@ -5774,7 +5780,7 @@ function DisasterRadarHeatmapInner({
         map.off('move', handleMoveForClusterTooltips);
       }
     };
-  }, [visibleClusters, currentTheme, currentZoomLevel, focusedProvince, activeLayer]);
+  }, [visibleClusters, currentTheme, currentZoomLevel, focusedProvince, activeLayer, showCampaigns]);
 
   // Toggle Cluster Beacon Visibility & Suppress Province Tooltips on Focus Change
   useEffect(() => {
@@ -5840,14 +5846,21 @@ function DisasterRadarHeatmapInner({
     }
   }, [focusedProvince, showCampaigns]);
 
-  // ── Toggle Relief Campaign Cluster Pins, Heat Clouds & Exact Pins cleanly on/off ──
+  // ── Toggle Relief Campaign Cluster Pins, Province Density Heatmap & Exact Pins cleanly on/off ──
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
     if (!showCampaigns) {
-      if (markersGroupRef.current && map.hasLayer(markersGroupRef.current)) {
-        map.removeLayer(markersGroupRef.current);
+      if (markersGroupRef.current) {
+        markersGroupRef.current.eachLayer((m) => {
+          if (typeof m.closeTooltip === 'function') {
+            try { m.closeTooltip(); } catch (_) { }
+          }
+        });
+        if (map.hasLayer(markersGroupRef.current)) {
+          map.removeLayer(markersGroupRef.current);
+        }
       }
       if (heatCloudGroupRef.current && map.hasLayer(heatCloudGroupRef.current)) {
         map.removeLayer(heatCloudGroupRef.current);
@@ -5855,7 +5868,22 @@ function DisasterRadarHeatmapInner({
       if (campaignPinsGroupRef.current && map.hasLayer(campaignPinsGroupRef.current)) {
         map.removeLayer(campaignPinsGroupRef.current);
       }
+      if (provinceGeoGroupRef.current) {
+        if (geoJsonLayerRef.current) {
+          geoJsonLayerRef.current.eachLayer((l) => {
+            if (typeof l.closeTooltip === 'function') {
+              try { l.closeTooltip(); } catch (_) { }
+            }
+          });
+        }
+        if (map.hasLayer(provinceGeoGroupRef.current)) {
+          map.removeLayer(provinceGeoGroupRef.current);
+        }
+      }
     } else {
+      if (provinceGeoGroupRef.current && !map.hasLayer(provinceGeoGroupRef.current)) {
+        map.addLayer(provinceGeoGroupRef.current);
+      }
       if (!focusedProvince) {
         if (markersGroupRef.current && !map.hasLayer(markersGroupRef.current)) {
           map.addLayer(markersGroupRef.current);
@@ -5877,7 +5905,7 @@ function DisasterRadarHeatmapInner({
     const pinsGroup = campaignPinsGroupRef.current;
     pinsGroup.clearLayers();
 
-    if (!focusedProvince) return;
+    if (!focusedProvince || !showCampaigns) return;
 
     const provCamps = getProvinceCampaigns(focusedProvince, activeCampaigns);
     if (!provCamps || provCamps.length === 0) return;
@@ -6200,7 +6228,7 @@ function DisasterRadarHeatmapInner({
       map.off('move', handleMoveForPinnedCards);
       map.off('mousemove', handleMapMouseMove);
     };
-  }, [focusedProvince, activeCampaigns]);
+  }, [focusedProvince, activeCampaigns, showCampaigns]);
 
   // Campaign Redirect Button Click Handler (delegated from map container)
   useEffect(() => {
