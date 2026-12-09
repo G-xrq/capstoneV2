@@ -1774,6 +1774,40 @@ for (let y = 0; y < RAIN_FIELD_H; y++) {
   }
 }
 
+// Module-level session store: preserves map camera, basemap, hazard overlays, filters,
+// and precomputed weather fields when navigating across tabs/pages, while resetting naturally on full browser refresh.
+const RADAR_CACHE_TTL_MS = 10 * 60 * 1000;
+const RADAR_SESSION_STATE = {
+  center: [11.2, 123.8],
+  zoom: 6,
+  activeLayer: null,
+  isCommandHudCollapsed: true,
+  isHazardIntelCollapsed: null,
+  hudSearchQuery: '',
+  mapSearchQuery: '',
+  filterCategory: 'ALL',
+  filterRegion: 'ALL',
+  focusedTier: null,
+  needsFundingOnly: false,
+  includeConcluded: false,
+  focusedProvince: null,
+  preFocusView: null,
+  isDossierOpen: false,
+  simulateDensity: false,
+  simSeed: 1,
+  showCampaigns: true,
+  showWeatherRadar: false,
+  weatherRadarPlaying: true,
+  weatherRadarFrameIdx: 0,
+  rainAnimTime: null,
+  rainCache: null,
+  showWindFlow: false,
+  windCache: null,
+  showEarthquakes: false,
+  quakeWindowDays: 30,
+  showVolcanoes: false
+};
+
 function DisasterRadarHeatmapInner({
   campaigns = [],
   onSelectCampaign,
@@ -1799,16 +1833,20 @@ function DisasterRadarHeatmapInner({
   const rainStreaksCanvasRef = useRef(null);
   const rainCurrentMaskRef = useRef(null);
   const rainOffscreenRef = useRef(null);
-  const rainAnimTimeRef = useRef(0);
+  const rainAnimTimeRef = useRef(RADAR_SESSION_STATE.rainAnimTime ?? 0);
   const rainAnimRafRef = useRef(null);
-  const rainPlayingRef = useRef(true);
+  const rainPlayingRef = useRef(RADAR_SESSION_STATE.weatherRadarPlaying);
   const rainRenderFnRef = useRef(null);
   const rainScrubberWrapRef = useRef(null);
   const rainScrubberInputRef = useRef(null);
-  const rainLastDiscreteIdxRef = useRef(-1);
+  const rainLastDiscreteIdxRef = useRef(RADAR_SESSION_STATE.weatherRadarFrameIdx ?? -1);
   const owmRainLayerRef = useRef(null);
   const windCanvasRef = useRef(null);
-  const windFieldGridRef = useRef(null);
+  const windFieldGridRef = useRef(
+    RADAR_SESSION_STATE.windCache && (Date.now() - RADAR_SESSION_STATE.windCache.fetchedAt < RADAR_CACHE_TTL_MS)
+      ? RADAR_SESSION_STATE.windCache.grid
+      : null
+  );
   const windAnimFrameRef = useRef(null);
   const earthquakeGroupRef = useRef(null);
   const volcanoesGroupRef = useRef(null);
@@ -1832,61 +1870,73 @@ function DisasterRadarHeatmapInner({
     if (lowBandwidthMode) return 'tactical';
     return ['tactical', 'terrain', 'satellite', 'osm'].includes(layer) ? layer : 'terrain';
   };
-  const [activeLayer, setActiveLayer] = useState(() => resolveVisibleLayer(defaultLayer)); // 'satellite' | 'terrain' | 'tactical' | 'osm'
+  const [activeLayer, setActiveLayer] = useState(() =>
+    resolveVisibleLayer(RADAR_SESSION_STATE.activeLayer || defaultLayer)
+  ); // 'satellite' | 'terrain' | 'tactical' | 'osm'
   useEffect(() => {
-    setActiveLayer(resolveVisibleLayer(defaultLayer));
+    if (lowBandwidthMode) {
+      setActiveLayer('tactical');
+    } else if (!RADAR_SESSION_STATE.activeLayer) {
+      setActiveLayer(resolveVisibleLayer(defaultLayer));
+    }
   }, [lowBandwidthMode, defaultLayer]);
-  // Command HUD collapsed state (defaults to true for clean map-first view)
-  const [isCommandHudCollapsed, setIsCommandHudCollapsed] = useState(true);
+  // Command HUD collapsed state (restored from session across tab/page navigation)
+  const [isCommandHudCollapsed, setIsCommandHudCollapsed] = useState(() => RADAR_SESSION_STATE.isCommandHudCollapsed);
   const [isLayersOpen, setIsLayersOpen] = useState(false);
   const [isBasemapMenuOpen, setIsBasemapMenuOpen] = useState(false);
-  const [hudSearchQuery, setHudSearchQuery] = useState('');
-  const [mapSearchQuery, setMapSearchQuery] = useState('');
-  const [filterCategory, setFilterCategory] = useState('ALL');
-  const [needsFundingOnly, setNeedsFundingOnly] = useState(false);
+  const [hudSearchQuery, setHudSearchQuery] = useState(() => RADAR_SESSION_STATE.hudSearchQuery);
+  const [mapSearchQuery, setMapSearchQuery] = useState(() => RADAR_SESSION_STATE.mapSearchQuery);
+  const [filterCategory, setFilterCategory] = useState(() => RADAR_SESSION_STATE.filterCategory);
+  const [needsFundingOnly, setNeedsFundingOnly] = useState(() => RADAR_SESSION_STATE.needsFundingOnly);
   const [hoveredCorridorName, setHoveredCorridorName] = useState(null);
-  const [currentZoomLevel, setCurrentZoomLevel] = useState(6);
+  const [currentZoomLevel, setCurrentZoomLevel] = useState(() => RADAR_SESSION_STATE.zoom);
   const [selectedCluster, setSelectedCluster] = useState(null);
-  const [focusedProvince, setFocusedProvince] = useState(null);
-  const focusedProvinceRef = useRef(null);
+  const [focusedProvince, setFocusedProvince] = useState(() => RADAR_SESSION_STATE.focusedProvince);
+  const focusedProvinceRef = useRef(RADAR_SESSION_STATE.focusedProvince);
   const isProvinceClickRef = useRef(false);
-  const lastFocusCenterRef = useRef([11.2, 123.8]);
+  const lastFocusCenterRef = useRef(RADAR_SESSION_STATE.center);
   // Preserves exact camera zoom & center before clicking a province so disclicking outside smoothly returns
-  const preFocusViewRef = useRef(null);
-  const [simulateDensity, setSimulateDensity] = useState(false);
-  const [simSeed, setSimSeed] = useState(1);
-  const [includeConcluded, setIncludeConcluded] = useState(false);
+  const preFocusViewRef = useRef(RADAR_SESSION_STATE.preFocusView);
+  const [simulateDensity, setSimulateDensity] = useState(() => RADAR_SESSION_STATE.simulateDensity);
+  const [simSeed, setSimSeed] = useState(() => RADAR_SESSION_STATE.simSeed);
+  const [includeConcluded, setIncludeConcluded] = useState(() => RADAR_SESSION_STATE.includeConcluded);
 
   // ── Core Live Philippine Hazard Overlays (Rain Radar, Wind Flow, Earthquakes, Volcanoes) ──
   const [mapReady, setMapReady] = useState(false);
   const [isHazardIntelCollapsed, setIsHazardIntelCollapsed] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth <= 640 : false
+    RADAR_SESSION_STATE.isHazardIntelCollapsed !== null
+      ? RADAR_SESSION_STATE.isHazardIntelCollapsed
+      : (typeof window !== 'undefined' ? window.innerWidth <= 640 : false)
   );
 
-  const [showWindFlow, setShowWindFlow] = useState(false);
+  const [showWindFlow, setShowWindFlow] = useState(() => RADAR_SESSION_STATE.showWindFlow);
   const [windFlowLoading, setWindFlowLoading] = useState(false);
-  const [windFlowStats, setWindFlowStats] = useState(null);
+  const [windFlowStats, setWindFlowStats] = useState(() =>
+    RADAR_SESSION_STATE.windCache?.grid?.stats || null
+  );
   const [windFlowError, setWindFlowError] = useState('');
 
-  const [showWeatherRadar, setShowWeatherRadar] = useState(false);
-  const [weatherRadarFrames, setWeatherRadarFrames] = useState([]);
-  const [weatherRadarFrameIdx, setWeatherRadarFrameIdx] = useState(0);
-  const [weatherRadarPlaying, setWeatherRadarPlaying] = useState(true);
+  const [showWeatherRadar, setShowWeatherRadar] = useState(() => RADAR_SESSION_STATE.showWeatherRadar);
+  const [weatherRadarFrames, setWeatherRadarFrames] = useState(() =>
+    RADAR_SESSION_STATE.rainCache?.builtFrames || []
+  );
+  const [weatherRadarFrameIdx, setWeatherRadarFrameIdx] = useState(() => RADAR_SESSION_STATE.weatherRadarFrameIdx);
+  const [weatherRadarPlaying, setWeatherRadarPlaying] = useState(() => RADAR_SESSION_STATE.weatherRadarPlaying);
   const [weatherRadarLoading, setWeatherRadarLoading] = useState(false);
   const [weatherRadarError, setWeatherRadarError] = useState('');
 
-  const [showEarthquakes, setShowEarthquakes] = useState(false);
-  const [quakeWindowDays, setQuakeWindowDays] = useState(30);
+  const [showEarthquakes, setShowEarthquakes] = useState(() => RADAR_SESSION_STATE.showEarthquakes);
+  const [quakeWindowDays, setQuakeWindowDays] = useState(() => RADAR_SESSION_STATE.quakeWindowDays);
   const [earthquakes, setEarthquakes] = useState([]);
   const [earthquakesLoading, setEarthquakesLoading] = useState(false);
   const [earthquakesError, setEarthquakesError] = useState('');
 
-  const [showVolcanoes, setShowVolcanoes] = useState(false);
+  const [showVolcanoes, setShowVolcanoes] = useState(() => RADAR_SESSION_STATE.showVolcanoes);
   const [eonetEvents, setEonetEvents] = useState([]);
   const [volcanoWindMap, setVolcanoWindMap] = useState({});
   const [volcanoesLoading, setVolcanoesLoading] = useState(false);
 
-  const [showCampaigns, setShowCampaigns] = useState(true);
+  const [showCampaigns, setShowCampaigns] = useState(() => RADAR_SESSION_STATE.showCampaigns);
 
   const activeHazardCount =
     (showWeatherRadar ? 1 : 0) +
@@ -2194,11 +2244,61 @@ function DisasterRadarHeatmapInner({
 
     handleSelectBeacon(nextCamp, nextCoords);
   };
-  const [isDossierOpen, setIsDossierOpen] = useState(false);
+  const [isDossierOpen, setIsDossierOpen] = useState(() => RADAR_SESSION_STATE.isDossierOpen);
   const [isLegendExpanded, setIsLegendExpanded] = useState(false);
-  const [filterRegion, setFilterRegion] = useState('ALL');
-  const [focusedTier, setFocusedTier] = useState(null);
+  const [filterRegion, setFilterRegion] = useState(() => RADAR_SESSION_STATE.filterRegion);
+  const [focusedTier, setFocusedTier] = useState(() => RADAR_SESSION_STATE.focusedTier);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Continuously persist user-selected map state across in-app tab/page navigation
+  useEffect(() => {
+    RADAR_SESSION_STATE.activeLayer = activeLayer;
+    RADAR_SESSION_STATE.isCommandHudCollapsed = isCommandHudCollapsed;
+    RADAR_SESSION_STATE.isHazardIntelCollapsed = isHazardIntelCollapsed;
+    RADAR_SESSION_STATE.hudSearchQuery = hudSearchQuery;
+    RADAR_SESSION_STATE.mapSearchQuery = mapSearchQuery;
+    RADAR_SESSION_STATE.filterCategory = filterCategory;
+    RADAR_SESSION_STATE.filterRegion = filterRegion;
+    RADAR_SESSION_STATE.focusedTier = focusedTier;
+    RADAR_SESSION_STATE.needsFundingOnly = needsFundingOnly;
+    RADAR_SESSION_STATE.includeConcluded = includeConcluded;
+    RADAR_SESSION_STATE.focusedProvince = focusedProvince;
+    RADAR_SESSION_STATE.preFocusView = preFocusViewRef.current;
+    RADAR_SESSION_STATE.isDossierOpen = isDossierOpen;
+    RADAR_SESSION_STATE.simulateDensity = simulateDensity;
+    RADAR_SESSION_STATE.simSeed = simSeed;
+    RADAR_SESSION_STATE.showCampaigns = showCampaigns;
+    RADAR_SESSION_STATE.showWeatherRadar = showWeatherRadar;
+    RADAR_SESSION_STATE.weatherRadarPlaying = weatherRadarPlaying;
+    RADAR_SESSION_STATE.weatherRadarFrameIdx = weatherRadarFrameIdx;
+    RADAR_SESSION_STATE.showWindFlow = showWindFlow;
+    RADAR_SESSION_STATE.showEarthquakes = showEarthquakes;
+    RADAR_SESSION_STATE.quakeWindowDays = quakeWindowDays;
+    RADAR_SESSION_STATE.showVolcanoes = showVolcanoes;
+  }, [
+    activeLayer,
+    isCommandHudCollapsed,
+    isHazardIntelCollapsed,
+    hudSearchQuery,
+    mapSearchQuery,
+    filterCategory,
+    filterRegion,
+    focusedTier,
+    needsFundingOnly,
+    includeConcluded,
+    focusedProvince,
+    isDossierOpen,
+    simulateDensity,
+    simSeed,
+    showCampaigns,
+    showWeatherRadar,
+    weatherRadarPlaying,
+    weatherRadarFrameIdx,
+    showWindFlow,
+    showEarthquakes,
+    quakeWindowDays,
+    showVolcanoes
+  ]);
 
   // Synchronize Theme Changes (Dark, Light)
   useEffect(() => {
@@ -2430,6 +2530,7 @@ function DisasterRadarHeatmapInner({
           };
           const grid = { lats: PH_WIND_GRID_LATS, lngs: PH_WIND_GRID_LNGS, rows, cols, uMatrix, vMatrix, stats };
           windFieldGridRef.current = grid;
+          RADAR_SESSION_STATE.windCache = { fetchedAt: Date.now(), grid };
           setWindFlowStats(stats);
           startAnimLoop(grid);
         })
@@ -2883,208 +2984,242 @@ function DisasterRadarHeatmapInner({
     map.on('move', handleMove);
     map.on('moveend zoomend resize', handleMoveEnd);
 
-    const lats = [];
-    const lngs = [];
-    PH_RAIN_GRID_LATS.forEach((la) => {
-      PH_RAIN_GRID_LNGS.forEach((lo) => {
-        lats.push(la);
-        lngs.push(lo);
-      });
-    });
+    const startRainLoopFromData = (data) => {
+      if (cancelled || !mapRef.current) return;
+      const { grids, totalHours, builtFrames, startIdx } = data;
+      const maxFrameIdx = Math.max(1, builtFrames.length - 1);
+      const restoredTime = RADAR_SESSION_STATE.rainAnimTime !== null && RADAR_SESSION_STATE.rainAnimTime <= totalHours
+        ? RADAR_SESSION_STATE.rainAnimTime
+        : startIdx / 2;
+      const restoredIdx = Math.min(maxFrameIdx, Math.round(restoredTime * 2));
 
-    const rainUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&hourly=precipitation,rain,showers,cloud_cover&past_hours=3&forecast_hours=69&timezone=Asia%2FManila`;
+      rainHourlyFieldsRef.current = { grids, totalHours };
+      rainGridFramesRef.current = builtFrames;
+      rainAnimTimeRef.current = restoredTime;
+      rainLastDiscreteIdxRef.current = restoredIdx;
 
-    fetch(rainUrl)
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((payload) => {
+      setWeatherRadarFrames(builtFrames);
+      setWeatherRadarFrameIdx(restoredIdx);
+      setWeatherRadarLoading(false);
+
+      syncDisplaySize();
+      renderAtTime(rainAnimTimeRef.current);
+
+      // Sync scrubber DOM immediately to restored position
+      const initPct = (Math.min(totalHours, restoredTime) / totalHours) * 100;
+      if (rainScrubberWrapRef.current) {
+        rainScrubberWrapRef.current.style.setProperty('--scrubber-pct', `${initPct.toFixed(2)}%`);
+      }
+      if (rainScrubberInputRef.current) {
+        rainScrubberInputRef.current.value = String(Math.round(Math.min(totalHours, restoredTime) * 20));
+      }
+
+      // Start locked 60/120 FPS requestAnimationFrame motion loop across all 3 forecast days
+      let lastTs = performance.now();
+      const wrapLen = 0.85;
+      const cycleLen = totalHours + wrapLen;
+      const hoursPerSec = 2.4;
+
+      const tick = (now) => {
         if (cancelled || !mapRef.current) return;
-        const list = Array.isArray(payload) ? payload : [payload];
-        const times = Array.isArray(list[0]?.hourly?.time) ? list[0].hourly.time : [];
-        if (!times.length) {
-          setWeatherRadarError('Live precipitation grid unavailable');
-          return;
+        const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+        lastTs = now;
+
+        if (rainPlayingRef.current && !reducedMotion && !isZooming) {
+          rainAnimTimeRef.current = (rainAnimTimeRef.current + dt * hoursPerSec) % cycleLen;
+          renderAtTime(rainAnimTimeRef.current);
+
+          const displayHour = Math.min(totalHours, rainAnimTimeRef.current);
+          RADAR_SESSION_STATE.rainAnimTime = displayHour;
+          const pct = (displayHour / totalHours) * 100;
+
+          if (rainScrubberWrapRef.current) {
+            rainScrubberWrapRef.current.style.setProperty('--scrubber-pct', `${pct.toFixed(2)}%`);
+          }
+          if (rainScrubberInputRef.current) {
+            rainScrubberInputRef.current.value = String(Math.round(displayHour * 20));
+          }
+
+          const discreteIdx = Math.min(builtFrames.length - 1, Math.round(displayHour * 2));
+          if (discreteIdx !== rainLastDiscreteIdxRef.current) {
+            rainLastDiscreteIdxRef.current = discreteIdx;
+            RADAR_SESSION_STATE.weatherRadarFrameIdx = discreteIdx;
+            setWeatherRadarFrameIdx(discreteIdx);
+          }
         }
 
-        const rows = PH_RAIN_GRID_LATS.length;
-        const cols = PH_RAIN_GRID_LNGS.length;
-        const nowHourIdx = Math.min(3, times.length - 1);
-
-        const hourlyRain = times.map((_, tIdx) => {
-          const mat = Array.from({ length: rows }, () => Array(cols).fill(0));
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const pData = list[r * cols + c]?.hourly;
-              mat[r][c] = Number(pData?.precipitation?.[tIdx] ?? pData?.rain?.[tIdx] ?? 0);
-            }
-          }
-          return mat;
-        });
-
-        const hourlyClouds = times.map((_, tIdx) => {
-          const mat = Array.from({ length: rows }, () => Array(cols).fill(50));
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const pData = list[r * cols + c]?.hourly;
-              mat[r][c] = Number(pData?.cloud_cover?.[tIdx] ?? 50);
-            }
-          }
-          return mat;
-        });
-
-        // Precompute 12 bicubic scalar Float32Array fields ONCE (~18ms total — 10x faster than PNG encoding)
-        const minLat = 3.0, maxLat = 25.0, minLng = 113.0, maxLng = 136.0;
-        const precomputedGrids = hourlyRain.map((rainMat, hIdx) => {
-          const cloudMat = hourlyClouds[hIdx];
-          const field = new Float32Array(RAIN_FIELD_W * RAIN_FIELD_H);
-          let p = 0;
-          for (let y = 0; y < RAIN_FIELD_H; y++) {
-            const lat = maxLat - (y / (RAIN_FIELD_H - 1)) * (maxLat - minLat);
-            for (let x = 0; x < RAIN_FIELD_W; x++, p++) {
-              const lng = minLng + (x / (RAIN_FIELD_W - 1)) * (maxLng - minLng);
-              const baseMm = bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, rainMat, lat, lng);
-              if (baseMm >= 0.015) {
-                const cloudPct = Math.max(
-                  0.35,
-                  Math.min(1.18, bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, cloudMat, lat, lng) / 85)
-                );
-                field[p] = baseMm * cloudPct;
-              }
-            }
-          }
-          return field;
-        });
-
-        const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const parseDateMeta = (isoStr) => {
-          const datePart = String(isoStr).split('T')[0] || '';
-          const parts = datePart.split('-').map(Number);
-          const mo = parts[1] || 1;
-          const dy = parts[2] || 1;
-          return {
-            dateKey: datePart,
-            dateLabel: `${MONTHS_SHORT[mo - 1] || 'Jan'} ${dy}`
-          };
-        };
-
-        const formatTimeLabel = (isoStr, addHalfHour = false) => {
-          const hhmm = String(isoStr).split('T')[1] || '00:00';
-          const [hStr] = hhmm.split(':');
-          const hNum = Number(hStr);
-          const ampm = hNum >= 12 ? 'PM' : 'AM';
-          const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
-          return `${h12}:${addHalfHour ? '30' : '00'} ${ampm}`;
-        };
-
-        const builtFrames = [];
-        for (let h = 0; h < hourlyRain.length; h++) {
-          const steps = h < hourlyRain.length - 1 ? [0, 0.5] : [0];
-          const { dateKey, dateLabel } = parseDateMeta(times[h]);
-          steps.forEach((alpha) => {
-            const mat = alpha === 0
-              ? hourlyRain[h]
-              : hourlyRain[h].map((row, r) =>
-                row.map((val, c) => val * (1 - alpha) + hourlyRain[h + 1][r][c] * alpha)
-              );
-
-            let peakMm = 0;
-            let activeCells = 0;
-            for (let r = 0; r < rows; r++) {
-              for (let c = 0; c < cols; c++) {
-                if (mat[r][c] >= 0.05) activeCells += 1;
-                if (mat[r][c] > peakMm) peakMm = mat[r][c];
-              }
-            }
-
-            const relHrs = h + alpha - nowHourIdx;
-            let relTag = 'NOW';
-            if (relHrs < 0) {
-              relTag = `${Number.isInteger(relHrs) ? relHrs : relHrs.toFixed(1)}h`;
-            } else if (relHrs > 0) {
-              relTag = relHrs >= 24
-                ? `+${Math.round(relHrs)}h`
-                : `+${Number.isInteger(relHrs) ? relHrs : relHrs.toFixed(1)}h`;
-            }
-            builtFrames.push({
-              time: `${times[h]}-${alpha}`,
-              dateKey,
-              dateLabel,
-              timeLabel: formatTimeLabel(times[h], alpha === 0.5),
-              relTag,
-              peakMm,
-              activeCells
-            });
-          });
+        if (!reducedMotion && !isZooming) {
+          drawRainStreaks(dt);
         }
-
-        const totalHours = Math.max(1, precomputedGrids.length - 1);
-        const startIdx = Math.min(nowHourIdx * 2, builtFrames.length - 1);
-        rainHourlyFieldsRef.current = { grids: precomputedGrids, totalHours };
-        rainGridFramesRef.current = builtFrames;
-        rainAnimTimeRef.current = startIdx / 2;
-        rainLastDiscreteIdxRef.current = startIdx;
-
-        setWeatherRadarFrames(builtFrames);
-        setWeatherRadarFrameIdx(startIdx);
-
-        syncDisplaySize();
-        renderAtTime(rainAnimTimeRef.current);
-
-        // Start locked 60/120 FPS requestAnimationFrame motion loop across all 3 forecast days
-        let lastTs = performance.now();
-        const wrapLen = 0.85;
-        const cycleLen = totalHours + wrapLen;
-        const hoursPerSec = 2.4; // Silky cinematic pace (~10s per 24h day across 3-day forecast)
-
-        const tick = (now) => {
-          if (cancelled || !mapRef.current) return;
-          const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
-          lastTs = now;
-
-          if (rainPlayingRef.current && !reducedMotion && !isZooming) {
-            rainAnimTimeRef.current = (rainAnimTimeRef.current + dt * hoursPerSec) % cycleLen;
-            renderAtTime(rainAnimTimeRef.current);
-
-            const displayHour = Math.min(totalHours, rainAnimTimeRef.current);
-            const pct = (displayHour / totalHours) * 100;
-
-            // Update scrubber track & thumb directly in DOM at 60 FPS for butter-smooth thumb glide
-            if (rainScrubberWrapRef.current) {
-              rainScrubberWrapRef.current.style.setProperty('--scrubber-pct', `${pct.toFixed(2)}%`);
-            }
-            if (rainScrubberInputRef.current) {
-              rainScrubberInputRef.current.value = String(Math.round(displayHour * 20));
-            }
-
-            // Sync React timestamp text only when the discrete 30-min bucket changes (~2x/sec)
-            const discreteIdx = Math.min(builtFrames.length - 1, Math.round(displayHour * 2));
-            if (discreteIdx !== rainLastDiscreteIdxRef.current) {
-              rainLastDiscreteIdxRef.current = discreteIdx;
-              setWeatherRadarFrameIdx(discreteIdx);
-            }
-          }
-
-          // Subtle falling raindrop streaks gently animate strictly inside active colored rain zones (even when timeline is paused)
-          if (!reducedMotion && !isZooming) {
-            drawRainStreaks(dt);
-          }
-
-          rainAnimRafRef.current = requestAnimationFrame(tick);
-        };
 
         rainAnimRafRef.current = requestAnimationFrame(tick);
-      })
-      .catch(() => {
-        if (!cancelled) setWeatherRadarError('Live rain radar temporarily unreachable');
-      })
-      .finally(() => {
-        if (!cancelled) setWeatherRadarLoading(false);
+      };
+
+      rainAnimRafRef.current = requestAnimationFrame(tick);
+    };
+
+    const cachedRain = RADAR_SESSION_STATE.rainCache;
+    if (cachedRain && (Date.now() - cachedRain.fetchedAt < RADAR_CACHE_TTL_MS)) {
+      startRainLoopFromData(cachedRain);
+    } else {
+      const lats = [];
+      const lngs = [];
+      PH_RAIN_GRID_LATS.forEach((la) => {
+        PH_RAIN_GRID_LNGS.forEach((lo) => {
+          lats.push(la);
+          lngs.push(lo);
+        });
       });
+
+      const rainUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&hourly=precipitation,rain,showers,cloud_cover&past_hours=3&forecast_hours=69&timezone=Asia%2FManila`;
+
+      fetch(rainUrl)
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then((payload) => {
+          if (cancelled || !mapRef.current) return;
+          const list = Array.isArray(payload) ? payload : [payload];
+          const times = Array.isArray(list[0]?.hourly?.time) ? list[0].hourly.time : [];
+          if (!times.length) {
+            setWeatherRadarError('Live precipitation grid unavailable');
+            return;
+          }
+
+          const rows = PH_RAIN_GRID_LATS.length;
+          const cols = PH_RAIN_GRID_LNGS.length;
+          const nowHourIdx = Math.min(3, times.length - 1);
+
+          const hourlyRain = times.map((_, tIdx) => {
+            const mat = Array.from({ length: rows }, () => Array(cols).fill(0));
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                const pData = list[r * cols + c]?.hourly;
+                mat[r][c] = Number(pData?.precipitation?.[tIdx] ?? pData?.rain?.[tIdx] ?? 0);
+              }
+            }
+            return mat;
+          });
+
+          const hourlyClouds = times.map((_, tIdx) => {
+            const mat = Array.from({ length: rows }, () => Array(cols).fill(50));
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                const pData = list[r * cols + c]?.hourly;
+                mat[r][c] = Number(pData?.cloud_cover?.[tIdx] ?? 50);
+              }
+            }
+            return mat;
+          });
+
+          const minLat = 3.0, maxLat = 25.0, minLng = 113.0, maxLng = 136.0;
+          const precomputedGrids = hourlyRain.map((rainMat, hIdx) => {
+            const cloudMat = hourlyClouds[hIdx];
+            const field = new Float32Array(RAIN_FIELD_W * RAIN_FIELD_H);
+            let p = 0;
+            for (let y = 0; y < RAIN_FIELD_H; y++) {
+              const lat = maxLat - (y / (RAIN_FIELD_H - 1)) * (maxLat - minLat);
+              for (let x = 0; x < RAIN_FIELD_W; x++, p++) {
+                const lng = minLng + (x / (RAIN_FIELD_W - 1)) * (maxLng - minLng);
+                const baseMm = bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, rainMat, lat, lng);
+                if (baseMm >= 0.015) {
+                  const cloudPct = Math.max(
+                    0.35,
+                    Math.min(1.18, bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, cloudMat, lat, lng) / 85)
+                  );
+                  field[p] = baseMm * cloudPct;
+                }
+              }
+            }
+            return field;
+          });
+
+          const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const parseDateMeta = (isoStr) => {
+            const datePart = String(isoStr).split('T')[0] || '';
+            const parts = datePart.split('-').map(Number);
+            const mo = parts[1] || 1;
+            const dy = parts[2] || 1;
+            return {
+              dateKey: datePart,
+              dateLabel: `${MONTHS_SHORT[mo - 1] || 'Jan'} ${dy}`
+            };
+          };
+
+          const formatTimeLabel = (isoStr, addHalfHour = false) => {
+            const hhmm = String(isoStr).split('T')[1] || '00:00';
+            const [hStr] = hhmm.split(':');
+            const hNum = Number(hStr);
+            const ampm = hNum >= 12 ? 'PM' : 'AM';
+            const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
+            return `${h12}:${addHalfHour ? '30' : '00'} ${ampm}`;
+          };
+
+          const builtFrames = [];
+          for (let h = 0; h < hourlyRain.length; h++) {
+            const steps = h < hourlyRain.length - 1 ? [0, 0.5] : [0];
+            const { dateKey, dateLabel } = parseDateMeta(times[h]);
+            steps.forEach((alpha) => {
+              const mat = alpha === 0
+                ? hourlyRain[h]
+                : hourlyRain[h].map((row, r) =>
+                  row.map((val, c) => val * (1 - alpha) + hourlyRain[h + 1][r][c] * alpha)
+                );
+
+              let peakMm = 0;
+              let activeCells = 0;
+              for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                  if (mat[r][c] >= 0.05) activeCells += 1;
+                  if (mat[r][c] > peakMm) peakMm = mat[r][c];
+                }
+              }
+
+              const relHrs = h + alpha - nowHourIdx;
+              let relTag = 'NOW';
+              if (relHrs < 0) {
+                relTag = `${Number.isInteger(relHrs) ? relHrs : relHrs.toFixed(1)}h`;
+              } else if (relHrs > 0) {
+                relTag = relHrs >= 24
+                  ? `+${Math.round(relHrs)}h`
+                  : `+${Number.isInteger(relHrs) ? relHrs : relHrs.toFixed(1)}h`;
+              }
+              builtFrames.push({
+                time: `${times[h]}-${alpha}`,
+                dateKey,
+                dateLabel,
+                timeLabel: formatTimeLabel(times[h], alpha === 0.5),
+                relTag,
+                peakMm,
+                activeCells
+              });
+            });
+          }
+
+          const totalHours = Math.max(1, precomputedGrids.length - 1);
+          const startIdx = Math.min(nowHourIdx * 2, builtFrames.length - 1);
+          const freshCache = {
+            fetchedAt: Date.now(),
+            grids: precomputedGrids,
+            totalHours,
+            builtFrames,
+            startIdx
+          };
+          RADAR_SESSION_STATE.rainCache = freshCache;
+          startRainLoopFromData(freshCache);
+        })
+        .catch(() => {
+          if (!cancelled) setWeatherRadarError('Live rain radar temporarily unreachable');
+        })
+        .finally(() => {
+          if (!cancelled) setWeatherRadarLoading(false);
+        });
+    }
 
     return () => {
       cancelled = true;
+      RADAR_SESSION_STATE.rainAnimTime = rainAnimTimeRef.current;
       map.off('zoomanim', handleZoomAnim);
       map.off('move', handleMove);
       map.off('moveend zoomend resize', handleMoveEnd);
@@ -3703,8 +3838,8 @@ function DisasterRadarHeatmapInner({
       provinceRendererRef.current = provRenderer;
 
       const map = L.map(containerRef.current, {
-        center: [11.2, 123.8],
-        zoom: 6,
+        center: RADAR_SESSION_STATE.center,
+        zoom: RADAR_SESSION_STATE.zoom,
         minZoom: 5,
         maxZoom: 17,
         zoomControl: false,
@@ -3934,10 +4069,13 @@ function DisasterRadarHeatmapInner({
         });
       });
 
-      // Automatic vector synchronization on motion end (avoids rebuilding markers mid-animation)
+      // Automatic vector synchronization on motion end + persist camera for seamless page switching
       map.on('moveend zoomend', () => {
         isMapMovingRef.current = false;
         const currentZ = map.getZoom();
+        const c = map.getCenter();
+        RADAR_SESSION_STATE.center = [c.lat, c.lng];
+        RADAR_SESSION_STATE.zoom = currentZ;
         if (Math.abs(currentZ - lastZoomState) >= 0.05) {
           lastZoomState = currentZ;
           setCurrentZoomLevel(currentZ);
@@ -3971,6 +4109,11 @@ function DisasterRadarHeatmapInner({
 
     return () => {
       clearTimeout(timer);
+      if (mapRef.current) {
+        const c = mapRef.current.getCenter();
+        RADAR_SESSION_STATE.center = [c.lat, c.lng];
+        RADAR_SESSION_STATE.zoom = mapRef.current.getZoom();
+      }
       setMapReady(false);
       if (spotlightLayerRef.current && mapRef.current) {
         if (mapRef.current.hasLayer(spotlightLayerRef.current)) {
