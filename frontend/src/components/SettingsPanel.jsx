@@ -521,7 +521,7 @@ export default function SettingsPanel({
   const passwordsMatch = confirmPassword.length > 0 && newPassword === confirmPassword;
   const passwordsMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
 
-  const handleChangePassword = async (e) => {
+  const handleChangePassword = async (e, directTfaCode = null) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!currentPassword) {
       showError('Please enter your current password.', 'Validation Error');
@@ -536,6 +536,13 @@ export default function SettingsPanel({
       return;
     }
 
+    const codeToUse = typeof directTfaCode === 'string' ? directTfaCode.trim() : passwordTfaCode.trim();
+    if (tfaStatus.enabled && !showPasswordTfaModal && codeToUse.length < 6) {
+      setPasswordTfaCode('');
+      setShowPasswordTfaModal(true);
+      return;
+    }
+
     setSavingPassword(true);
     try {
       const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
@@ -545,7 +552,7 @@ export default function SettingsPanel({
         return;
       }
 
-      if (tfaStatus.enabled && passwordTfaCode.trim().length < 6) {
+      if (tfaStatus.enabled && codeToUse.length < 6) {
         showError('Please enter your 6-digit authenticator code to change your password.', '2FA Required');
         setSavingPassword(false);
         return;
@@ -560,7 +567,7 @@ export default function SettingsPanel({
         body: JSON.stringify({
           currentPassword,
           newPassword,
-          ...(tfaStatus.enabled ? { twoFactorCode: passwordTfaCode.trim() } : {})
+          ...(tfaStatus.enabled ? { twoFactorCode: codeToUse } : {})
         })
       });
 
@@ -571,6 +578,7 @@ export default function SettingsPanel({
       setNewPassword('');
       setConfirmPassword('');
       setPasswordTfaCode('');
+      setShowPasswordTfaModal(false);
       showSuccess('Your password has been securely updated.', 'Password Updated');
     } catch (err) {
       showError(err.message || 'Failed to update password.', 'Error');
@@ -585,6 +593,7 @@ export default function SettingsPanel({
   const [showTfaSetupModal, setShowTfaSetupModal] = useState(false);
   const [tfaWizardStep, setTfaWizardStep] = useState(1); // 1 = Scan QR, 2 = Backup Codes, 3 = Confirm 6-Digit
   const [showTfaDisableModal, setShowTfaDisableModal] = useState(false);
+  const [tfaDisableStep, setTfaDisableStep] = useState(1); // 1 = Password, 2 = 2FA Code
   const [tfaSetupData, setTfaSetupData] = useState(null); // { secret, otpauth, qrCode, recoveryCodes }
   const [tfaVerificationCode, setTfaVerificationCode] = useState('');
   const [tfaDisablePassword, setTfaDisablePassword] = useState('');
@@ -600,8 +609,10 @@ export default function SettingsPanel({
   const [revokingSessionId, setRevokingSessionId] = useState(null);
   const [revokingAllOthers, setRevokingAllOthers] = useState(false);
 
-  // Email Change State
+  // Email Change & Password 2FA Step Modal State
+  const [showPasswordTfaModal, setShowPasswordTfaModal] = useState(false);
   const [showEmailChangeModal, setShowEmailChangeModal] = useState(false);
+  const [emailChangeStep, setEmailChangeStep] = useState(1); // 1 = Email & Password, 2 = 2FA Code
   const [passwordTfaCode, setPasswordTfaCode] = useState('');
   const [newEmailInput, setNewEmailInput] = useState('');
   const [emailChangePassword, setEmailChangePassword] = useState('');
@@ -611,7 +622,7 @@ export default function SettingsPanel({
 
   // Account Deletion State & Handlers
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
-  const [deleteWizardStep, setDeleteWizardStep] = useState(1); // 1 = Warning & Terms, 2 = Identity & Confirmation Phrase
+  const [deleteWizardStep, setDeleteWizardStep] = useState(1); // 1 = Warning, 2 = Phrase & Password, 3 = 2FA Code
   const [deleteConfirmationPhrase, setDeleteConfirmationPhrase] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
   const [delete2faCode, setDelete2faCode] = useState('');
@@ -621,6 +632,7 @@ export default function SettingsPanel({
 
   // 2FA Backup Code Regeneration State
   const [showRegenCodesModal, setShowRegenCodesModal] = useState(false);
+  const [regenStep, setRegenStep] = useState(1); // 1 = Password, 2 = 2FA Code
   const [regenPassword, setRegenPassword] = useState('');
   const [regenTfaCode, setRegenTfaCode] = useState('');
   const [regenNewCodes, setRegenNewCodes] = useState([]);
@@ -645,6 +657,7 @@ export default function SettingsPanel({
       showTfaSetupModal ||
       showTfaDisableModal ||
       showRegenCodesModal ||
+      showPasswordTfaModal ||
       showEmailChangeModal ||
       showDeleteAccountModal ||
       showAddQrModal ||
@@ -657,7 +670,7 @@ export default function SettingsPanel({
         document.documentElement.style.overflow = prevOverflow;
       };
     }
-  }, [showTfaSetupModal, showTfaDisableModal, showRegenCodesModal, showEmailChangeModal, showDeleteAccountModal, showAddQrModal, previewQrModal]);
+  }, [showTfaSetupModal, showTfaDisableModal, showRegenCodesModal, showPasswordTfaModal, showEmailChangeModal, showDeleteAccountModal, showAddQrModal, previewQrModal]);
 
   const loadSystemHealth = async () => {
     setHealthLoading(true);
@@ -1036,6 +1049,8 @@ export default function SettingsPanel({
       if (!res.ok) throw new Error(data.error || 'Failed to disable 2FA');
       showSuccess(data.message || 'Two-Factor Authentication disabled.', 'Security Updated');
       setShowTfaDisableModal(false);
+      setTfaDisableStep(1);
+      setTfaDisableUseBackup(false);
       setTfaDisablePassword('');
       setTfaDisableCode('');
       loadSecurityData();
@@ -1134,6 +1149,7 @@ export default function SettingsPanel({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to initiate email change');
       setEmailChangeSuccess(true);
+      setEmailChangeStep(1);
       setPendingEmailChange({ newEmail: newEmailInput.trim().toLowerCase(), expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
       showSuccess(data.message || 'Verification link sent to ' + newEmailInput, 'Verification Sent');
     } catch (err) {
@@ -3327,6 +3343,7 @@ export default function SettingsPanel({
                   setNewEmailInput('');
                   setEmailChangePassword('');
                   setEmailChangeTfaCode('');
+                  setEmailChangeStep(1);
                   setEmailChangeSuccess(false);
                   setShowEmailChangeModal(true);
                 }}
@@ -3492,19 +3509,6 @@ export default function SettingsPanel({
                     </div>
                   </div>
                 </div>
-
-                {tfaStatus.enabled && (
-                  <div className="vs-form-field">
-                    <label className="vs-field-lbl">2FA Authenticator Code (Required)</label>
-                    <div className="vs-otp-inline-wrap">
-                      <OtpPinBoxes
-                        value={passwordTfaCode}
-                        onChange={setPasswordTfaCode}
-                        autoFocus={false}
-                      />
-                    </div>
-                  </div>
-                )}
               </div>
 
               <div className="vs-card-foot">
@@ -3563,6 +3567,7 @@ export default function SettingsPanel({
                       setRegenPassword('');
                       setRegenTfaCode('');
                       setRegenNewCodes([]);
+                      setRegenStep(1);
                       setCopiedRegenCodes(false);
                       setShowRegenCodesModal(true);
                     }}
@@ -3577,6 +3582,7 @@ export default function SettingsPanel({
                       setTfaDisablePassword('');
                       setTfaDisableCode('');
                       setTfaDisableUseBackup(false);
+                      setTfaDisableStep(1);
                       setShowTfaDisableModal(true);
                     }}
                   >
@@ -4103,7 +4109,7 @@ export default function SettingsPanel({
               </div>
               <div className="forgot-header-text">
                 <h3>Disable Two-Factor Authentication</h3>
-                <p>Confirm your account password to turn off 2FA protection</p>
+                <p>Step {tfaDisableStep} of 2 · {tfaDisableStep === 1 ? 'Confirm account password' : 'Verify authenticator code'}</p>
               </div>
               <button
                 type="button"
@@ -4115,95 +4121,208 @@ export default function SettingsPanel({
               </button>
             </div>
 
-            <form onSubmit={handleConfirmDisableTfa} className="forgot-form-body">
-              <div className="forgot-info-alert" style={{ background: 'rgba(239, 68, 68, 0.08)', borderColor: 'rgba(239, 68, 68, 0.25)', color: '#fca5a5' }}>
-                <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#ef4444' }}>warning</span>
-                <span>Disabling two-factor authentication reduces your account security. Future logins will only require your account password.</span>
-              </div>
-
-              <div className="input-group-modern">
-                <label>CURRENT PASSWORD (FOR SECURITY VERIFICATION)</label>
-                <div className="input-container">
-                  <span className="material-symbols-outlined input-icon">lock</span>
-                  <input
-                    type="password"
-                    placeholder="Enter current password"
-                    value={tfaDisablePassword}
-                    onChange={e => setTfaDisablePassword(e.target.value)}
-                    required
-                    autoFocus
-                  />
+            {tfaDisableStep === 1 ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!tfaDisablePassword) return;
+                  setTfaDisableCode('');
+                  setTfaDisableStep(2);
+                }}
+                className="forgot-form-body"
+              >
+                <div className="forgot-info-alert" style={{ background: 'rgba(239, 68, 68, 0.08)', borderColor: 'rgba(239, 68, 68, 0.25)', color: '#fca5a5' }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#ef4444' }}>warning</span>
+                  <span>Disabling two-factor authentication reduces your account security. Future logins will only require your account password.</span>
                 </div>
-              </div>
 
-              <div className="input-group-modern">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label style={{ margin: 0 }}>
-                    {tfaDisableUseBackup ? 'BACKUP RECOVERY CODE' : '6-DIGIT AUTHENTICATOR CODE'}
-                  </label>
+                <div className="input-group-modern">
+                  <label>CURRENT PASSWORD (FOR SECURITY VERIFICATION)</label>
+                  <div className="input-container">
+                    <span className="material-symbols-outlined input-icon">lock</span>
+                    <input
+                      type="password"
+                      placeholder="Enter current password"
+                      value={tfaDisablePassword}
+                      onChange={e => setTfaDisablePassword(e.target.value)}
+                      required
+                      autoFocus
+                    />
+                  </div>
+                </div>
+
+                <div className="forgot-action-row">
                   <button
                     type="button"
-                    className="vs-otp-switch-link"
-                    onClick={() => {
-                      setTfaDisableUseBackup((prev) => !prev);
-                      setTfaDisableCode('');
-                    }}
+                    className="forgot-cancel-btn"
+                    onClick={() => setShowTfaDisableModal(false)}
                   >
-                    {tfaDisableUseBackup ? 'Use 6-digit code instead' : 'Use backup code'}
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-modern-primary"
+                    disabled={!tfaDisablePassword}
+                  >
+                    <span>Next: Verify 2FA</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
                   </button>
                 </div>
-                {tfaDisableUseBackup ? (
-                  <div className="input-container">
-                    <span className="material-symbols-outlined input-icon">key</span>
-                    <input
-                      type="text"
-                      name="bbdrts-recovery-code"
-                      autoComplete="off"
-                      placeholder="XXXX-XXXX"
-                      value={tfaDisableCode}
-                      onChange={e => setTfaDisableCode(e.target.value.toUpperCase().trim().slice(0, 12))}
-                      style={{ fontFamily: 'var(--font-mono, monospace)', letterSpacing: '0.06em' }}
-                      required
-                    />
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmDisableTfa} className="forgot-form-body">
+                <div className="input-group-modern">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <label style={{ margin: 0 }}>
+                      {tfaDisableUseBackup ? 'BACKUP RECOVERY CODE' : '6-DIGIT AUTHENTICATOR CODE'}
+                    </label>
+                    <button
+                      type="button"
+                      className="vs-otp-switch-link"
+                      onClick={() => {
+                        setTfaDisableUseBackup((prev) => !prev);
+                        setTfaDisableCode('');
+                      }}
+                    >
+                      {tfaDisableUseBackup ? 'Use 6-digit code instead' : 'Use backup code'}
+                    </button>
                   </div>
-                ) : (
-                  <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 4px 0' }}>
-                    <OtpPinBoxes
-                      value={tfaDisableCode}
-                      onChange={setTfaDisableCode}
-                      autoFocus={false}
-                    />
-                  </div>
-                )}
+                  <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4 }}>
+                    {tfaDisableUseBackup
+                      ? 'Enter one of your single-use emergency backup codes to confirm disabling 2FA.'
+                      : 'Enter the 6-digit code from your authenticator app to confirm disabling 2FA.'}
+                  </p>
+                  {tfaDisableUseBackup ? (
+                    <div className="input-container">
+                      <span className="material-symbols-outlined input-icon">key</span>
+                      <input
+                        type="text"
+                        name="bbdrts-recovery-code"
+                        autoComplete="off"
+                        placeholder="XXXX-XXXX"
+                        value={tfaDisableCode}
+                        onChange={e => setTfaDisableCode(e.target.value.toUpperCase().trim().slice(0, 12))}
+                        style={{ fontFamily: 'var(--font-mono, monospace)', letterSpacing: '0.06em' }}
+                        autoFocus
+                        required
+                      />
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 6px 0' }}>
+                      <OtpPinBoxes
+                        value={tfaDisableCode}
+                        onChange={setTfaDisableCode}
+                        autoFocus={true}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="forgot-action-row">
+                  <button
+                    type="button"
+                    className="forgot-cancel-btn"
+                    onClick={() => setTfaDisableStep(1)}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-modern-primary"
+                    style={{ background: '#ef4444', borderColor: '#ef4444', color: '#ffffff' }}
+                    disabled={
+                      tfaSubmitting ||
+                      !tfaDisablePassword ||
+                      (tfaDisableUseBackup ? tfaDisableCode.trim().length < 6 : tfaDisableCode.replace(/\D/g, '').length !== 6)
+                    }
+                  >
+                    {tfaSubmitting ? (
+                      <>
+                        <span className="spinner-before"></span>
+                        <span>Disabling...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Disable 2FA</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>lock_open</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════════
+          PASSWORD UPDATE 2FA VERIFICATION MODAL (DEDICATED STEP)
+          ══════════════════════════════════════════════════════════════════ */}
+      {showPasswordTfaModal && createPortal(
+        <div className="modal-backdrop-auth">
+          <div className="forgot-modal-card" style={{ maxWidth: '420px' }}>
+            <div className="forgot-modal-header">
+              <div className="forgot-header-icon">
+                <span className="material-symbols-outlined">verified_user</span>
+              </div>
+              <div className="forgot-header-text">
+                <h3>Verify Identity</h3>
+                <p>Enter your 6-digit authenticator code to save your new password</p>
+              </div>
+              <button
+                type="button"
+                className="forgot-close-btn"
+                onClick={() => setShowPasswordTfaModal(false)}
+                title="Close"
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleChangePassword} className="forgot-form-body">
+              <div className="input-group-modern">
+                <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>6-DIGIT AUTHENTICATOR CODE</label>
+                <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4, textAlign: 'center' }}>
+                  Open your authenticator app and enter the current 6-digit verification code.
+                </p>
+                <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 8px 0' }}>
+                  <OtpPinBoxes
+                    value={passwordTfaCode}
+                    onChange={setPasswordTfaCode}
+                    autoFocus={true}
+                    onComplete={(code) => {
+                      if (!savingPassword && code.length === 6) {
+                        handleChangePassword(null, code);
+                      }
+                    }}
+                    onSubmit={(e, code) => handleChangePassword(e, code || passwordTfaCode)}
+                  />
+                </div>
               </div>
 
               <div className="forgot-action-row">
                 <button
                   type="button"
                   className="forgot-cancel-btn"
-                  onClick={() => setShowTfaDisableModal(false)}
+                  onClick={() => setShowPasswordTfaModal(false)}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   className="btn-modern-primary"
-                  style={{ background: '#ef4444', borderColor: '#ef4444', color: '#ffffff' }}
-                  disabled={
-                    tfaSubmitting ||
-                    !tfaDisablePassword ||
-                    (tfaDisableUseBackup ? tfaDisableCode.trim().length < 6 : tfaDisableCode.replace(/\D/g, '').length !== 6)
-                  }
+                  disabled={savingPassword || passwordTfaCode.replace(/\D/g, '').length !== 6}
                 >
-                  {tfaSubmitting ? (
+                  {savingPassword ? (
                     <>
                       <span className="spinner-before"></span>
-                      <span>Disabling...</span>
+                      <span>Updating...</span>
                     </>
                   ) : (
                     <>
-                      <span>Disable 2FA</span>
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>lock_open</span>
+                      <span>Verify &amp; Update</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>check_circle</span>
                     </>
                   )}
                 </button>
@@ -4226,7 +4345,11 @@ export default function SettingsPanel({
               </div>
               <div className="forgot-header-text">
                 <h3>Regenerate Recovery Codes</h3>
-                <p>Issue 8 fresh single-use 2FA backup codes</p>
+                <p>
+                  {regenNewCodes.length > 0
+                    ? 'Save your 8 new single-use recovery codes'
+                    : `Step ${regenStep} of 2 · ${regenStep === 1 ? 'Confirm account password' : 'Verify authenticator code'}`}
+                </p>
               </div>
               <button
                 type="button"
@@ -4287,6 +4410,7 @@ export default function SettingsPanel({
                       setRegenNewCodes([]);
                       setRegenPassword('');
                       setRegenTfaCode('');
+                      setRegenStep(1);
                     }}
                   >
                     <span>I Have Saved My Codes</span>
@@ -4294,8 +4418,16 @@ export default function SettingsPanel({
                   </button>
                 </div>
               </div>
-            ) : (
-              <form onSubmit={handleRegenerateBackupCodes} className="forgot-form-body">
+            ) : regenStep === 1 ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!regenPassword) return;
+                  setRegenTfaCode('');
+                  setRegenStep(2);
+                }}
+                className="forgot-form-body"
+              >
                 <div className="forgot-info-alert">
                   <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#f59e0b' }}>warning</span>
                   <span>Generating a new set will immediately invalidate any remaining unused recovery codes.</span>
@@ -4316,13 +4448,36 @@ export default function SettingsPanel({
                   </div>
                 </div>
 
+                <div className="forgot-action-row">
+                  <button
+                    type="button"
+                    className="forgot-cancel-btn"
+                    onClick={() => setShowRegenCodesModal(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-modern-primary"
+                    disabled={!regenPassword}
+                  >
+                    <span>Next: Verify 2FA</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleRegenerateBackupCodes} className="forgot-form-body">
                 <div className="input-group-modern">
-                  <label style={{ display: 'block', textAlign: 'center', marginBottom: '6px' }}>6-DIGIT AUTHENTICATOR CODE</label>
-                  <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 4px 0' }}>
+                  <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>6-DIGIT AUTHENTICATOR CODE</label>
+                  <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4, textAlign: 'center' }}>
+                    Enter the 6-digit code from your authenticator app to issue 8 fresh recovery codes.
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 8px 0' }}>
                     <OtpPinBoxes
                       value={regenTfaCode}
                       onChange={setRegenTfaCode}
-                      autoFocus={false}
+                      autoFocus={true}
                     />
                   </div>
                 </div>
@@ -4331,9 +4486,9 @@ export default function SettingsPanel({
                   <button
                     type="button"
                     className="forgot-cancel-btn"
-                    onClick={() => setShowRegenCodesModal(false)}
+                    onClick={() => setRegenStep(1)}
                   >
-                    Cancel
+                    Back
                   </button>
                   <button
                     type="submit"
@@ -4373,7 +4528,13 @@ export default function SettingsPanel({
               </div>
               <div className="forgot-header-text">
                 <h3>Change Account Email Address</h3>
-                <p>Update your primary login email with dual verification</p>
+                <p>
+                  {emailChangeSuccess
+                    ? 'Verification link dispatched'
+                    : tfaStatus.enabled
+                      ? `Step ${emailChangeStep} of 2 · ${emailChangeStep === 1 ? 'Enter new email & password' : 'Verify authenticator code'}`
+                      : 'Update your primary login email with dual verification'}
+                </p>
               </div>
               <button
                 type="button"
@@ -4402,8 +4563,24 @@ export default function SettingsPanel({
                   </button>
                 </div>
               </div>
-            ) : (
-              <form onSubmit={handleRequestEmailChange} className="forgot-form-body">
+            ) : (!tfaStatus.enabled || emailChangeStep === 1) ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newEmailInput || !emailChangePassword) return;
+                  if (newEmailInput.trim().toLowerCase() === (currentUser?.email || '').trim().toLowerCase()) {
+                    showError('The new email address cannot be the same as your current email address.', 'Invalid Email');
+                    return;
+                  }
+                  if (tfaStatus.enabled) {
+                    setEmailChangeTfaCode('');
+                    setEmailChangeStep(2);
+                  } else {
+                    handleRequestEmailChange(e);
+                  }
+                }}
+                className="forgot-form-body"
+              >
                 <div className="forgot-info-alert">
                   <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#22c55e' }}>verified</span>
                   <span>A verification link valid for 60 minutes will be sent to your new email. Your current address (<strong>{currentUser?.email}</strong>) will also receive an emergency alert with an immediate cancel button.</span>
@@ -4438,19 +4615,6 @@ export default function SettingsPanel({
                   </div>
                 </div>
 
-                {tfaStatus.enabled && (
-                  <div className="input-group-modern">
-                    <label style={{ display: 'block', textAlign: 'center', marginBottom: '6px' }}>6-DIGIT AUTHENTICATOR CODE (REQUIRED)</label>
-                    <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 4px 0' }}>
-                      <OtpPinBoxes
-                        value={emailChangeTfaCode}
-                        onChange={setEmailChangeTfaCode}
-                        autoFocus={false}
-                      />
-                    </div>
-                  </div>
-                )}
-
                 <div className="forgot-action-row">
                   <button
                     type="button"
@@ -4462,7 +4626,55 @@ export default function SettingsPanel({
                   <button
                     type="submit"
                     className="btn-modern-primary"
-                    disabled={emailChangeSubmitting || !newEmailInput || !emailChangePassword || (tfaStatus.enabled && emailChangeTfaCode.length < 6)}
+                    disabled={emailChangeSubmitting || !newEmailInput || !emailChangePassword}
+                  >
+                    {tfaStatus.enabled ? (
+                      <>
+                        <span>Next: Verify 2FA</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
+                      </>
+                    ) : emailChangeSubmitting ? (
+                      <>
+                        <span className="spinner-before"></span>
+                        <span>Sending Link...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Send Verification Link</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>send</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleRequestEmailChange} className="forgot-form-body">
+                <div className="input-group-modern">
+                  <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>6-DIGIT AUTHENTICATOR CODE</label>
+                  <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4, textAlign: 'center' }}>
+                    Confirm the change to <strong>{newEmailInput}</strong> with your 6-digit authenticator code.
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 8px 0' }}>
+                    <OtpPinBoxes
+                      value={emailChangeTfaCode}
+                      onChange={setEmailChangeTfaCode}
+                      autoFocus={true}
+                    />
+                  </div>
+                </div>
+
+                <div className="forgot-action-row">
+                  <button
+                    type="button"
+                    className="forgot-cancel-btn"
+                    onClick={() => setEmailChangeStep(1)}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-modern-primary"
+                    disabled={emailChangeSubmitting || emailChangeTfaCode.length < 6}
                   >
                     {emailChangeSubmitting ? (
                       <>
@@ -4496,7 +4708,7 @@ export default function SettingsPanel({
               </div>
               <div className="forgot-header-text">
                 <h3>Request Account Deletion</h3>
-                <p>Step {deleteWizardStep} of 2 · 30-Day Grace Period Safeguard</p>
+                <p>Step {deleteWizardStep} of {tfaStatus.enabled ? 3 : 2} · 30-Day Grace Period Safeguard</p>
               </div>
               <button
                 type="button"
@@ -4571,8 +4783,20 @@ export default function SettingsPanel({
                   </button>
                 </div>
               </div>
-            ) : (
-              <form onSubmit={handleRequestAccountDeletion} className="forgot-form-body">
+            ) : deleteWizardStep === 2 ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (deleteConfirmationPhrase.trim() !== 'DELETE MY ACCOUNT' || !deletePassword) return;
+                  if (tfaStatus.enabled) {
+                    setDelete2faCode('');
+                    setDeleteWizardStep(3);
+                  } else {
+                    handleRequestAccountDeletion(e);
+                  }
+                }}
+                className="forgot-form-body"
+              >
                 <div className="forgot-info-alert" style={{ background: 'rgba(239, 68, 68, 0.08)', borderColor: 'rgba(239, 68, 68, 0.25)', color: '#fca5a5' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#ef4444' }}>lock</span>
                   <span>To prevent accidental closure, confirm your identity and type <strong>DELETE MY ACCOUNT</strong> below.</span>
@@ -4608,19 +4832,6 @@ export default function SettingsPanel({
                   </div>
                 </div>
 
-                {tfaStatus.enabled && (
-                  <div className="input-group-modern">
-                    <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>6-DIGIT AUTHENTICATOR CODE (2FA VERIFICATION)</label>
-                    <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 10px 0' }}>
-                      <OtpPinBoxes
-                        value={delete2faCode}
-                        onChange={setDelete2faCode}
-                        autoFocus={false}
-                      />
-                    </div>
-                  </div>
-                )}
-
                 <div className="forgot-action-row" style={{ marginTop: '18px' }}>
                   <button
                     type="button"
@@ -4632,7 +4843,55 @@ export default function SettingsPanel({
                   <button
                     type="submit"
                     className="btn-modern-danger"
-                    disabled={deleteSubmitting || deleteConfirmationPhrase.trim() !== 'DELETE MY ACCOUNT' || !deletePassword || (tfaStatus.enabled && delete2faCode.length < 6)}
+                    disabled={deleteSubmitting || deleteConfirmationPhrase.trim() !== 'DELETE MY ACCOUNT' || !deletePassword}
+                  >
+                    {tfaStatus.enabled ? (
+                      <>
+                        <span>Next: Verify 2FA</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
+                      </>
+                    ) : deleteSubmitting ? (
+                      <>
+                        <span className="spinner-before"></span>
+                        <span>Scheduling...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Schedule Deletion (30 Days)</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>person_remove</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleRequestAccountDeletion} className="forgot-form-body">
+                <div className="input-group-modern">
+                  <label style={{ display: 'block', textAlign: 'center', marginBottom: '4px' }}>6-DIGIT AUTHENTICATOR CODE</label>
+                  <p style={{ margin: '0 0 12px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4, textAlign: 'center' }}>
+                    Enter the 6-digit code from your authenticator app to confirm scheduling account deletion.
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 10px 0' }}>
+                    <OtpPinBoxes
+                      value={delete2faCode}
+                      onChange={setDelete2faCode}
+                      autoFocus={true}
+                    />
+                  </div>
+                </div>
+
+                <div className="forgot-action-row" style={{ marginTop: '18px' }}>
+                  <button
+                    type="button"
+                    className="forgot-cancel-btn"
+                    onClick={() => setDeleteWizardStep(2)}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-modern-danger"
+                    disabled={deleteSubmitting || delete2faCode.length < 6}
                   >
                     {deleteSubmitting ? (
                       <>
