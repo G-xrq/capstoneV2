@@ -1845,11 +1845,14 @@ function DisasterRadarHeatmapInner({
   const owmRainLayerRef = useRef(null);
   const windCanvasRef = useRef(null);
   const windFieldGridRef = useRef(
-    RADAR_SESSION_STATE.windCache && (Date.now() - RADAR_SESSION_STATE.windCache.fetchedAt < RADAR_CACHE_TTL_MS)
+    RADAR_SESSION_STATE.windCache &&
+    RADAR_SESSION_STATE.windCache.grid?.hourlyU?.length &&
+    (Date.now() - RADAR_SESSION_STATE.windCache.fetchedAt < RADAR_CACHE_TTL_MS)
       ? RADAR_SESSION_STATE.windCache.grid
       : null
   );
   const windAnimFrameRef = useRef(null);
+  const showWeatherRadarRef = useRef(RADAR_SESSION_STATE.showWeatherRadar);
   const earthquakeGroupRef = useRef(null);
   const volcanoesGroupRef = useRef(null);
   const hazardVectorRendererRef = useRef(null);
@@ -2328,7 +2331,15 @@ function DisasterRadarHeatmapInner({
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-  // ── 0A. Live Animated Wind Flow Streamlines (49-Point PAR Vector Field, Native Leaflet weatherPane Canvas) ──
+  // Keep showWeatherRadarRef synced so Wind Flow seamlessly locks to the 3-day Rain timeline when active, and snaps back to NOW when off
+  useEffect(() => {
+    showWeatherRadarRef.current = showWeatherRadar;
+    if (!showWeatherRadar && showWindFlow && windFieldGridRef.current?.stats) {
+      setWindFlowStats(windFieldGridRef.current.stats);
+    }
+  }, [showWeatherRadar, showWindFlow]);
+
+  // ── 0A. Live Animated Wind Flow Streamlines (49-Point PAR Vector Field, Synced to 3-Day Rain Timeline When Active) ──
   useEffect(() => {
     const map = mapRef.current;
 
@@ -2408,11 +2419,76 @@ function DisasterRadarHeatmapInner({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
+      // Reusable 7x7 scratch buffers for zero-allocation 60 FPS temporal wind interpolation
+      const blendU = Array.from({ length: grid.rows }, () => Array(grid.cols).fill(0));
+      const blendV = Array.from({ length: grid.rows }, () => Array(grid.cols).fill(0));
+      const liveGridView = {
+        lats: grid.lats,
+        lngs: grid.lngs,
+        rows: grid.rows,
+        cols: grid.cols,
+        uMatrix: grid.uMatrix,
+        vMatrix: grid.vMatrix
+      };
+      let lastStatsHour = -1;
+
       const step = () => {
         if (cancelled || !mapRef.current) return;
         const size = mapRef.current.getSize();
         const w = size.x;
         const h = size.y;
+
+        // When Rain Radar is active, continuously interpolate the 49-pt wind vector field to the exact 3-day Rain timeline hour
+        if (showWeatherRadarRef.current && grid.hourlyU && grid.hourlyU.length > 1) {
+          const totalHrs = grid.hourlyU.length - 1;
+          const wrapLen = 0.85;
+          const cycleLen = totalHrs + wrapLen;
+          const rawT = rainAnimTimeRef.current ?? (grid.nowHourIdx || 0);
+          const wrappedT = ((rawT % cycleLen) + cycleLen) % cycleLen;
+
+          let uA, uB, vA, vB, frac, displayHour;
+          if (wrappedT <= totalHrs) {
+            const h0 = Math.min(totalHrs - 1, Math.floor(wrappedT));
+            const h1 = Math.min(totalHrs, h0 + 1);
+            uA = grid.hourlyU[h0];
+            uB = grid.hourlyU[h1];
+            vA = grid.hourlyV[h0];
+            vB = grid.hourlyV[h1];
+            frac = wrappedT - h0;
+            displayHour = Math.min(totalHrs, Math.round(wrappedT));
+          } else {
+            uA = grid.hourlyU[totalHrs];
+            uB = grid.hourlyU[0];
+            vA = grid.hourlyV[totalHrs];
+            vB = grid.hourlyV[0];
+            const u = (wrappedT - totalHrs) / wrapLen;
+            frac = u * u * (3 - 2 * u);
+            displayHour = totalHrs;
+          }
+
+          const inv = 1 - frac;
+          for (let r = 0; r < grid.rows; r++) {
+            for (let c = 0; c < grid.cols; c++) {
+              blendU[r][c] = uA[r][c] * inv + uB[r][c] * frac;
+              blendV[r][c] = vA[r][c] * inv + vB[r][c] * frac;
+            }
+          }
+          liveGridView.uMatrix = blendU;
+          liveGridView.vMatrix = blendV;
+
+          if (displayHour !== lastStatsHour && grid.hourlyStats?.[displayHour]) {
+            lastStatsHour = displayHour;
+            setWindFlowStats(grid.hourlyStats[displayHour]);
+          }
+        } else {
+          // Rain Radar is OFF -> stay locked to live NOW wind conditions
+          liveGridView.uMatrix = grid.uMatrix;
+          liveGridView.vMatrix = grid.vMatrix;
+          if (lastStatsHour !== -2) {
+            lastStatsHour = -2;
+            if (grid.stats) setWindFlowStats(grid.stats);
+          }
+        }
 
         if (!isMoving && w > 0 && h > 0) {
           // Soft silk trail fade using destination-out so the underlying map remains 100% crisp
@@ -2437,7 +2513,7 @@ function DisasterRadarHeatmapInner({
               particles[i] = spawnParticle(w, h);
               continue;
             }
-            const vec = interpolateWindVector(grid, ll.lat, ll.lng);
+            const vec = interpolateWindVector(liveGridView, ll.lat, ll.lng);
             if (!vec) continue;
 
             const boost = vec.speed < 8 ? 1.85 : 1.0;
@@ -2479,7 +2555,7 @@ function DisasterRadarHeatmapInner({
     map.on('movestart zoomstart', handleMoveStart);
     map.on('moveend zoomend resize', handleMoveEnd);
 
-    if (windFieldGridRef.current) {
+    if (windFieldGridRef.current?.hourlyU?.length) {
       if (windFieldGridRef.current.stats) {
         setWindFlowStats(windFieldGridRef.current.stats);
       }
@@ -2496,7 +2572,7 @@ function DisasterRadarHeatmapInner({
         });
       });
 
-      const gridUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=Asia%2FManila`;
+      const gridUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&past_hours=3&forecast_hours=69&timezone=Asia%2FManila`;
       fetch(gridUrl)
         .then((r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -2505,36 +2581,63 @@ function DisasterRadarHeatmapInner({
         .then((payload) => {
           if (cancelled) return;
           const list = Array.isArray(payload) ? payload : [payload];
+          const times = Array.isArray(list[0]?.hourly?.time) ? list[0].hourly.time : [];
+          if (!times.length) throw new Error('Empty wind grid');
+
           const rows = PH_WIND_GRID_LATS.length;
           const cols = PH_WIND_GRID_LNGS.length;
-          const uMatrix = Array.from({ length: rows }, () => Array(cols).fill(0));
-          const vMatrix = Array.from({ length: rows }, () => Array(cols).fill(0));
-          let maxSpeed = 0;
-          let maxGust = 0;
-          let avgSum = 0;
-          let count = 0;
+          const nowHourIdx = Math.min(3, times.length - 1);
 
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const cur = list[r * cols + c]?.current || {};
-              const spd = Number(cur.wind_speed_10m || 0);
-              const gust = Number(cur.wind_gusts_10m || spd);
-              const dirRad = (Number(cur.wind_direction_10m || 0) * Math.PI) / 180;
-              uMatrix[r][c] = -spd * Math.sin(dirRad);
-              vMatrix[r][c] = -spd * Math.cos(dirRad);
-              if (spd > maxSpeed) maxSpeed = spd;
-              if (gust > maxGust) maxGust = gust;
-              avgSum += spd;
-              count += 1;
+          const hourlyU = [];
+          const hourlyV = [];
+          const hourlyStats = [];
+
+          for (let t = 0; t < times.length; t++) {
+            const uMat = Array.from({ length: rows }, () => Array(cols).fill(0));
+            const vMat = Array.from({ length: rows }, () => Array(cols).fill(0));
+            let maxSpeed = 0;
+            let maxGust = 0;
+            let avgSum = 0;
+            let count = 0;
+
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                const hData = list[r * cols + c]?.hourly || {};
+                const spd = Number(hData.wind_speed_10m?.[t] || 0);
+                const gust = Number(hData.wind_gusts_10m?.[t] || spd);
+                const dirRad = (Number(hData.wind_direction_10m?.[t] || 0) * Math.PI) / 180;
+                uMat[r][c] = -spd * Math.sin(dirRad);
+                vMat[r][c] = -spd * Math.cos(dirRad);
+                if (spd > maxSpeed) maxSpeed = spd;
+                if (gust > maxGust) maxGust = gust;
+                avgSum += spd;
+                count += 1;
+              }
             }
+
+            hourlyU.push(uMat);
+            hourlyV.push(vMat);
+            hourlyStats.push({
+              maxSpeed: Math.round(maxSpeed),
+              maxGust: Math.round(maxGust),
+              avgSpeed: count ? Math.round(avgSum / count) : 0
+            });
           }
 
-          const stats = {
-            maxSpeed: Math.round(maxSpeed),
-            maxGust: Math.round(maxGust),
-            avgSpeed: count ? Math.round(avgSum / count) : 0
+          const stats = hourlyStats[nowHourIdx] || hourlyStats[0];
+          const grid = {
+            lats: PH_WIND_GRID_LATS,
+            lngs: PH_WIND_GRID_LNGS,
+            rows,
+            cols,
+            uMatrix: hourlyU[nowHourIdx],
+            vMatrix: hourlyV[nowHourIdx],
+            stats,
+            hourlyU,
+            hourlyV,
+            hourlyStats,
+            nowHourIdx
           };
-          const grid = { lats: PH_WIND_GRID_LATS, lngs: PH_WIND_GRID_LNGS, rows, cols, uMatrix, vMatrix, stats };
           windFieldGridRef.current = grid;
           RADAR_SESSION_STATE.windCache = { fetchedAt: Date.now(), grid };
           setWindFlowStats(stats);
