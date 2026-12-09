@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import './EditProfileModal.css';
 import VercelIcon from './VercelIcon';
+import OtpPinBoxes from './OtpPinBoxes';
 import { useToast } from '../context/ToastContext';
 import { regions as fetchRegions, provinces as fetchProvinces, cities as fetchCities, barangays as fetchBarangays } from 'select-philippines-address';
 import { autoCropQrScreenshot, extractQrVoucherText } from '../utils/qrCropper';
@@ -527,7 +528,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
       setOtpStep('sent');
       setOtpCode('');
       setOtpTargetDisplay(data.recipient || formatPhMobileDisplay(phone));
-      setOtpProvider(data.provider || 'Cloud SMS Gateway');
+      setOtpProvider(data.provider || 'TextBee Android SIM Gateway');
       setOtpCooldown(Number(data.cooldownSec || 60));
       showSuccess(`6-digit SMS code sent to ${data.recipient || formatPhMobileDisplay(phone)}.`, 'SMS Sent');
     } catch (err) {
@@ -629,7 +630,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                   Enter 6-digit SMS code sent to <strong className="epm2-mono">{otpTargetDisplay}</strong>
                 </div>
                 <div className="epm2-otp-card-sub">
-                  Delivered via {otpProvider || 'Cloud SMS Gateway'} · Expires in 5 minutes
+                  Delivered via {otpProvider || 'TextBee SMS Gateway'} · Expires in 5 minutes
                 </div>
               </div>
               <button
@@ -642,26 +643,19 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
               </button>
             </div>
 
-            <div className="epm2-otp-input-row">
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                className="epm2-otp-code-input epm2-mono"
+            <div className="epm2-otp-input-row" style={{ flexWrap: 'wrap', gap: '10px', justifyContent: 'space-between' }}>
+              <OtpPinBoxes
                 value={otpCode}
-                onChange={(e) => {
-                  setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                onChange={(next) => {
+                  setOtpCode(next);
                   if (otpError) setOtpError('');
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && otpCode.length === 6 && !otpVerifying) {
-                    e.preventDefault();
+                autoFocus={true}
+                onSubmit={() => {
+                  if (otpCode.length === 6 && !otpVerifying) {
                     handleVerifyMobileOtp();
                   }
                 }}
-                placeholder="000000"
-                autoFocus
               />
               <button
                 type="button"

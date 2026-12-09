@@ -589,6 +589,7 @@ export default function SettingsPanel({
   const [tfaVerificationCode, setTfaVerificationCode] = useState('');
   const [tfaDisablePassword, setTfaDisablePassword] = useState('');
   const [tfaDisableCode, setTfaDisableCode] = useState('');
+  const [tfaDisableUseBackup, setTfaDisableUseBackup] = useState(false);
   const [tfaSubmitting, setTfaSubmitting] = useState(false);
   const [copiedCodes, setCopiedCodes] = useState(false);
   const [copiedSecret, setCopiedSecret] = useState(false);
@@ -629,6 +630,7 @@ export default function SettingsPanel({
   // Security Activity Log, Pending Email Change, Trusted Devices, RA 10173 Data Export & Live System Health
   const [securityEvents, setSecurityEvents] = useState([]);
   const [securityEventsLoading, setSecurityEventsLoading] = useState(false);
+  const [showAllSecurityEvents, setShowAllSecurityEvents] = useState(false);
   const [pendingEmailChange, setPendingEmailChange] = useState(null);
   const [cancellingPendingEmail, setCancellingPendingEmail] = useState(false);
   const [revokingTrustedDevices, setRevokingTrustedDevices] = useState(false);
@@ -637,7 +639,7 @@ export default function SettingsPanel({
   const [relayerStatus, setRelayerStatus] = useState(null);
   const [healthLoading, setHealthLoading] = useState(false);
 
-  // Lock background scrolling while any security modal is open to ensure fixed screen positioning
+  // Lock background scrolling strictly on <html> (never <body>) so sticky .ref-sidebar never breaks
   useEffect(() => {
     const isAnyModalOpen = Boolean(
       showTfaSetupModal ||
@@ -649,10 +651,10 @@ export default function SettingsPanel({
       previewQrModal
     );
     if (isAnyModalOpen) {
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
+      const prevOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = 'hidden';
       return () => {
-        document.body.style.overflow = prevOverflow;
+        document.documentElement.style.overflow = prevOverflow;
       };
     }
   }, [showTfaSetupModal, showTfaDisableModal, showRegenCodesModal, showEmailChangeModal, showDeleteAccountModal, showAddQrModal, previewQrModal]);
@@ -3494,16 +3496,13 @@ export default function SettingsPanel({
                 {tfaStatus.enabled && (
                   <div className="vs-form-field">
                     <label className="vs-field-lbl">2FA Authenticator Code (Required)</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      className="vs-input"
-                      placeholder="6-digit code from authenticator app"
-                      value={passwordTfaCode}
-                      onChange={(e) => setPasswordTfaCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
-                      autoComplete="one-time-code"
-                    />
+                    <div className="vs-otp-inline-wrap">
+                      <OtpPinBoxes
+                        value={passwordTfaCode}
+                        onChange={setPasswordTfaCode}
+                        autoFocus={false}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -3577,6 +3576,7 @@ export default function SettingsPanel({
                     onClick={() => {
                       setTfaDisablePassword('');
                       setTfaDisableCode('');
+                      setTfaDisableUseBackup(false);
                       setShowTfaDisableModal(true);
                     }}
                   >
@@ -3704,13 +3704,13 @@ export default function SettingsPanel({
               </button>
             </div>
 
-            <div className="vs-sessions-list">
+            <div className={`vs-sessions-list vs-activity-list ${showAllSecurityEvents ? 'is-expanded' : ''}`}>
               {securityEventsLoading ? (
                 <div className="vs-empty-note">Loading security log...</div>
               ) : securityEvents.length === 0 ? (
                 <div className="vs-empty-note">No recent security events recorded for this account yet.</div>
               ) : (
-                securityEvents.slice(0, 10).map((ev, idx) => {
+                (showAllSecurityEvents ? securityEvents : securityEvents.slice(0, 3)).map((ev, idx) => {
                   const tone = ev.status === 'FAILED' ? 'is-err' : ev.status === 'WARNING' ? 'is-warn' : 'is-ok';
                   return (
                     <div key={ev.id || idx} className="vs-activity-row">
@@ -3737,6 +3737,23 @@ export default function SettingsPanel({
                 })
               )}
             </div>
+
+            {!securityEventsLoading && securityEvents.length > 3 && (
+              <button
+                type="button"
+                className="vs-card-foot-action"
+                onClick={() => setShowAllSecurityEvents((prev) => !prev)}
+              >
+                <span>
+                  {showAllSecurityEvents
+                    ? 'Show fewer events'
+                    : `View all ${securityEvents.length} recent events`}
+                </span>
+                <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                  {showAllSecurityEvents ? 'expand_less' : 'expand_more'}
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Card 5: Data Portability & Danger Zone (RA 10173 Export + Sign Out + Delete Account) */}
@@ -4120,18 +4137,44 @@ export default function SettingsPanel({
               </div>
 
               <div className="input-group-modern">
-                <label>6-DIGIT AUTHENTICATOR CODE OR RECOVERY CODE (REQUIRED)</label>
-                <div className="input-container">
-                  <span className="material-symbols-outlined input-icon">verified_user</span>
-                  <input
-                    type="text"
-                    placeholder="6-digit TOTP or XXXX-XXXX backup code"
-                    value={tfaDisableCode}
-                    onChange={e => setTfaDisableCode(e.target.value.trim().slice(0, 12))}
-                    autoComplete="one-time-code"
-                    required
-                  />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label style={{ margin: 0 }}>
+                    {tfaDisableUseBackup ? 'BACKUP RECOVERY CODE' : '6-DIGIT AUTHENTICATOR CODE'}
+                  </label>
+                  <button
+                    type="button"
+                    className="vs-otp-switch-link"
+                    onClick={() => {
+                      setTfaDisableUseBackup((prev) => !prev);
+                      setTfaDisableCode('');
+                    }}
+                  >
+                    {tfaDisableUseBackup ? 'Use 6-digit code instead' : 'Use backup code'}
+                  </button>
                 </div>
+                {tfaDisableUseBackup ? (
+                  <div className="input-container">
+                    <span className="material-symbols-outlined input-icon">key</span>
+                    <input
+                      type="text"
+                      name="bbdrts-recovery-code"
+                      autoComplete="off"
+                      placeholder="XXXX-XXXX"
+                      value={tfaDisableCode}
+                      onChange={e => setTfaDisableCode(e.target.value.toUpperCase().trim().slice(0, 12))}
+                      style={{ fontFamily: 'var(--font-mono, monospace)', letterSpacing: '0.06em' }}
+                      required
+                    />
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 4px 0' }}>
+                    <OtpPinBoxes
+                      value={tfaDisableCode}
+                      onChange={setTfaDisableCode}
+                      autoFocus={false}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="forgot-action-row">
@@ -4146,7 +4189,11 @@ export default function SettingsPanel({
                   type="submit"
                   className="btn-modern-primary"
                   style={{ background: '#ef4444', borderColor: '#ef4444', color: '#ffffff' }}
-                  disabled={tfaSubmitting || !tfaDisablePassword || tfaDisableCode.trim().length < 6}
+                  disabled={
+                    tfaSubmitting ||
+                    !tfaDisablePassword ||
+                    (tfaDisableUseBackup ? tfaDisableCode.trim().length < 6 : tfaDisableCode.replace(/\D/g, '').length !== 6)
+                  }
                 >
                   {tfaSubmitting ? (
                     <>
@@ -4270,18 +4317,12 @@ export default function SettingsPanel({
                 </div>
 
                 <div className="input-group-modern">
-                  <label>6-DIGIT AUTHENTICATOR CODE</label>
-                  <div className="input-container">
-                    <span className="material-symbols-outlined input-icon">verified_user</span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="Enter 6-digit authenticator code"
+                  <label style={{ display: 'block', textAlign: 'center', marginBottom: '6px' }}>6-DIGIT AUTHENTICATOR CODE</label>
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 4px 0' }}>
+                    <OtpPinBoxes
                       value={regenTfaCode}
-                      onChange={(e) => setRegenTfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      autoComplete="one-time-code"
-                      required
+                      onChange={setRegenTfaCode}
+                      autoFocus={false}
                     />
                   </div>
                 </div>
@@ -4399,17 +4440,12 @@ export default function SettingsPanel({
 
                 {tfaStatus.enabled && (
                   <div className="input-group-modern">
-                    <label>2FA AUTHENTICATOR CODE (REQUIRED)</label>
-                    <div className="input-container">
-                      <span className="material-symbols-outlined input-icon">verified_user</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        placeholder="Enter 6-digit authenticator code"
+                    <label style={{ display: 'block', textAlign: 'center', marginBottom: '6px' }}>6-DIGIT AUTHENTICATOR CODE (REQUIRED)</label>
+                    <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 4px 0' }}>
+                      <OtpPinBoxes
                         value={emailChangeTfaCode}
-                        onChange={e => setEmailChangeTfaCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
-                        required
+                        onChange={setEmailChangeTfaCode}
+                        autoFocus={false}
                       />
                     </div>
                   </div>

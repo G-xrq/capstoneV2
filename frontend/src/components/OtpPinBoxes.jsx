@@ -84,8 +84,10 @@ export default function OtpPinBoxes({ value = '', onChange, onComplete, autoFocu
           key={i}
           ref={inputRefs[i]}
           type="text"
+          name={`bbdrts-otp-digit-${i}`}
           inputMode="numeric"
           pattern="[0-9]*"
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
           maxLength={1}
           value={digit}
           onChange={e => handleChange(i, e)}

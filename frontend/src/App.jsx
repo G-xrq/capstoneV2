@@ -398,8 +398,28 @@ export default function App() {
 
   const [systemPrefTheme, setSystemPrefTheme] = useState(resolveSystemTheme);
 
-  /* ── Per-User Dashboard Preferences (strictly scoped to the currently logged-in dbUser) ── */
-  const [workspacePrefs, setWorkspacePrefs] = useState(() => ({ ...DEFAULT_WORKSPACE_PREFS }));
+  /* ── Per-User Dashboard Preferences (strictly scoped to the currently logged-in dbUser; seeded from boot snapshot on refresh to prevent 0ms theme/accent flash) ── */
+  const saveBootPrefsSnapshot = (prefsObj) => {
+    try {
+      if (!prefsObj) {
+        localStorage.removeItem('bbdrts_active_boot_prefs');
+      } else {
+        localStorage.setItem('bbdrts_active_boot_prefs', JSON.stringify(sanitizeWorkspacePrefs(prefsObj)));
+      }
+    } catch (_) {}
+  };
+
+  const [workspacePrefs, setWorkspacePrefs] = useState(() => {
+    try {
+      if (localStorage.getItem('bbdrts_token')) {
+        const bootRaw = localStorage.getItem('bbdrts_active_boot_prefs');
+        if (bootRaw) {
+          return sanitizeWorkspacePrefs(parsePrefsObj(bootRaw));
+        }
+      }
+    } catch (_) {}
+    return { ...DEFAULT_WORKSPACE_PREFS };
+  });
   const interfaceMode = workspacePrefs.experienceMode;
   const accentTheme = workspacePrefs.accentTheme || 'emerald';
   const language = workspacePrefs.language;
@@ -407,8 +427,9 @@ export default function App() {
   const reducedMotion = workspacePrefs.reducedMotion;
   const highContrast = workspacePrefs.highContrast;
   const lowBandwidthMode = workspacePrefs.lowBandwidthMode;
-  const themeMode = dbUser ? (workspacePrefs.themePreference || publicTheme) : publicTheme;
-  const theme = dbUser
+  const hasBootSession = Boolean(dbUser || (authLoading && typeof window !== 'undefined' && localStorage.getItem('bbdrts_token')));
+  const themeMode = hasBootSession ? (workspacePrefs.themePreference || publicTheme) : publicTheme;
+  const theme = hasBootSession
     ? (workspacePrefs.themePreference === 'system'
         ? systemPrefTheme
         : (workspacePrefs.themePreference === 'light' || workspacePrefs.themePreference === 'dark'
@@ -428,13 +449,14 @@ export default function App() {
     latencyMs: 42
   });
 
-  // Dashboard customization ONLY applies when the signed-in user's dashboard itself is active (never AuthView, LandingView, Onboarding, or other users)
+  // Dashboard customization ONLY applies when the signed-in user's dashboard itself is active (or restoring session on refresh to prevent accent flash)
   const isDashboardViewActive = Boolean(dbUser && !showAuth && !isAdminAuthScreen && !authTransition.active && !showOnboardingModal);
+  const isAccentBootPreserved = Boolean(authLoading && !showAuth && !isAdminAuthScreen && typeof window !== 'undefined' && localStorage.getItem('bbdrts_token'));
 
   // Global React-safe UI translator for authenticated pages, modals, notifications, dropdowns, and portals
   useWorkspaceDomTranslator(language, isDashboardViewActive);
   useGlobalModalScrollLock();
-  useAccentThemeEngine(accentTheme, isDashboardViewActive);
+  useAccentThemeEngine(accentTheme, isDashboardViewActive || isAccentBootPreserved);
 
   const runInstantThemeSwitch = (cb) => {
     const css = document.createElement('style');
@@ -469,7 +491,9 @@ export default function App() {
     if (key) {
       try {
         const existingLocal = parsePrefsObj(localStorage.getItem(key));
-        localStorage.setItem(key, JSON.stringify({ ...existingLocal, ...patchPrefs }));
+        const mergedLocal = { ...existingLocal, ...patchPrefs };
+        localStorage.setItem(key, JSON.stringify(mergedLocal));
+        saveBootPrefsSnapshot({ ...workspacePrefs, ...patchPrefs });
       } catch (_) {}
     }
     const token = localStorage.getItem('bbdrts_token');
@@ -498,11 +522,13 @@ export default function App() {
     clearLegacyGlobalPrefKeys();
     if (!targetUser) {
       setWorkspacePrefs({ ...DEFAULT_WORKSPACE_PREFS });
+      saveBootPrefsSnapshot(null);
       return;
     }
     if (isNewRegistration) {
       const cleanNew = { ...DEFAULT_WORKSPACE_PREFS };
       setWorkspacePrefs(cleanNew);
+      saveBootPrefsSnapshot(cleanNew);
       window.dispatchEvent(new CustomEvent('bbdrts_interface_mode_changed', { detail: { mode: cleanNew.experienceMode } }));
       return;
     }
@@ -512,6 +538,7 @@ export default function App() {
     // DB Preferences_Json takes precedence over local user cache; missing keys default cleanly
     const resolved = sanitizeWorkspacePrefs({ ...localSaved, ...dbSaved });
     setWorkspacePrefs(resolved);
+    saveBootPrefsSnapshot(resolved);
     if (key && Object.keys({ ...localSaved, ...dbSaved }).length > 0) {
       try {
         localStorage.setItem(key, JSON.stringify({ ...localSaved, ...dbSaved }));
@@ -919,6 +946,7 @@ export default function App() {
       localStorage.removeItem('bbdrts_role');
       localStorage.removeItem('bbdrts_anon_default');
       localStorage.removeItem('bbdrts_needs_onboarding');
+      localStorage.removeItem('bbdrts_active_boot_prefs');
       localStorage.removeItem('bbdrts_is_new_registration');
       localStorage.removeItem('bbdrts_tour_force_launch');
       clearLegacyGlobalPrefKeys();

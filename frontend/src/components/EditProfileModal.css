@@ -5024,11 +5024,17 @@
   .epm2-body {
     flex-direction: column;
   }
+  .bbdrts-studio-sidebar.epm2-sidebar,
   .epm2-sidebar {
     width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    flex-direction: row !important;
     border-right: none !important;
     border-bottom: 1px solid #1f1f1f !important;
     padding: 10px 14px !important;
+    overflow: visible !important;
   }
   [data-theme="light"] .epm2-sidebar {
     border-bottom-color: #e4e4e7 !important;

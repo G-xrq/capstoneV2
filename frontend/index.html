@@ -9,8 +9,30 @@
     <script>
       (function() {
         try {
-          var saved = localStorage.getItem('bbdrts_theme');
-          var theme = (saved === 'dark' || saved === 'light') ? saved : 'dark';
+          var hasToken = Boolean(localStorage.getItem('bbdrts_token'));
+          var bootRaw = hasToken ? localStorage.getItem('bbdrts_active_boot_prefs') : null;
+          var boot = bootRaw ? JSON.parse(bootRaw) : null;
+          var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var pubSaved = localStorage.getItem('bbdrts_public_theme') || localStorage.getItem('bbdrts_theme');
+          var pubTheme = (pubSaved === 'dark' || pubSaved === 'light') ? pubSaved : 'dark';
+          var theme = pubTheme;
+
+          if (boot && typeof boot === 'object') {
+            if (boot.themePreference === 'light' || boot.themePreference === 'dark') {
+              theme = boot.themePreference;
+            } else if (boot.themePreference === 'system') {
+              theme = sysDark ? 'dark' : 'light';
+            }
+            if (boot.accentTheme) {
+              document.documentElement.setAttribute('data-accent-theme', boot.accentTheme);
+            }
+            if (boot.textSize) {
+              document.documentElement.setAttribute('data-text-size', boot.textSize);
+            }
+            document.documentElement.setAttribute('data-dashboard-active', 'true');
+            var glassDisabled = localStorage.getItem('bbdrts_glass_fx') === 'false';
+            document.documentElement.setAttribute('data-glass-fx', glassDisabled ? 'false' : 'true');
+          }
           document.documentElement.setAttribute('data-theme', theme);
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'dark');

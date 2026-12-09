@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 const LEGACY_STYLE_TAG_ID = 'bbdrts-accent-theme-override';
 
@@ -232,7 +232,7 @@ function restoreInlineAccentOverrides() {
  * inline styles & SVG accents across authenticated views and portals.
  */
 export function useAccentThemeEngine(accentTheme = 'emerald', isDashboardViewActive = false) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (typeof document === 'undefined' || !document.body) return undefined;
     const root = document.documentElement;
     const activeAccent = isDashboardViewActive ? (accentTheme || 'emerald') : 'emerald';

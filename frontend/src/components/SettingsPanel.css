@@ -4822,6 +4822,32 @@
 }
 
 /* ── Personal Security Activity Feed ── */
+.vs-activity-list.is-expanded {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.vs-otp-inline-wrap {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 4px;
+}
+
+.vs-otp-switch-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ui-accent, #10b981);
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.vs-otp-switch-link:hover {
+  text-decoration: underline;
+}
+
 .vs-activity-row {
   display: flex;
   align-items: center;
