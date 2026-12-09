@@ -1798,6 +1798,7 @@ const RADAR_SESSION_STATE = {
   showCampaigns: true,
   showWeatherRadar: false,
   weatherRadarPlaying: true,
+  weatherRadarSpeed: 1,
   weatherRadarFrameIdx: 0,
   rainAnimTime: null,
   rainCache: null,
@@ -1836,6 +1837,7 @@ function DisasterRadarHeatmapInner({
   const rainAnimTimeRef = useRef(RADAR_SESSION_STATE.rainAnimTime ?? 0);
   const rainAnimRafRef = useRef(null);
   const rainPlayingRef = useRef(RADAR_SESSION_STATE.weatherRadarPlaying);
+  const rainSpeedRef = useRef(RADAR_SESSION_STATE.weatherRadarSpeed || 1);
   const rainRenderFnRef = useRef(null);
   const rainScrubberWrapRef = useRef(null);
   const rainScrubberInputRef = useRef(null);
@@ -1884,6 +1886,7 @@ function DisasterRadarHeatmapInner({
   const [isCommandHudCollapsed, setIsCommandHudCollapsed] = useState(() => RADAR_SESSION_STATE.isCommandHudCollapsed);
   const [isLayersOpen, setIsLayersOpen] = useState(false);
   const [isBasemapMenuOpen, setIsBasemapMenuOpen] = useState(false);
+  const [isRainDateMenuOpen, setIsRainDateMenuOpen] = useState(false);
   const [hudSearchQuery, setHudSearchQuery] = useState(() => RADAR_SESSION_STATE.hudSearchQuery);
   const [mapSearchQuery, setMapSearchQuery] = useState(() => RADAR_SESSION_STATE.mapSearchQuery);
   const [filterCategory, setFilterCategory] = useState(() => RADAR_SESSION_STATE.filterCategory);
@@ -1922,6 +1925,7 @@ function DisasterRadarHeatmapInner({
   );
   const [weatherRadarFrameIdx, setWeatherRadarFrameIdx] = useState(() => RADAR_SESSION_STATE.weatherRadarFrameIdx);
   const [weatherRadarPlaying, setWeatherRadarPlaying] = useState(() => RADAR_SESSION_STATE.weatherRadarPlaying);
+  const [weatherRadarSpeed, setWeatherRadarSpeed] = useState(() => RADAR_SESSION_STATE.weatherRadarSpeed || 1);
   const [weatherRadarLoading, setWeatherRadarLoading] = useState(false);
   const [weatherRadarError, setWeatherRadarError] = useState('');
 
@@ -2270,6 +2274,7 @@ function DisasterRadarHeatmapInner({
     RADAR_SESSION_STATE.showCampaigns = showCampaigns;
     RADAR_SESSION_STATE.showWeatherRadar = showWeatherRadar;
     RADAR_SESSION_STATE.weatherRadarPlaying = weatherRadarPlaying;
+    RADAR_SESSION_STATE.weatherRadarSpeed = weatherRadarSpeed;
     RADAR_SESSION_STATE.weatherRadarFrameIdx = weatherRadarFrameIdx;
     RADAR_SESSION_STATE.showWindFlow = showWindFlow;
     RADAR_SESSION_STATE.showEarthquakes = showEarthquakes;
@@ -2293,6 +2298,7 @@ function DisasterRadarHeatmapInner({
     showCampaigns,
     showWeatherRadar,
     weatherRadarPlaying,
+    weatherRadarSpeed,
     weatherRadarFrameIdx,
     showWindFlow,
     showEarthquakes,
@@ -2550,10 +2556,14 @@ function DisasterRadarHeatmapInner({
     };
   }, [showWindFlow, mapReady, reducedMotion, isFullscreen]);
 
-  // Keep rainPlayingRef synced for zero-teardown 60 FPS pause/play toggling
+  // Keep rainPlayingRef & rainSpeedRef synced for zero-teardown 60 FPS playback control
   useEffect(() => {
     rainPlayingRef.current = weatherRadarPlaying;
   }, [weatherRadarPlaying]);
+
+  useEffect(() => {
+    rainSpeedRef.current = weatherRadarSpeed;
+  }, [weatherRadarSpeed]);
 
   // Initialize scrubber visual position once when radar frames mount (60 FPS rAF drives it smoothly thereafter)
   useEffect(() => {
@@ -3026,7 +3036,7 @@ function DisasterRadarHeatmapInner({
         lastTs = now;
 
         if (rainPlayingRef.current && !reducedMotion && !isZooming) {
-          rainAnimTimeRef.current = (rainAnimTimeRef.current + dt * hoursPerSec) % cycleLen;
+          rainAnimTimeRef.current = (rainAnimTimeRef.current + dt * hoursPerSec * (rainSpeedRef.current || 1)) % cycleLen;
           renderAtTime(rainAnimTimeRef.current);
 
           const displayHour = Math.min(totalHours, rainAnimTimeRef.current);
@@ -3136,14 +3146,19 @@ function DisasterRadarHeatmapInner({
           });
 
           const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
           const parseDateMeta = (isoStr) => {
             const datePart = String(isoStr).split('T')[0] || '';
             const parts = datePart.split('-').map(Number);
+            const yr = parts[0] || 2026;
             const mo = parts[1] || 1;
             const dy = parts[2] || 1;
+            const dow = DAYS_SHORT[new Date(Date.UTC(yr, mo - 1, dy)).getUTCDay()] || '';
+            const shortDate = `${MONTHS_SHORT[mo - 1] || 'Jan'} ${dy}`;
             return {
               dateKey: datePart,
-              dateLabel: `${MONTHS_SHORT[mo - 1] || 'Jan'} ${dy}`
+              dateLabel: shortDate,
+              weekdayLabel: dow ? `${dow}, ${shortDate}` : shortDate
             };
           };
 
@@ -3159,7 +3174,7 @@ function DisasterRadarHeatmapInner({
           const builtFrames = [];
           for (let h = 0; h < hourlyRain.length; h++) {
             const steps = h < hourlyRain.length - 1 ? [0, 0.5] : [0];
-            const { dateKey, dateLabel } = parseDateMeta(times[h]);
+            const { dateKey, dateLabel, weekdayLabel } = parseDateMeta(times[h]);
             steps.forEach((alpha) => {
               const mat = alpha === 0
                 ? hourlyRain[h]
@@ -3189,6 +3204,7 @@ function DisasterRadarHeatmapInner({
                 time: `${times[h]}-${alpha}`,
                 dateKey,
                 dateLabel,
+                weekdayLabel,
                 timeLabel: formatTimeLabel(times[h], alpha === 0.5),
                 relTag,
                 peakMm,
@@ -5768,7 +5784,7 @@ function DisasterRadarHeatmapInner({
 
   // Manage Escape and Arrow keys to navigate/exit lightbox preview, popovers, or beacon focus mode
   useEffect(() => {
-    if (!selectedBeaconCampaign && activeLightboxIdx === null && !isLayersOpen && !isLegendExpanded && !isBasemapMenuOpen) return;
+    if (!selectedBeaconCampaign && activeLightboxIdx === null && !isLayersOpen && !isLegendExpanded && !isBasemapMenuOpen && !isRainDateMenuOpen) return;
     const handleKeyDown = (e) => {
       if (activeLightboxIdx !== null) {
         if (e.key === 'Escape') {
@@ -5781,10 +5797,11 @@ function DisasterRadarHeatmapInner({
         return;
       }
       if (e.key === 'Escape') {
-        if (isLayersOpen || isLegendExpanded || isBasemapMenuOpen) {
+        if (isLayersOpen || isLegendExpanded || isBasemapMenuOpen || isRainDateMenuOpen) {
           setIsLayersOpen(false);
           setIsLegendExpanded(false);
           setIsBasemapMenuOpen(false);
+          setIsRainDateMenuOpen(false);
           return;
         }
         if (selectedBeaconCampaign) {
@@ -5794,7 +5811,7 @@ function DisasterRadarHeatmapInner({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedBeaconCampaign, activeLightboxIdx, lightboxPhotos.length, isLayersOpen, isLegendExpanded, isBasemapMenuOpen]);
+  }, [selectedBeaconCampaign, activeLightboxIdx, lightboxPhotos.length, isLayersOpen, isLegendExpanded, isBasemapMenuOpen, isRainDateMenuOpen]);
 
   return (
     <>
@@ -5963,6 +5980,7 @@ function DisasterRadarHeatmapInner({
             if (isLayersOpen) setIsLayersOpen(false);
             if (isLegendExpanded) setIsLegendExpanded(false);
             if (isBasemapMenuOpen) setIsBasemapMenuOpen(false);
+            if (isRainDateMenuOpen) setIsRainDateMenuOpen(false);
           }}
         >
 
@@ -6392,7 +6410,7 @@ function DisasterRadarHeatmapInner({
             const nowDateKey = weatherRadarFrames[nowIdx]?.dateKey || '';
             const isNow = curFrame.relTag === 'NOW';
 
-            // Group unique forecast days (e.g., Dec 8, Dec 9, Dec 10, Dec 11) for 1-click multi-day jumping
+            // Group unique forecast days (e.g., Dec 9, Dec 10, Dec 11, Dec 12) for the Date dropdown
             const dayBuckets = [];
             if (hasRainTimeline) {
               const seen = new Map();
@@ -6402,23 +6420,35 @@ function DisasterRadarHeatmapInner({
                   const bucket = {
                     dateKey: f.dateKey,
                     dateLabel: f.dateLabel,
+                    weekdayLabel: f.weekdayLabel || f.dateLabel,
+                    peakMm: f.peakMm || 0,
                     firstIdx: idx,
                     count: 1
                   };
                   seen.set(f.dateKey, bucket);
                   dayBuckets.push(bucket);
                 } else {
-                  seen.get(f.dateKey).count += 1;
+                  const b = seen.get(f.dateKey);
+                  b.count += 1;
+                  if ((f.peakMm || 0) > b.peakMm) b.peakMm = f.peakMm || 0;
                 }
               });
             }
             const visibleDayBuckets = dayBuckets.filter((b, i) => i === 0 || b.count >= 4).slice(0, 4);
+            const SPEED_STEPS = [0.5, 1, 2, 4];
+            const cycleRadarSpeed = () => {
+              setWeatherRadarSpeed((prev) => {
+                const idx = SPEED_STEPS.indexOf(prev);
+                return SPEED_STEPS[(idx + 1) % SPEED_STEPS.length];
+              });
+            };
 
             const seekRainToFrameIdx = (targetIdx) => {
               const clamped = Math.max(0, Math.min(maxIdx, targetIdx));
               const targetHour = clamped / 2;
               const targetPct = (clamped / maxIdx) * 100;
               rainAnimTimeRef.current = targetHour;
+              RADAR_SESSION_STATE.rainAnimTime = targetHour;
               rainLastDiscreteIdxRef.current = clamped;
               setWeatherRadarFrameIdx(clamped);
               if (rainRenderFnRef.current) rainRenderFnRef.current(targetHour);
@@ -6723,6 +6753,57 @@ function DisasterRadarHeatmapInner({
                   </div>
                 )}
 
+                {/* Popover 4: Forecast Date Picker (Opened from Rain Timeline Date Dropdown) */}
+                {isRainDateMenuOpen && hasRainTimeline && (
+                  <div className="radar-dock-popover is-rain-date" role="dialog" aria-label="Select forecast date">
+                    <div className="popover-header">
+                      <span className="popover-title">FORECAST DATE</span>
+                      {!isNow && (
+                        <button
+                          type="button"
+                          className="popover-clear-btn"
+                          onClick={() => {
+                            seekRainToFrameIdx(nowIdx);
+                            setIsRainDateMenuOpen(false);
+                          }}
+                        >
+                          Jump to Now
+                        </button>
+                      )}
+                    </div>
+                    <div className="radar-date-menu-list">
+                      {visibleDayBuckets.map((day) => {
+                        const isActiveDay = curFrame.dateKey === day.dateKey;
+                        const isToday = day.dateKey === nowDateKey;
+                        return (
+                          <button
+                            key={day.dateKey}
+                            type="button"
+                            className={`radar-date-menu-row${isActiveDay ? ' is-active' : ''}`}
+                            onClick={() => {
+                              seekRainToFrameIdx(isToday ? nowIdx : day.firstIdx);
+                              setIsRainDateMenuOpen(false);
+                            }}
+                          >
+                            <span className="radar-date-menu-left">
+                              <span className="radar-date-menu-label">{day.weekdayLabel}</span>
+                              {isToday && <span className="radar-date-today-badge">Today</span>}
+                            </span>
+                            <span className="radar-date-menu-right">
+                              <span className="radar-date-peak">
+                                {day.peakMm >= 0.1 ? `${day.peakMm.toFixed(1)} mm/h` : 'Light'}
+                              </span>
+                              {isActiveDay && (
+                                <span className="material-symbols-outlined radar-date-check">check</span>
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Unified Glassmorphic Dock Shell */}
                 <div className="radar-dock-shell">
                   {/* Integrated Ultra-Slim Single-Row Multi-Day 60 FPS Rain Radar Rail */}
@@ -6737,9 +6818,30 @@ function DisasterRadarHeatmapInner({
                         <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
                       </button>
 
-                      <span className="radar-playback-datetime">
-                        {curFrame.dateLabel ? `${curFrame.dateLabel} · ` : ''}{curFrame.timeLabel || '--:--'}
-                      </span>
+                      <button
+                        type="button"
+                        className={`radar-date-dropdown-btn${isRainDateMenuOpen ? ' is-open' : ''}`}
+                        onClick={() => {
+                          setIsRainDateMenuOpen((prev) => {
+                            const next = !prev;
+                            if (next) {
+                              setIsLegendExpanded(false);
+                              setIsLayersOpen(false);
+                              setIsBasemapMenuOpen(false);
+                            }
+                            return next;
+                          });
+                        }}
+                        title="Select forecast date"
+                        aria-expanded={isRainDateMenuOpen}
+                      >
+                        <span>{curFrame.dateLabel || 'Today'}</span>
+                        <span className="material-symbols-outlined radar-date-chevron">
+                          {isRainDateMenuOpen ? 'expand_more' : 'expand_less'}
+                        </span>
+                      </button>
+
+                      <span className="radar-playback-time-slim">{curFrame.timeLabel || '--:--'}</span>
 
                       <button
                         type="button"
@@ -6797,26 +6899,15 @@ function DisasterRadarHeatmapInner({
                         />
                       </div>
 
-                      <div className="radar-day-tabs" role="tablist" aria-label="Forecast day">
-                        {visibleDayBuckets.map((day) => {
-                          const isActiveDay = curFrame.dateKey === day.dateKey;
-                          const isToday = day.dateKey === nowDateKey;
-                          const dayNum = String(day.dateLabel || '').split(' ')[1] || day.dateLabel;
-                          return (
-                            <button
-                              key={day.dateKey}
-                              type="button"
-                              role="tab"
-                              aria-selected={isActiveDay}
-                              className={`radar-day-tab${isActiveDay ? ' is-active' : ''}`}
-                              onClick={() => seekRainToFrameIdx(isToday ? nowIdx : day.firstIdx)}
-                              title={isToday ? `Jump to NOW (${day.dateLabel})` : `Jump to ${day.dateLabel} (12:00 AM)`}
-                            >
-                              {dayNum}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <button
+                        type="button"
+                        className={`radar-speed-btn${weatherRadarSpeed !== 1 ? ' is-boosted' : ''}`}
+                        onClick={cycleRadarSpeed}
+                        title={`Playback speed: ${weatherRadarSpeed}x (click to cycle 0.5x / 1x / 2x / 4x)`}
+                        aria-label={`Playback speed ${weatherRadarSpeed}x`}
+                      >
+                        {weatherRadarSpeed}x
+                      </button>
                     </div>
                   )}
 
@@ -6832,6 +6923,7 @@ function DisasterRadarHeatmapInner({
                           if (next) {
                             setIsLayersOpen(false);
                             setIsBasemapMenuOpen(false);
+                            setIsRainDateMenuOpen(false);
                           }
                           return next;
                         });
@@ -6865,6 +6957,7 @@ function DisasterRadarHeatmapInner({
                           if (next) {
                             setIsLegendExpanded(false);
                             setIsBasemapMenuOpen(false);
+                            setIsRainDateMenuOpen(false);
                           }
                           return next;
                         });
@@ -6894,6 +6987,7 @@ function DisasterRadarHeatmapInner({
                           if (next) {
                             setIsLegendExpanded(false);
                             setIsLayersOpen(false);
+                            setIsRainDateMenuOpen(false);
                           }
                           return next;
                         });
