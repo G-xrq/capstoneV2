@@ -2367,45 +2367,309 @@ function DisasterRadarHeatmapInner({
     if (!weatherPane) return;
 
     cleanupWindCanvas();
+    // Use leaflet-zoom-animated (NOT leaflet-zoom-hide) + 50% overscan so wind NEVER disappears on drag or zoom
     const canvas = document.createElement('canvas');
-    canvas.className = 'radar-wind-canvas is-active leaflet-zoom-hide';
+    canvas.className = 'radar-wind-canvas is-active leaflet-zoom-animated';
     canvas.setAttribute('aria-hidden', 'true');
     weatherPane.appendChild(canvas);
     windCanvasRef.current = canvas;
 
     let cancelled = false;
-    let isMoving = false;
-    let particles = [];
+    let isZooming = false;
+    let padX = 0;
+    let padY = 0;
+    let logicalW = 0;
+    let logicalH = 0;
+    let canvasDpr = 1;
+    let activeGrid = null;
+    let liveGridView = null;
+    let lastZoomLevel = map.getZoom();
+
+    const TRAIL_LEN = 16;
+    const PARTICLE_COUNT = reducedMotion ? 160 : 620;
+    const PAR_MIN_LAT = 1.6;
+    const PAR_MAX_LAT = 26.4;
+    const PAR_MIN_LNG = 110.6;
+    const PAR_MAX_LNG = 138.4;
+
+    const latToMercY = (lat) => {
+      const cl = Math.max(-85, Math.min(85, lat));
+      return Math.log(Math.tan(Math.PI / 4 + (cl * Math.PI) / 360));
+    };
+    const mercYToLat = (my) => (2 * Math.atan(Math.exp(my)) - Math.PI / 2) * (180 / Math.PI);
+    const PAR_MIN_MERC_Y = latToMercY(PAR_MIN_LAT);
+    const PAR_MAX_MERC_Y = latToMercY(PAR_MAX_LAT);
+
+    // 4 speed tiers x 4 tapered alpha bands -> max 16 batched ctx.stroke() calls per frame
+    const WIND_STROKE_STYLES = [
+      // Tier 0: Light breeze teal (< 18 km/h)
+      'rgba(45, 212, 191, 0.14)', 'rgba(45, 212, 191, 0.30)', 'rgba(45, 212, 191, 0.54)', 'rgba(45, 212, 191, 0.82)',
+      // Tier 1: Moderate cyan (18-31 km/h)
+      'rgba(56, 189, 248, 0.16)', 'rgba(56, 189, 248, 0.36)', 'rgba(56, 189, 248, 0.64)', 'rgba(56, 189, 248, 0.92)',
+      // Tier 2: Strong amber (32-47 km/h)
+      'rgba(245, 158, 11, 0.18)', 'rgba(245, 158, 11, 0.40)', 'rgba(245, 158, 11, 0.70)', 'rgba(245, 158, 11, 0.95)',
+      // Tier 3: Gale / Typhoon crimson (>= 48 km/h)
+      'rgba(244, 63, 94, 0.20)', 'rgba(244, 63, 94, 0.44)', 'rgba(244, 63, 94, 0.74)', 'rgba(244, 63, 94, 0.98)'
+    ];
+    const strokeBuckets = Array.from({ length: 16 }, () => []);
+
+    const getWindTier = (kmh) => (kmh >= 48 ? 3 : kmh >= 32 ? 2 : kmh >= 18 ? 1 : 0);
+
+    // Pre-allocated geographic ring-buffer particles (zero per-frame heap allocations)
+    const particles = Array.from({ length: PARTICLE_COUNT }, () => ({
+      lat: 12.5,
+      lng: 122.0,
+      age: 0,
+      maxAge: 65,
+      head: 0,
+      len: 0,
+      tier: 0,
+      trailLng: new Float64Array(TRAIL_LEN),
+      trailMercY: new Float64Array(TRAIL_LEN)
+    }));
+
+    const getProjection = () => {
+      const m = mapRef.current;
+      if (!m) return null;
+      const size = m.getSize();
+      const w = Math.max(1, Math.floor(size.x));
+      const h = Math.max(1, Math.floor(size.y));
+      const dw = w + padX * 2;
+      const dh = h + padY * 2;
+      const nwLL = m.containerPointToLatLng([-padX, -padY]);
+      const seLL = m.containerPointToLatLng([w + padX, h + padY]);
+      const visNwLL = m.containerPointToLatLng([0, 0]);
+      const visSeLL = m.containerPointToLatLng([w, h]);
+      const originLng = nwLL.lng;
+      const spanLng = seLL.lng - nwLL.lng;
+      const originMercY = latToMercY(nwLL.lat);
+      const seMercY = latToMercY(seLL.lat);
+      const spanMercY = originMercY - seMercY;
+      if (spanLng <= 1e-6 || spanMercY <= 1e-6) return null;
+      return {
+        w, h, dw, dh,
+        originLng, seLng: seLL.lng,
+        originMercY, seMercY,
+        visMinLng: visNwLL.lng, visMaxLng: visSeLL.lng,
+        visMaxMercY: latToMercY(visNwLL.lat), visMinMercY: latToMercY(visSeLL.lat),
+        pxPerDegLng: dw / spanLng,
+        pxPerMercY: dh / spanMercY,
+        zoom: m.getZoom()
+      };
+    };
+
+    const respawnParticle = (p, proj, preferInner, preStepCount = 0) => {
+      if (!proj) {
+        p.len = 0;
+        return;
+      }
+      const boxMinLng = preferInner ? proj.visMinLng : proj.originLng;
+      const boxMaxLng = preferInner ? proj.visMaxLng : proj.seLng;
+      const boxMinMercY = preferInner ? proj.visMinMercY : proj.seMercY;
+      const boxMaxMercY = preferInner ? proj.visMaxMercY : proj.originMercY;
+
+      let minLng = Math.max(boxMinLng, PAR_MIN_LNG);
+      let maxLng = Math.min(boxMaxLng, PAR_MAX_LNG);
+      let minMercY = Math.max(boxMinMercY, PAR_MIN_MERC_Y);
+      let maxMercY = Math.min(boxMaxMercY, PAR_MAX_MERC_Y);
+
+      if (minLng >= maxLng || minMercY >= maxMercY) {
+        minLng = Math.max(proj.originLng, PAR_MIN_LNG);
+        maxLng = Math.min(proj.seLng, PAR_MAX_LNG);
+        minMercY = Math.max(proj.seMercY, PAR_MIN_MERC_Y);
+        maxMercY = Math.min(proj.originMercY, PAR_MAX_MERC_Y);
+      }
+      if (minLng >= maxLng || minMercY >= maxMercY) {
+        p.len = 0;
+        return;
+      }
+
+      const lng = minLng + Math.random() * (maxLng - minLng);
+      const mercY = minMercY + Math.random() * (maxMercY - minMercY);
+      const lat = mercYToLat(mercY);
+
+      p.lng = lng;
+      p.lat = lat;
+      p.age = 0;
+      p.maxAge = 50 + Math.floor(Math.random() * 48);
+      p.head = 0;
+      p.len = 1;
+      p.trailLng[0] = lng;
+      p.trailMercY[0] = mercY;
+
+      if (liveGridView) {
+        const initVec = interpolateWindVector(liveGridView, lat, lng);
+        p.tier = initVec ? getWindTier(initVec.speed) : 0;
+        if (preStepCount > 0 && initVec) {
+          const speedScale = Math.max(0.055, Math.min(0.22, 0.088 * Math.pow(1.12, proj.zoom - 6)));
+          for (let s = 0; s < preStepCount; s++) {
+            const vec = interpolateWindVector(liveGridView, p.lat, p.lng);
+            if (!vec) break;
+            const boost = vec.speed < 8 ? 1.85 : 1.0;
+            const dxPx = vec.u * speedScale * boost;
+            const dyPx = -vec.v * speedScale * boost;
+            p.lng += dxPx / proj.pxPerDegLng;
+            const nextMercY = p.trailMercY[p.head] - dyPx / proj.pxPerMercY;
+            p.lat = mercYToLat(nextMercY);
+            if (p.lat < PAR_MIN_LAT || p.lat > PAR_MAX_LAT || p.lng < PAR_MIN_LNG || p.lng > PAR_MAX_LNG) break;
+            p.head = (p.head + 1) % TRAIL_LEN;
+            p.trailLng[p.head] = p.lng;
+            p.trailMercY[p.head] = nextMercY;
+            if (p.len < TRAIL_LEN) p.len += 1;
+            p.tier = getWindTier(vec.speed);
+          }
+        }
+      } else {
+        p.tier = 0;
+      }
+    };
 
     const syncCanvasSize = () => {
       if (!canvas || !mapRef.current) return;
       const size = mapRef.current.getSize();
       const w = Math.max(1, Math.floor(size.x));
       const h = Math.max(1, Math.floor(size.y));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      L.DomUtil.setPosition(canvas, mapRef.current.containerPointToLayerPoint([0, 0]));
+      // 50% overscan on every side (2w x 2h) so even zooming OUT by 1 full zoom level stays 100% covered
+      padX = Math.round(w * 0.5);
+      padY = Math.round(h * 0.5);
+      const dw = w + padX * 2;
+      const dh = h + padY * 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const physW = Math.floor(dw * dpr);
+      const physH = Math.floor(dh * dpr);
+
+      if (canvas.width !== physW || canvas.height !== physH || logicalW !== dw || logicalH !== dh) {
+        canvas.width = physW;
+        canvas.height = physH;
+        canvas.style.width = `${dw}px`;
+        canvas.style.height = `${dh}px`;
+        logicalW = dw;
+        logicalH = dh;
+        canvasDpr = dpr;
+      }
+      L.DomUtil.setPosition(canvas, mapRef.current.containerPointToLayerPoint([-padX, -padY]));
       const ctx = canvas.getContext('2d');
-      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (ctx) ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
     };
 
-    const spawnParticle = (w, h) => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      age: Math.floor(Math.random() * 55),
-      maxAge: 55 + Math.floor(Math.random() * 45)
-    });
+    const seedAllParticles = () => {
+      const proj = getProjection();
+      if (!proj) return;
+      for (let i = 0; i < particles.length; i++) {
+        const preferInner = i < Math.floor(particles.length * 0.62);
+        const preSteps = 3 + Math.floor(Math.random() * 8);
+        respawnParticle(particles[i], proj, preferInner, preSteps);
+        particles[i].age = Math.floor(Math.random() * Math.max(1, particles[i].maxAge - 12));
+      }
+    };
 
-    const resetParticles = () => {
-      if (!canvas || !mapRef.current) return;
-      const size = mapRef.current.getSize();
-      const count = reducedMotion ? 140 : 380;
-      particles = Array.from({ length: count }, () => spawnParticle(size.x, size.y));
+    const drawWindFrame = (dtScale) => {
+      if (isZooming || cancelled || !canvas || !mapRef.current || !liveGridView) return;
+      const m = mapRef.current;
       const ctx = canvas.getContext('2d');
-      if (ctx) ctx.clearRect(0, 0, size.x, size.y);
+      if (!ctx) return;
+
+      const proj = getProjection();
+      if (!proj) return;
+
+      L.DomUtil.setPosition(canvas, m.containerPointToLayerPoint([-padX, -padY]));
+      ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+      ctx.clearRect(0, 0, proj.dw, proj.dh);
+
+      const speedScale = dtScale > 0
+        ? Math.max(0.055, Math.min(0.22, 0.088 * Math.pow(1.12, proj.zoom - 6))) * dtScale
+        : 0;
+      const innerCutoff = Math.floor(particles.length * 0.62);
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const preferInner = i < innerCutoff;
+
+        if (p.len === 0) {
+          if (dtScale > 0) respawnParticle(p, proj, preferInner, 2);
+          continue;
+        }
+
+        if (dtScale > 0) {
+          const headCx = (p.lng - proj.originLng) * proj.pxPerDegLng;
+          const headCy = (proj.originMercY - p.trailMercY[p.head]) * proj.pxPerMercY;
+
+          if (
+            p.age >= p.maxAge ||
+            headCx < -36 || headCx > proj.dw + 36 ||
+            headCy < -36 || headCy > proj.dh + 36 ||
+            p.lat < PAR_MIN_LAT || p.lat > PAR_MAX_LAT ||
+            p.lng < PAR_MIN_LNG || p.lng > PAR_MAX_LNG
+          ) {
+            respawnParticle(p, proj, preferInner, 0);
+            continue;
+          }
+
+          const vec = interpolateWindVector(liveGridView, p.lat, p.lng);
+          if (!vec) {
+            respawnParticle(p, proj, preferInner, 0);
+            continue;
+          }
+
+          const boost = vec.speed < 8 ? 1.85 : 1.0;
+          const dxPx = vec.u * speedScale * boost;
+          const dyPx = -vec.v * speedScale * boost;
+
+          p.lng += dxPx / proj.pxPerDegLng;
+          const nextMercY = p.trailMercY[p.head] - dyPx / proj.pxPerMercY;
+          p.lat = mercYToLat(nextMercY);
+          p.head = (p.head + 1) % TRAIL_LEN;
+          p.trailLng[p.head] = p.lng;
+          p.trailMercY[p.head] = nextMercY;
+          if (p.len < TRAIL_LEN) p.len += 1;
+          p.tier = getWindTier(vec.speed);
+          p.age += dtScale;
+        }
+
+        const segCount = p.len - 1;
+        if (segCount <= 0) continue;
+
+        // Smooth fade-out during the particle's final 10 frames so trails dissolve organically
+        const remaining = p.maxAge - p.age;
+        const fadeShift = remaining < 3.5 ? 2 : remaining < 8 ? 1 : 0;
+
+        // Oldest index in the ring buffer
+        const startIdx = (p.head - segCount + TRAIL_LEN) % TRAIL_LEN;
+        let prevX = (p.trailLng[startIdx] - proj.originLng) * proj.pxPerDegLng;
+        let prevY = (proj.originMercY - p.trailMercY[startIdx]) * proj.pxPerMercY;
+
+        for (let s = 1; s <= segCount; s++) {
+          const idx = (startIdx + s) % TRAIL_LEN;
+          const curX = (p.trailLng[idx] - proj.originLng) * proj.pxPerDegLng;
+          const curY = (proj.originMercY - p.trailMercY[idx]) * proj.pxPerMercY;
+
+          // Guard against huge stretched segments after sudden multi-level zoom jumps
+          if (Math.abs(curX - prevX) + Math.abs(curY - prevY) < 90) {
+            const rawBand = Math.min(3, Math.floor((s / segCount) * 4));
+            const band = Math.max(0, rawBand - fadeShift);
+            const bucket = strokeBuckets[(p.tier << 2) + band];
+            bucket.push(prevX, prevY, curX, curY);
+          }
+
+          prevX = curX;
+          prevY = curY;
+        }
+      }
+
+      ctx.lineWidth = 1.45;
+      ctx.lineCap = 'round';
+      for (let b = 0; b < 16; b++) {
+        const segs = strokeBuckets[b];
+        if (!segs.length) continue;
+        ctx.beginPath();
+        ctx.strokeStyle = WIND_STROKE_STYLES[b];
+        for (let k = 0; k < segs.length; k += 4) {
+          ctx.moveTo(segs[k], segs[k + 1]);
+          ctx.lineTo(segs[k + 2], segs[k + 3]);
+        }
+        ctx.stroke();
+        segs.length = 0;
+      }
     };
 
     const startAnimLoop = (grid) => {
@@ -2413,16 +2677,13 @@ function DisasterRadarHeatmapInner({
         cancelAnimationFrame(windAnimFrameRef.current);
         windAnimFrameRef.current = null;
       }
+      activeGrid = grid;
       syncCanvasSize();
-      resetParticles();
-
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
 
       // Reusable 7x7 scratch buffers for zero-allocation 60 FPS temporal wind interpolation
       const blendU = Array.from({ length: grid.rows }, () => Array(grid.cols).fill(0));
       const blendV = Array.from({ length: grid.rows }, () => Array(grid.cols).fill(0));
-      const liveGridView = {
+      liveGridView = {
         lats: grid.lats,
         lngs: grid.lngs,
         rows: grid.rows,
@@ -2431,44 +2692,41 @@ function DisasterRadarHeatmapInner({
         vMatrix: grid.vMatrix
       };
       let lastStatsHour = -1;
+      let lastFrameTs = performance.now();
 
-      const step = () => {
-        if (cancelled || !mapRef.current) return;
-        const size = mapRef.current.getSize();
-        const w = size.x;
-        const h = size.y;
-
+      const updateTemporalField = () => {
+        if (!activeGrid || !liveGridView) return;
         // When Rain Radar is active, continuously interpolate the 49-pt wind vector field to the exact 3-day Rain timeline hour
-        if (showWeatherRadarRef.current && grid.hourlyU && grid.hourlyU.length > 1) {
-          const totalHrs = grid.hourlyU.length - 1;
+        if (showWeatherRadarRef.current && activeGrid.hourlyU && activeGrid.hourlyU.length > 1) {
+          const totalHrs = activeGrid.hourlyU.length - 1;
           const wrapLen = 0.85;
           const cycleLen = totalHrs + wrapLen;
-          const rawT = rainAnimTimeRef.current ?? (grid.nowHourIdx || 0);
+          const rawT = rainAnimTimeRef.current ?? (activeGrid.nowHourIdx || 0);
           const wrappedT = ((rawT % cycleLen) + cycleLen) % cycleLen;
 
           let uA, uB, vA, vB, frac, displayHour;
           if (wrappedT <= totalHrs) {
             const h0 = Math.min(totalHrs - 1, Math.floor(wrappedT));
             const h1 = Math.min(totalHrs, h0 + 1);
-            uA = grid.hourlyU[h0];
-            uB = grid.hourlyU[h1];
-            vA = grid.hourlyV[h0];
-            vB = grid.hourlyV[h1];
+            uA = activeGrid.hourlyU[h0];
+            uB = activeGrid.hourlyU[h1];
+            vA = activeGrid.hourlyV[h0];
+            vB = activeGrid.hourlyV[h1];
             frac = wrappedT - h0;
             displayHour = Math.min(totalHrs, Math.round(wrappedT));
           } else {
-            uA = grid.hourlyU[totalHrs];
-            uB = grid.hourlyU[0];
-            vA = grid.hourlyV[totalHrs];
-            vB = grid.hourlyV[0];
+            uA = activeGrid.hourlyU[totalHrs];
+            uB = activeGrid.hourlyU[0];
+            vA = activeGrid.hourlyV[totalHrs];
+            vB = activeGrid.hourlyV[0];
             const u = (wrappedT - totalHrs) / wrapLen;
             frac = u * u * (3 - 2 * u);
             displayHour = totalHrs;
           }
 
           const inv = 1 - frac;
-          for (let r = 0; r < grid.rows; r++) {
-            for (let c = 0; c < grid.cols; c++) {
+          for (let r = 0; r < activeGrid.rows; r++) {
+            for (let c = 0; c < activeGrid.cols; c++) {
               blendU[r][c] = uA[r][c] * inv + uB[r][c] * frac;
               blendV[r][c] = vA[r][c] * inv + vB[r][c] * frac;
             }
@@ -2476,61 +2734,33 @@ function DisasterRadarHeatmapInner({
           liveGridView.uMatrix = blendU;
           liveGridView.vMatrix = blendV;
 
-          if (displayHour !== lastStatsHour && grid.hourlyStats?.[displayHour]) {
+          if (displayHour !== lastStatsHour && activeGrid.hourlyStats?.[displayHour]) {
             lastStatsHour = displayHour;
-            setWindFlowStats(grid.hourlyStats[displayHour]);
+            setWindFlowStats(activeGrid.hourlyStats[displayHour]);
           }
         } else {
           // Rain Radar is OFF -> stay locked to live NOW wind conditions
-          liveGridView.uMatrix = grid.uMatrix;
-          liveGridView.vMatrix = grid.vMatrix;
+          liveGridView.uMatrix = activeGrid.uMatrix;
+          liveGridView.vMatrix = activeGrid.vMatrix;
           if (lastStatsHour !== -2) {
             lastStatsHour = -2;
-            if (grid.stats) setWindFlowStats(grid.stats);
+            if (activeGrid.stats) setWindFlowStats(activeGrid.stats);
           }
         }
+      };
 
-        if (!isMoving && w > 0 && h > 0) {
-          // Soft silk trail fade using destination-out so the underlying map remains 100% crisp
-          ctx.globalCompositeOperation = 'destination-out';
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.085)';
-          ctx.fillRect(0, 0, w, h);
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.lineWidth = 1.45;
-          ctx.lineCap = 'round';
+      updateTemporalField();
+      seedAllParticles();
+      drawWindFrame(0);
 
-          const zoom = mapRef.current.getZoom();
-          const speedScale = Math.max(0.05, Math.min(0.22, 0.085 * Math.pow(1.12, zoom - 6)));
+      const step = (nowTs) => {
+        if (cancelled || !mapRef.current) return;
+        const dtMs = Math.min(50, Math.max(4, nowTs - lastFrameTs));
+        lastFrameTs = nowTs;
+        const dtScale = dtMs / 16.667;
 
-          for (let i = 0; i < particles.length; i++) {
-            const p = particles[i];
-            if (p.age >= p.maxAge || p.x < 0 || p.x > w || p.y < 0 || p.y > h) {
-              particles[i] = spawnParticle(w, h);
-              continue;
-            }
-            const ll = mapRef.current.containerPointToLatLng([p.x, p.y]);
-            if (ll.lat < 1.5 || ll.lat > 26.5 || ll.lng < 110.5 || ll.lng > 138.5) {
-              particles[i] = spawnParticle(w, h);
-              continue;
-            }
-            const vec = interpolateWindVector(liveGridView, ll.lat, ll.lng);
-            if (!vec) continue;
-
-            const boost = vec.speed < 8 ? 1.85 : 1.0;
-            const nx = p.x + vec.u * speedScale * boost;
-            const ny = p.y - vec.v * speedScale * boost;
-
-            ctx.beginPath();
-            ctx.strokeStyle = getWindSpeedColor(vec.speed);
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(nx, ny);
-            ctx.stroke();
-
-            p.x = nx;
-            p.y = ny;
-            p.age += 1;
-          }
-        }
+        updateTemporalField();
+        drawWindFrame(dtScale);
 
         windAnimFrameRef.current = requestAnimationFrame(step);
       };
@@ -2538,22 +2768,45 @@ function DisasterRadarHeatmapInner({
       windAnimFrameRef.current = requestAnimationFrame(step);
     };
 
-    const handleMoveStart = () => {
-      isMoving = true;
-      if (canvas && mapRef.current) {
-        const size = mapRef.current.getSize();
-        const ctx = canvas.getContext('2d');
-        if (ctx) ctx.clearRect(0, 0, size.x, size.y);
+    const handleZoomAnim = (e) => {
+      const m = mapRef.current;
+      if (!m || typeof m._latLngToNewLayerPoint !== 'function') return;
+      isZooming = true;
+      const scale = m.getZoomScale(e.zoom);
+      const nw = m.containerPointToLatLng([-padX, -padY]);
+      L.DomUtil.setTransform(canvas, m._latLngToNewLayerPoint(nw, e.zoom, e.center), scale);
+    };
+    const handleMove = () => {
+      if (!isZooming) {
+        drawWindFrame(0);
       }
     };
-    const handleMoveEnd = () => {
-      isMoving = false;
+    const handleZoomEnd = () => {
+      isZooming = false;
       syncCanvasSize();
-      resetParticles();
+      const m = mapRef.current;
+      const newZoom = m ? m.getZoom() : lastZoomLevel;
+      if (newZoom < lastZoomLevel && liveGridView) {
+        // When zooming out, immediately populate 30% of trails into the newly expanded view without wiping center trails
+        const proj = getProjection();
+        if (proj) {
+          for (let i = 0; i < particles.length; i += 3) {
+            respawnParticle(particles[i], proj, i % 6 === 0, 5);
+          }
+        }
+      }
+      lastZoomLevel = newZoom;
+      drawWindFrame(0);
+    };
+    const handleResize = () => {
+      syncCanvasSize();
+      drawWindFrame(0);
     };
 
-    map.on('movestart zoomstart', handleMoveStart);
-    map.on('moveend zoomend resize', handleMoveEnd);
+    map.on('zoomanim', handleZoomAnim);
+    map.on('move', handleMove);
+    map.on('zoomend', handleZoomEnd);
+    map.on('resize', handleResize);
 
     if (windFieldGridRef.current?.hourlyU?.length) {
       if (windFieldGridRef.current.stats) {
@@ -2653,8 +2906,10 @@ function DisasterRadarHeatmapInner({
 
     return () => {
       cancelled = true;
-      map.off('movestart zoomstart', handleMoveStart);
-      map.off('moveend zoomend resize', handleMoveEnd);
+      map.off('zoomanim', handleZoomAnim);
+      map.off('move', handleMove);
+      map.off('zoomend', handleZoomEnd);
+      map.off('resize', handleResize);
       cleanupWindCanvas();
     };
   }, [showWindFlow, mapReady, reducedMotion, isFullscreen]);

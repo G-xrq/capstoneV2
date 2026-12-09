@@ -7685,11 +7685,12 @@ path.leaflet-interactive:active,
   position: absolute;
   top: 0;
   left: 0;
+  transform-origin: 0 0;
   pointer-events: none !important;
   user-select: none !important;
   -webkit-user-select: none !important;
   opacity: 0;
-  transition: opacity 0.25s ease;
+  will-change: transform;
 }
 
 .bbdrts-radar-command .radar-wind-canvas.is-active {
