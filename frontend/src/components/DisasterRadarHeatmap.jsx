@@ -184,8 +184,8 @@ const DOPPLER_TIERS = {
   1: {
     level: 1,
     label: 'Low Need',
-    rainDesc: 'Level 1: Low Need (1 Cause)',
-    rangeTag: '1 Cause',
+    rainDesc: 'Level 1: 1 Campaign',
+    rangeTag: '1 Campaign',
     min: 1,
     max: 1,
     color: '#0284c7', // Rich Cerulean Blue
@@ -200,8 +200,8 @@ const DOPPLER_TIERS = {
   2: {
     level: 2,
     label: 'Moderate Need',
-    rainDesc: 'Level 2: Moderate Need (2–3 Causes)',
-    rangeTag: '2–3 Causes',
+    rainDesc: 'Level 2: 2–3 Campaigns',
+    rangeTag: '2–3 Campaigns',
     min: 2,
     max: 3,
     color: '#2563eb', // Rich Cobalt Blue
@@ -216,8 +216,8 @@ const DOPPLER_TIERS = {
   3: {
     level: 3,
     label: 'High Need',
-    rainDesc: 'Level 3: High Need (4–6 Causes)',
-    rangeTag: '4–6 Causes',
+    rainDesc: 'Level 3: 4–6 Campaigns',
+    rangeTag: '4–6 Campaigns',
     min: 4,
     max: 6,
     color: '#f59e0b', // Rich Radiant Golden Sun Amber (Warm & Visible)
@@ -232,8 +232,8 @@ const DOPPLER_TIERS = {
   4: {
     level: 4,
     label: 'Severe Need',
-    rainDesc: 'Level 4: Severe Need (7–11 Causes)',
-    rangeTag: '7–11 Causes',
+    rainDesc: 'Level 4: 7–11 Campaigns',
+    rangeTag: '7–11 Campaigns',
     min: 7,
     max: 11,
     color: '#ea580c', // Deep Vibrant Alert Fire Orange (Never Muddy Brown)
@@ -248,8 +248,8 @@ const DOPPLER_TIERS = {
   5: {
     level: 5,
     label: 'Critical Need',
-    rainDesc: 'Level 5: Critical Need (12–19 Causes)',
-    rangeTag: '12–19 Causes',
+    rainDesc: 'Level 5: 12–19 Campaigns',
+    rangeTag: '12–19 Campaigns',
     min: 12,
     max: 19,
     color: '#dc2626', // Deep Emergency Crimson Red (Crisp & Pure)
@@ -264,8 +264,8 @@ const DOPPLER_TIERS = {
   6: {
     level: 6,
     label: 'Maximum Urgency',
-    rainDesc: 'Level 6: Maximum Urgency (20+ Causes)',
-    rangeTag: '20+ Causes',
+    rainDesc: 'Level 6: 20+ Campaigns',
+    rangeTag: '20+ Campaigns',
     min: 20,
     max: Infinity,
     color: '#7c3aed', // Deep Electric Royal Violet Purple
@@ -4189,9 +4189,9 @@ function DisasterRadarHeatmapInner({
     memberProvinces = []
   }) {
     const safeTier = tier || getTier(count);
-    const causesLabel = count === 1 ? 'Cause' : 'Causes';
-    // Strip redundant parenthesized cause count since the card directly below shows active causes
-    const cleanBadgeText = (safeTier.rainDesc || safeTier.label || '').replace(/\s*\(\d+\s*Causes?\)/i, '').trim();
+    const causesLabel = count === 1 ? 'Campaign' : 'Campaigns';
+    // Strip redundant parenthesized campaign count since the card directly below shows active campaigns
+    const cleanBadgeText = (safeTier.rainDesc || safeTier.label || '').replace(/\s*\(\d+\s*(?:Causes?|Campaigns?)\)/i, '').trim();
     const ethFormatted = (typeof totalEth === 'number' ? totalEth : parseFloat(totalEth) || 0).toFixed(2);
 
     let displayTitle = pName;
@@ -4229,7 +4229,7 @@ function DisasterRadarHeatmapInner({
               <div class="macro-breakdown-row">
                 <span class="macro-dot" style="background-color: ${m.tier?.color || '#3b82f6'};"></span>
                 <span class="macro-name">${m.name.split(',')[0]}</span>
-                <strong class="macro-val">${m.count} cause${m.count > 1 ? 's' : ''}</strong>
+                <strong class="macro-val">${m.count} campaign${m.count > 1 ? 's' : ''}</strong>
               </div>
             `).join('')}
           </div>
@@ -5863,7 +5863,7 @@ function DisasterRadarHeatmapInner({
                 type="text"
                 value={mapSearchQuery}
                 onChange={(e) => setMapSearchQuery(e.target.value)}
-                placeholder="Search province, city, or cause..."
+                placeholder="Search province, city, or campaign..."
                 className="radar-bar-search-input"
                 aria-label="Search relief map"
               />
@@ -5935,7 +5935,7 @@ function DisasterRadarHeatmapInner({
             <div className="radar-telemetry-pill" title={includeConcluded ? 'Total active & concluded campaigns shown' : 'Active relief campaigns shown'}>
               <span className="telemetry-pill-dot"></span>
               <span className="telemetry-pill-val">{totalTrackedCampaigns}</span>
-              <span className="telemetry-pill-label">{totalTrackedCampaigns === 1 ? 'Cause' : 'Causes'}</span>
+              <span className="telemetry-pill-label">{totalTrackedCampaigns === 1 ? 'Campaign' : 'Campaigns'}</span>
             </div>
 
             {/* Fullscreen Button */}
@@ -5975,7 +5975,10 @@ function DisasterRadarHeatmapInner({
                   <span className="focused-beacon-dot"></span>
                   <span className="hud-focus-pill-name">{focusedProvince}</span>
                   <span className="hud-focus-pill-count">
-                    {getProvinceCampaigns(focusedProvince, activeCampaigns).length} Causes
+                    {(() => {
+                      const n = getProvinceCampaigns(focusedProvince, activeCampaigns).length;
+                      return `${n} ${n === 1 ? 'Campaign' : 'Campaigns'}`;
+                    })()}
                   </span>
                   <button
                     type="button"
@@ -6444,7 +6447,7 @@ function DisasterRadarHeatmapInner({
                     <div className="popover-header is-legend-head">
                       <div className="popover-head-copy">
                         <span className="popover-title">CAMPAIGN DENSITY</span>
-                        <span className="popover-subtitle">Province shading by active relief causes</span>
+                        <span className="popover-subtitle">Province shading by active relief campaigns</span>
                       </div>
                       {focusedTier !== null && (
                         <button type="button" className="popover-clear-btn" onClick={() => setFocusedTier(null)}>
@@ -6971,7 +6974,7 @@ function DisasterRadarHeatmapInner({
               <div className="dossier-metrics-strip">
                 <div className="dossier-metric-cell">
                   <span className="dossier-num text-accent">{activeDossierCluster.campaigns.length}</span>
-                  <span className="dossier-tag-label">Active Causes</span>
+                  <span className="dossier-tag-label">Active Campaigns</span>
                 </div>
                 <div className="dossier-metric-cell">
                   <span className="dossier-num">
@@ -7175,8 +7178,8 @@ function DisasterRadarHeatmapInner({
                           type="button"
                           className="beacon-stepper-btn"
                           onClick={() => handleStepBeacon(-1)}
-                          title="Previous Cause in this Province"
-                          aria-label="Previous Cause"
+                          title="Previous Campaign in this Province"
+                          aria-label="Previous Campaign"
                         >
                           <span className="material-symbols-outlined">chevron_left</span>
                         </button>
@@ -7187,8 +7190,8 @@ function DisasterRadarHeatmapInner({
                           type="button"
                           className="beacon-stepper-btn"
                           onClick={() => handleStepBeacon(1)}
-                          title="Next Cause in this Province"
-                          aria-label="Next Cause"
+                          title="Next Campaign in this Province"
+                          aria-label="Next Campaign"
                         >
                           <span className="material-symbols-outlined">chevron_right</span>
                         </button>
