@@ -1847,6 +1847,7 @@ function DisasterRadarHeatmapInner({
   const windFieldGridRef = useRef(
     RADAR_SESSION_STATE.windCache &&
     RADAR_SESSION_STATE.windCache.grid?.hourlyU?.length &&
+    RADAR_SESSION_STATE.windCache.grid?.builtFrames?.length &&
     (Date.now() - RADAR_SESSION_STATE.windCache.fetchedAt < RADAR_CACHE_TTL_MS)
       ? RADAR_SESSION_STATE.windCache.grid
       : null
@@ -1855,6 +1856,7 @@ function DisasterRadarHeatmapInner({
   const showWeatherRadarRef = useRef(RADAR_SESSION_STATE.showWeatherRadar);
   const earthquakeGroupRef = useRef(null);
   const volcanoesGroupRef = useRef(null);
+  const volcanoPlumesRef = useRef([]);
   const hazardVectorRendererRef = useRef(null);
   const heatCloudGroupRef = useRef(null);
   const markersGroupRef = useRef(null);
@@ -1919,6 +1921,9 @@ function DisasterRadarHeatmapInner({
   const [windFlowLoading, setWindFlowLoading] = useState(false);
   const [windFlowStats, setWindFlowStats] = useState(() =>
     RADAR_SESSION_STATE.windCache?.grid?.stats || null
+  );
+  const [windTimelineFrames, setWindTimelineFrames] = useState(() =>
+    RADAR_SESSION_STATE.windCache?.grid?.builtFrames || []
   );
   const [windFlowError, setWindFlowError] = useState('');
 
@@ -2331,17 +2336,45 @@ function DisasterRadarHeatmapInner({
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-  // Keep showWeatherRadarRef synced so Wind Flow seamlessly locks to the 3-day Rain timeline when active, and snaps back to NOW when off
+  // Keep showWeatherRadarRef synced so Rain Radar and Wind Flow share one continuous 3-day timeline clock
   useEffect(() => {
     showWeatherRadarRef.current = showWeatherRadar;
-    if (!showWeatherRadar && showWindFlow && windFieldGridRef.current?.stats) {
-      setWindFlowStats(windFieldGridRef.current.stats);
-    }
-  }, [showWeatherRadar, showWindFlow]);
+  }, [showWeatherRadar]);
 
-  // ── 0A. Live Animated Wind Flow Streamlines (49-Point PAR Vector Field, Synced to 3-Day Rain Timeline When Active) ──
+  // ── 0A. Live Animated Wind Flow Streamlines (49-Point PAR Vector Field, Standalone or Synced 3-Day Forecast Timeline) ──
   useEffect(() => {
     const map = mapRef.current;
+
+    const restoreVolcanoPlumesToLive = () => {
+      if (!volcanoPlumesRef.current.length) return;
+      volcanoPlumesRef.current.forEach((plume) => {
+        if (!plume?.ashCone) return;
+        const { pts, downwindDeg } = buildAshfallConePolygon(
+          plume.volcano.lat,
+          plume.volcano.lng,
+          plume.baseDirDeg,
+          plume.baseLenKm,
+          20
+        );
+        plume.ashCone.setLatLngs(pts);
+        plume.currentDownwindDeg = downwindDeg;
+        plume.renderedDownwindDeg = downwindDeg;
+        plume.currentLenKm = plume.baseLenKm;
+        plume.renderedLenKm = plume.baseLenKm;
+        plume.lastTipKey = '';
+        const compass = formatWindCompass(downwindDeg);
+        plume.ashCone.setTooltipContent(
+          `<div class="radar-quake-tip">
+            <div class="radar-quake-tip-head">
+              <span class="radar-quake-mag" style="color:${plume.isLiveActive ? '#f43f5e' : '#f59e0b'}">${escHazardHtml(plume.volcano.name)} Ashfall Plume</span>
+              <span class="radar-quake-ago">LIVE WIND</span>
+            </div>
+            <div class="radar-quake-place">Drifting ${compass} (${Math.round(plume.baseLenKm)} km sector) at ${Math.round(plume.baseSpeed)} km/h</div>
+            <div class="radar-quake-depth">Computed from live Open-Meteo wind vector</div>
+          </div>`
+        );
+      });
+    };
 
     const cleanupWindCanvas = () => {
       if (windAnimFrameRef.current) {
@@ -2357,6 +2390,7 @@ function DisasterRadarHeatmapInner({
     if (!showWindFlow || !map || !mapReady) {
       cleanupWindCanvas();
       if (!showWindFlow) {
+        restoreVolcanoPlumesToLive();
         setWindFlowStats(null);
         setWindFlowError('');
       }
@@ -2576,8 +2610,11 @@ function DisasterRadarHeatmapInner({
       ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
       ctx.clearRect(0, 0, proj.dw, proj.dh);
 
+      const speedOpt = rainSpeedRef.current || 1;
+      const visualSpeedMult = Math.pow(speedOpt, 0.72);
+      const ageSpeedMult = Math.max(0.7, Math.pow(speedOpt, 0.45));
       const speedScale = dtScale > 0
-        ? Math.max(0.055, Math.min(0.22, 0.088 * Math.pow(1.12, proj.zoom - 6))) * dtScale
+        ? Math.max(0.055, Math.min(0.22, 0.088 * Math.pow(1.12, proj.zoom - 6))) * dtScale * visualSpeedMult
         : 0;
       const innerCutoff = Math.floor(particles.length * 0.62);
 
@@ -2623,7 +2660,7 @@ function DisasterRadarHeatmapInner({
           p.trailMercY[p.head] = nextMercY;
           if (p.len < TRAIL_LEN) p.len += 1;
           p.tier = getWindTier(vec.speed);
-          p.age += dtScale;
+          p.age += dtScale * ageSpeedMult;
         }
 
         const segCount = p.len - 1;
@@ -2680,6 +2717,36 @@ function DisasterRadarHeatmapInner({
       activeGrid = grid;
       syncCanvasSize();
 
+      const totalHrs = Math.max(1, (grid.hourlyU?.length || 1) - 1);
+      const wrapLen = 0.85;
+      const cycleLen = totalHrs + wrapLen;
+      const hoursPerSec = 2.4;
+      const windFrames = grid.builtFrames || [];
+
+      if (windFrames.length) {
+        setWindTimelineFrames(windFrames);
+      }
+
+      // If Wind Flow starts standalone (Rain Radar OFF), hydrate the shared 3-day timeline cursor
+      if (!showWeatherRadarRef.current && windFrames.length) {
+        const maxFrameIdx = Math.max(1, windFrames.length - 1);
+        const restoredTime = RADAR_SESSION_STATE.rainAnimTime !== null && RADAR_SESSION_STATE.rainAnimTime <= totalHrs
+          ? RADAR_SESSION_STATE.rainAnimTime
+          : (grid.nowHourIdx || 0);
+        const restoredIdx = Math.min(maxFrameIdx, Math.round(restoredTime * 2));
+        rainAnimTimeRef.current = restoredTime;
+        RADAR_SESSION_STATE.rainAnimTime = restoredTime;
+        rainLastDiscreteIdxRef.current = restoredIdx;
+        setWeatherRadarFrameIdx(restoredIdx);
+        const initPct = (Math.min(totalHrs, restoredTime) / totalHrs) * 100;
+        if (rainScrubberWrapRef.current) {
+          rainScrubberWrapRef.current.style.setProperty('--scrubber-pct', `${initPct.toFixed(2)}%`);
+        }
+        if (rainScrubberInputRef.current) {
+          rainScrubberInputRef.current.value = String(Math.round(Math.min(totalHrs, restoredTime) * 20));
+        }
+      }
+
       // Reusable 7x7 scratch buffers for zero-allocation 60 FPS temporal wind interpolation
       const blendU = Array.from({ length: grid.rows }, () => Array(grid.cols).fill(0));
       const blendV = Array.from({ length: grid.rows }, () => Array(grid.cols).fill(0));
@@ -2696,11 +2763,7 @@ function DisasterRadarHeatmapInner({
 
       const updateTemporalField = () => {
         if (!activeGrid || !liveGridView) return;
-        // When Rain Radar is active, continuously interpolate the 49-pt wind vector field to the exact 3-day Rain timeline hour
-        if (showWeatherRadarRef.current && activeGrid.hourlyU && activeGrid.hourlyU.length > 1) {
-          const totalHrs = activeGrid.hourlyU.length - 1;
-          const wrapLen = 0.85;
-          const cycleLen = totalHrs + wrapLen;
+        if (activeGrid.hourlyU && activeGrid.hourlyU.length > 1) {
           const rawT = rainAnimTimeRef.current ?? (activeGrid.nowHourIdx || 0);
           const wrappedT = ((rawT % cycleLen) + cycleLen) % cycleLen;
 
@@ -2738,13 +2801,73 @@ function DisasterRadarHeatmapInner({
             lastStatsHour = displayHour;
             setWindFlowStats(activeGrid.hourlyStats[displayHour]);
           }
-        } else {
-          // Rain Radar is OFF -> stay locked to live NOW wind conditions
-          liveGridView.uMatrix = activeGrid.uMatrix;
-          liveGridView.vMatrix = activeGrid.vMatrix;
-          if (lastStatsHour !== -2) {
-            lastStatsHour = -2;
-            if (activeGrid.stats) setWindFlowStats(activeGrid.stats);
+          return displayHour;
+        }
+        return activeGrid.nowHourIdx || 0;
+      };
+
+      // Subtly & gradually sweep volcano ashfall fan cones along the live/forecast wind direction (never instant snap)
+      const updateVolcanoPlumes = (dtSec, displayHour) => {
+        const plumes = volcanoPlumesRef.current;
+        if (!plumes.length || !liveGridView || isZooming) return;
+
+        const speedOpt = rainSpeedRef.current || 1;
+        // Gentle exponential angular damping: smooth, natural turn that scales subtly with playback speed
+        const dampRate = 1.65 + Math.min(2.6, speedOpt * 0.65);
+        const alpha = 1 - Math.exp(-dtSec * dampRate);
+        const isForecastOffset = displayHour !== (activeGrid?.nowHourIdx ?? 3);
+        const deltaHrs = displayHour - (activeGrid?.nowHourIdx ?? 3);
+        const relTag = deltaHrs === 0 ? 'NOW' : deltaHrs > 0 ? `+${deltaHrs}h` : `${deltaHrs}h`;
+
+        for (let i = 0; i < plumes.length; i++) {
+          const plume = plumes[i];
+          if (!plume?.ashCone) continue;
+          const v = plume.volcano;
+          const vec = interpolateWindVector(liveGridView, v.lat, v.lng);
+          if (!vec) continue;
+
+          // Downwind azimuth (degrees clockwise from North) where ash drifts toward
+          const targetDownwindDeg = ((Math.atan2(vec.u, vec.v) * 180) / Math.PI + 360) % 360;
+          const targetLenKm = plume.isLiveActive
+            ? Math.max(24, Math.min(48, 22 + vec.speed * 0.6))
+            : Math.max(13, Math.min(26, 12 + vec.speed * 0.35));
+
+          // Shortest signed arc [-180, 180] so crossing 0/360 never spins the wrong way
+          const deltaDeg = ((targetDownwindDeg - plume.currentDownwindDeg + 540) % 360) - 180;
+          plume.currentDownwindDeg = (plume.currentDownwindDeg + deltaDeg * alpha + 360) % 360;
+          plume.currentLenKm += (targetLenKm - plume.currentLenKm) * alpha;
+
+          const renderedDiff = Math.abs(((plume.currentDownwindDeg - plume.renderedDownwindDeg + 540) % 360) - 180);
+          const lenDiff = Math.abs(plume.currentLenKm - plume.renderedLenKm);
+          if (renderedDiff >= 0.25 || lenDiff >= 0.2) {
+            const { pts } = buildAshfallConePolygon(
+              v.lat,
+              v.lng,
+              (plume.currentDownwindDeg + 180) % 360,
+              plume.currentLenKm,
+              20
+            );
+            plume.ashCone.setLatLngs(pts);
+            plume.renderedDownwindDeg = plume.currentDownwindDeg;
+            plume.renderedLenKm = plume.currentLenKm;
+          }
+
+          const compass = formatWindCompass(plume.currentDownwindDeg);
+          const roundedKm = Math.round(plume.currentLenKm);
+          const roundedSpd = Math.round(vec.speed);
+          const tipKey = `${compass}|${roundedKm}|${roundedSpd}|${relTag}`;
+          if (tipKey !== plume.lastTipKey) {
+            plume.lastTipKey = tipKey;
+            plume.ashCone.setTooltipContent(
+              `<div class="radar-quake-tip">
+                <div class="radar-quake-tip-head">
+                  <span class="radar-quake-mag" style="color:${plume.isLiveActive ? '#f43f5e' : '#f59e0b'}">${escHazardHtml(v.name)} Ashfall Plume</span>
+                  <span class="radar-quake-ago">${isForecastOffset ? `WIND ${relTag}` : 'LIVE WIND'}</span>
+                </div>
+                <div class="radar-quake-place">Drifting ${compass} (${roundedKm} km sector) at ${roundedSpd} km/h</div>
+                <div class="radar-quake-depth">${isForecastOffset ? 'Synced to 3-day Open-Meteo forecast wind' : 'Computed from live Open-Meteo wind vector'}</div>
+              </div>`
+            );
           }
         }
       };
@@ -2757,9 +2880,33 @@ function DisasterRadarHeatmapInner({
         if (cancelled || !mapRef.current) return;
         const dtMs = Math.min(50, Math.max(4, nowTs - lastFrameTs));
         lastFrameTs = nowTs;
+        const dtSec = dtMs / 1000;
         const dtScale = dtMs / 16.667;
 
-        updateTemporalField();
+        // When Wind Flow is active without Rain Radar, Wind Flow drives the shared 3-day forecast timeline directly
+        if (!showWeatherRadarRef.current && rainPlayingRef.current && !reducedMotion && !isZooming && windFrames.length > 1) {
+          rainAnimTimeRef.current = (rainAnimTimeRef.current + dtSec * hoursPerSec * (rainSpeedRef.current || 1)) % cycleLen;
+          const displayHour = Math.min(totalHrs, rainAnimTimeRef.current);
+          RADAR_SESSION_STATE.rainAnimTime = displayHour;
+          const pct = (displayHour / totalHrs) * 100;
+
+          if (rainScrubberWrapRef.current) {
+            rainScrubberWrapRef.current.style.setProperty('--scrubber-pct', `${pct.toFixed(2)}%`);
+          }
+          if (rainScrubberInputRef.current) {
+            rainScrubberInputRef.current.value = String(Math.round(displayHour * 20));
+          }
+
+          const discreteIdx = Math.min(windFrames.length - 1, Math.round(displayHour * 2));
+          if (discreteIdx !== rainLastDiscreteIdxRef.current) {
+            rainLastDiscreteIdxRef.current = discreteIdx;
+            RADAR_SESSION_STATE.weatherRadarFrameIdx = discreteIdx;
+            setWeatherRadarFrameIdx(discreteIdx);
+          }
+        }
+
+        const displayHour = updateTemporalField();
+        updateVolcanoPlumes(dtSec, displayHour);
         drawWindFrame(dtScale);
 
         windAnimFrameRef.current = requestAnimationFrame(step);
@@ -2808,7 +2955,7 @@ function DisasterRadarHeatmapInner({
     map.on('zoomend', handleZoomEnd);
     map.on('resize', handleResize);
 
-    if (windFieldGridRef.current?.hourlyU?.length) {
+    if (windFieldGridRef.current?.hourlyU?.length && windFieldGridRef.current?.builtFrames?.length) {
       if (windFieldGridRef.current.stats) {
         setWindFlowStats(windFieldGridRef.current.stats);
       }
@@ -2877,6 +3024,47 @@ function DisasterRadarHeatmapInner({
             });
           }
 
+          // Build matching half-hourly 3-day timeline frames so Wind Flow also powers the timeline rail standalone
+          const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+          const builtFrames = [];
+          for (let h = 0; h < times.length; h++) {
+            const isoStr = String(times[h] || '');
+            const datePart = isoStr.split('T')[0] || '';
+            const parts = datePart.split('-').map(Number);
+            const yr = parts[0] || 2026;
+            const mo = parts[1] || 1;
+            const dy = parts[2] || 1;
+            const dow = DAYS_SHORT[new Date(Date.UTC(yr, mo - 1, dy)).getUTCDay()] || '';
+            const shortDate = `${MONTHS_SHORT[mo - 1] || 'Jan'} ${dy}`;
+            const weekdayLabel = dow ? `${dow}, ${shortDate}` : shortDate;
+            const hhmm = isoStr.split('T')[1] || '00:00';
+            const hNum = Number(hhmm.split(':')[0]);
+            const ampm = hNum >= 12 ? 'PM' : 'AM';
+            const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
+
+            const steps = h < times.length - 1 ? [0, 0.5] : [0];
+            steps.forEach((step) => {
+              const offsetH = h + step - nowHourIdx;
+              const isNow = Math.abs(offsetH) < 0.01;
+              const relTag = isNow ? 'NOW' : offsetH > 0 ? `+${offsetH}h` : `${offsetH}h`;
+              const stA = hourlyStats[h] || { maxSpeed: 0, maxGust: 0 };
+              const stB = hourlyStats[Math.min(times.length - 1, h + 1)] || stA;
+              const peakWindKmh = Math.round(stA.maxSpeed * (1 - step) + stB.maxSpeed * step);
+              const maxGustKmh = Math.round(stA.maxGust * (1 - step) + stB.maxGust * step);
+              builtFrames.push({
+                dateKey: datePart,
+                dateLabel: shortDate,
+                weekdayLabel,
+                timeLabel: `${h12}:${step > 0 ? '30' : '00'} ${ampm}`,
+                relTag,
+                isNow,
+                peakWindKmh,
+                maxGustKmh
+              });
+            });
+          }
+
           const stats = hourlyStats[nowHourIdx] || hourlyStats[0];
           const grid = {
             lats: PH_WIND_GRID_LATS,
@@ -2889,6 +3077,7 @@ function DisasterRadarHeatmapInner({
             hourlyU,
             hourlyV,
             hourlyStats,
+            builtFrames,
             nowHourIdx
           };
           windFieldGridRef.current = grid;
@@ -2923,10 +3112,15 @@ function DisasterRadarHeatmapInner({
     rainSpeedRef.current = weatherRadarSpeed;
   }, [weatherRadarSpeed]);
 
-  // Initialize scrubber visual position once when radar frames mount (60 FPS rAF drives it smoothly thereafter)
+  // Initialize scrubber visual position once when radar or wind timeline frames mount (60 FPS rAF drives it smoothly thereafter)
   useEffect(() => {
-    if (!weatherRadarFrames.length) return;
-    const totalHours = Math.max(1, (weatherRadarFrames.length - 1) / 2);
+    const activeFrames = (showWeatherRadar && weatherRadarFrames.length)
+      ? weatherRadarFrames
+      : (showWindFlow && windTimelineFrames.length)
+        ? windTimelineFrames
+        : [];
+    if (!activeFrames.length) return;
+    const totalHours = Math.max(1, (activeFrames.length - 1) / 2);
     const curHour = Math.min(totalHours, rainAnimTimeRef.current);
     const pct = (curHour / totalHours) * 100;
     if (rainScrubberWrapRef.current) {
@@ -2935,7 +3129,7 @@ function DisasterRadarHeatmapInner({
     if (rainScrubberInputRef.current) {
       rainScrubberInputRef.current.value = String(Math.round(curHour * 20));
     }
-  }, [weatherRadarFrames.length]);
+  }, [weatherRadarFrames.length, windTimelineFrames.length, showWeatherRadar, showWindFlow]);
 
   // ── 1. True 60 FPS GPU-Accelerated Fluid Philippine Rain Radar (81-Pt Full-PAR Bicubic Continuous Field) ──
   useEffect(() => {
@@ -2970,7 +3164,9 @@ function DisasterRadarHeatmapInner({
       cleanupRainEngine();
       if (!showWeatherRadar) {
         setWeatherRadarFrames([]);
-        setWeatherRadarFrameIdx(0);
+        if (!showWindFlow) {
+          setWeatherRadarFrameIdx(0);
+        }
         setWeatherRadarError('');
       }
       return;
@@ -3754,6 +3950,7 @@ function DisasterRadarHeatmapInner({
         map.removeLayer(volcanoesGroupRef.current);
       }
       volcanoesGroupRef.current = null;
+      volcanoPlumesRef.current = [];
       return;
     }
 
@@ -3765,6 +3962,7 @@ function DisasterRadarHeatmapInner({
       if (volcanoesGroupRef.current && mapRef.current.hasLayer(volcanoesGroupRef.current)) {
         mapRef.current.removeLayer(volcanoesGroupRef.current);
       }
+      volcanoPlumesRef.current = [];
 
       const group = L.layerGroup();
       const matchedEventIds = new Set();
@@ -3834,6 +4032,19 @@ function DisasterRadarHeatmapInner({
             { sticky: true, className: 'radar-quake-leaflet-tip' }
           );
           group.addLayer(ashCone);
+          volcanoPlumesRef.current.push({
+            volcano: v,
+            isLiveActive,
+            ashCone,
+            baseDirDeg: Number(liveWind.dirDeg || 0),
+            baseSpeed: Number(liveWind.speed || 0),
+            baseLenKm: coneLenKm,
+            currentDownwindDeg: downwindDeg,
+            currentLenKm: coneLenKm,
+            renderedDownwindDeg: downwindDeg,
+            renderedLenKm: coneLenKm,
+            lastTipKey: ''
+          });
         }
 
         const icon = L.divIcon({
@@ -3956,6 +4167,7 @@ function DisasterRadarHeatmapInner({
         mapRef.current.removeLayer(volcanoesGroupRef.current);
       }
       volcanoesGroupRef.current = null;
+      volcanoPlumesRef.current = [];
     };
   }, [showVolcanoes, mapReady]);
 
@@ -6647,11 +6859,15 @@ function DisasterRadarHeatmapInner({
                     }
                     if (showWindFlow) {
                       const spd = windFlowStats?.maxSpeed;
+                      const activeWindFrame = (showWeatherRadar && weatherRadarFrames[weatherRadarFrameIdx])
+                        || windTimelineFrames[weatherRadarFrameIdx]
+                        || null;
+                      const gustBase = windFlowStats?.maxGust ? `Gusts ${windFlowStats.maxGust}` : 'PAR Grid';
                       kpis.push({
                         id: 'wind',
                         label: 'Peak Wind',
                         val: windFlowLoading ? '...' : spd !== undefined ? `${spd} km/h` : 'Live',
-                        sub: windFlowStats?.maxGust ? `Gusts ${windFlowStats.maxGust}` : 'PAR Grid',
+                        sub: activeWindFrame?.relTag ? `${gustBase} · ${activeWindFrame.relTag}` : gustBase,
                         tone: spd >= 45 ? 'crimson' : 'sky'
                       });
                     }
@@ -6759,20 +6975,27 @@ function DisasterRadarHeatmapInner({
               { id: 'osm', label: 'Street', desc: 'Road network', icon: 'map' }
             ];
             const activeBasemap = basemapOptions.find((b) => b.id === activeLayer) || basemapOptions[1];
-            const hasRainTimeline = showWeatherRadar && weatherRadarFrames.length > 0;
-            const curFrame = hasRainTimeline ? (weatherRadarFrames[weatherRadarFrameIdx] || {}) : {};
-            const maxIdx = Math.max(1, weatherRadarFrames.length - 1);
-            const pct = Math.round((weatherRadarFrameIdx / maxIdx) * 100);
-            const nowIdx = Math.max(0, weatherRadarFrames.findIndex((f) => f.relTag === 'NOW'));
+            const activeTimelineFrames = (showWeatherRadar && weatherRadarFrames.length > 0)
+              ? weatherRadarFrames
+              : (showWindFlow && windTimelineFrames.length > 0)
+                ? windTimelineFrames
+                : [];
+            const isRainTimelineMode = showWeatherRadar && weatherRadarFrames.length > 0;
+            const hasRainTimeline = activeTimelineFrames.length > 0;
+            const safeFrameIdx = Math.min(Math.max(0, activeTimelineFrames.length - 1), weatherRadarFrameIdx);
+            const curFrame = hasRainTimeline ? (activeTimelineFrames[safeFrameIdx] || {}) : {};
+            const maxIdx = Math.max(1, activeTimelineFrames.length - 1);
+            const pct = Math.round((safeFrameIdx / maxIdx) * 100);
+            const nowIdx = Math.max(0, activeTimelineFrames.findIndex((f) => f.relTag === 'NOW'));
             const nowPct = Math.round((nowIdx / maxIdx) * 100);
-            const nowDateKey = weatherRadarFrames[nowIdx]?.dateKey || '';
+            const nowDateKey = activeTimelineFrames[nowIdx]?.dateKey || '';
             const isNow = curFrame.relTag === 'NOW';
 
             // Group unique forecast days (e.g., Dec 9, Dec 10, Dec 11, Dec 12) for the Date dropdown
             const dayBuckets = [];
             if (hasRainTimeline) {
               const seen = new Map();
-              weatherRadarFrames.forEach((f, idx) => {
+              activeTimelineFrames.forEach((f, idx) => {
                 if (!f.dateKey) return;
                 if (!seen.has(f.dateKey)) {
                   const bucket = {
@@ -6780,6 +7003,7 @@ function DisasterRadarHeatmapInner({
                     dateLabel: f.dateLabel,
                     weekdayLabel: f.weekdayLabel || f.dateLabel,
                     peakMm: f.peakMm || 0,
+                    peakWindKmh: f.peakWindKmh || 0,
                     firstIdx: idx,
                     count: 1
                   };
@@ -6789,6 +7013,7 @@ function DisasterRadarHeatmapInner({
                   const b = seen.get(f.dateKey);
                   b.count += 1;
                   if ((f.peakMm || 0) > b.peakMm) b.peakMm = f.peakMm || 0;
+                  if ((f.peakWindKmh || 0) > b.peakWindKmh) b.peakWindKmh = f.peakWindKmh || 0;
                 }
               });
             }
@@ -7149,7 +7374,9 @@ function DisasterRadarHeatmapInner({
                             </span>
                             <span className="radar-date-menu-right">
                               <span className="radar-date-peak">
-                                {day.peakMm >= 0.1 ? `${day.peakMm.toFixed(1)} mm/h` : 'Light'}
+                                {isRainTimelineMode
+                                  ? (day.peakMm >= 0.1 ? `${day.peakMm.toFixed(1)} mm/h` : 'Light')
+                                  : (day.peakWindKmh > 0 ? `${day.peakWindKmh} km/h` : 'Live')}
                               </span>
                               {isActiveDay && (
                                 <span className="material-symbols-outlined radar-date-check">check</span>
@@ -7164,9 +7391,18 @@ function DisasterRadarHeatmapInner({
 
                 {/* Unified Glassmorphic Dock Shell */}
                 <div className="radar-dock-shell">
-                  {/* Integrated Ultra-Slim Single-Row Multi-Day 60 FPS Rain Radar Rail */}
+                  {/* Integrated Ultra-Slim Single-Row Multi-Day 60 FPS Forecast Timeline Rail (Rain Radar & Wind Flow) */}
                   {hasRainTimeline && (
-                    <div className="radar-dock-timeline-rail" title="3-Day Live Philippine Precipitation Forecast">
+                    <div
+                      className="radar-dock-timeline-rail"
+                      title={
+                        showWeatherRadar && showWindFlow
+                          ? '3-Day Live Philippine Rain & Wind Forecast'
+                          : showWindFlow
+                            ? '3-Day Live Philippine Wind Flow Forecast'
+                            : '3-Day Live Philippine Precipitation Forecast'
+                      }
+                    >
                       <button
                         type="button"
                         className="radar-playback-btn"
@@ -7233,7 +7469,7 @@ function DisasterRadarHeatmapInner({
                           min={0}
                           max={maxIdx * 10}
                           step={1}
-                          defaultValue={weatherRadarFrameIdx * 10}
+                          defaultValue={safeFrameIdx * 10}
                           onChange={(e) => {
                             const rawVal = Number(e.target.value);
                             const maxFine = Math.max(1, maxIdx * 10);
@@ -7253,7 +7489,7 @@ function DisasterRadarHeatmapInner({
                             }
                           }}
                           className="radar-playback-scrubber"
-                          aria-label="Scrub 3-day precipitation radar timeline"
+                          aria-label="Scrub 3-day weather and wind forecast timeline"
                         />
                       </div>
 
