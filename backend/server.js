@@ -2363,7 +2363,7 @@ app.post('/api/auth/2fa/disable', authenticateToken, async (req, res) => {
   const idCol = getRoleIDColumn(req.user.role);
 
   try {
-    const [rows] = await db.query(`SELECT Password, Two_Factor_Secret FROM ${tableName} WHERE ${idCol} = ?`, [req.user.id]);
+    const [rows] = await db.query(`SELECT Password, Two_Factor_Enabled, Two_Factor_Secret, Two_Factor_Recovery_Codes_Json FROM ${tableName} WHERE ${idCol} = ?`, [req.user.id]);
     if (rows.length === 0) return res.status(404).json({ error: 'User record not found.' });
 
     const user = rows[0];
@@ -2372,20 +2372,33 @@ app.post('/api/auth/2fa/disable', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'Current password does not match.' });
     }
 
-    if (code && user.Two_Factor_Secret) {
-      const cleanCode = String(code || '').replace(/\D/g, '');
-      if (cleanCode.length !== 6) {
-        return res.status(400).json({ error: 'Please enter all 6 digits of your authenticator code.' });
+    if (user.Two_Factor_Enabled && user.Two_Factor_Secret) {
+      const rawCode = String(code || '').trim();
+      if (!rawCode) {
+        return res.status(400).json({ error: 'Please enter your 6-digit authenticator code (or a backup recovery code) to disable 2FA.' });
       }
-      const cleanSecret = String(user.Two_Factor_Secret || '').replace(/\s+/g, '').toUpperCase();
-      let check = null;
-      try {
-        check = verifySync({ token: cleanCode, secret: cleanSecret, epochTolerance: 60 });
-      } catch (totpErr) {
-        check = null;
+      const cleanDigits = rawCode.replace(/\D/g, '');
+      let verified = false;
+      if (cleanDigits.length === 6) {
+        const cleanSecret = String(user.Two_Factor_Secret || '').replace(/\s+/g, '').toUpperCase();
+        try {
+          const check = verifySync({ token: cleanDigits, secret: cleanSecret, epochTolerance: 60 });
+          verified = Boolean(check && (check === true || check.valid === true));
+        } catch (_) {
+          verified = false;
+        }
       }
-      if (!check || !check.valid) {
-        return res.status(400).json({ error: 'Invalid 6-digit authenticator code.' });
+      if (!verified && user.Two_Factor_Recovery_Codes_Json) {
+        try {
+          const codes = JSON.parse(user.Two_Factor_Recovery_Codes_Json);
+          if (Array.isArray(codes)) {
+            const norm = rawCode.toUpperCase();
+            verified = codes.some((c) => (typeof c === 'string' ? c.toUpperCase() === norm : !c.used && String(c.code || '').toUpperCase() === norm));
+          }
+        } catch (_) {}
+      }
+      if (!verified) {
+        return res.status(400).json({ error: 'Invalid 6-digit authenticator code or recovery code.' });
       }
     }
 
@@ -2453,6 +2466,196 @@ app.get('/api/auth/2fa/status', authenticateToken, async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// Regenerate 8 Fresh Single-Use 2FA Recovery Codes (requires Password + valid 6-digit TOTP)
+app.post('/api/auth/2fa/regenerate-codes', authenticateToken, rateLimiter(10, 15 * 60 * 1000), async (req, res) => {
+  const { currentPassword, code } = req.body || {};
+  if (!currentPassword) {
+    return res.status(400).json({ error: 'Please enter your current password to regenerate recovery codes.' });
+  }
+  const tableName = getRoleTable(req.user.role);
+  const idCol = getRoleIDColumn(req.user.role);
+
+  try {
+    const [rows] = await db.query(
+      `SELECT Password, Two_Factor_Enabled, Two_Factor_Secret FROM ${tableName} WHERE ${idCol} = ?`,
+      [req.user.id]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'User record not found.' });
+    const user = rows[0];
+
+    if (!user.Two_Factor_Enabled || !user.Two_Factor_Secret) {
+      return res.status(400).json({ error: 'Two-Factor Authentication must be enabled before regenerating backup codes.' });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.Password);
+    if (!isMatch) {
+      return res.status(400).json({ error: 'Current password does not match.' });
+    }
+
+    if (!verifyUserTotpCode(user, code)) {
+      return res.status(400).json({ error: 'Invalid 6-digit authenticator code.' });
+    }
+
+    const recoveryCodes = [];
+    for (let i = 0; i < 8; i++) {
+      const p1 = crypto.randomBytes(2).toString('hex').toUpperCase();
+      const p2 = crypto.randomBytes(2).toString('hex').toUpperCase();
+      recoveryCodes.push(`${p1}-${p2}`);
+    }
+    const storedCodes = recoveryCodes.map((c) => ({ code: c, used: false }));
+
+    await db.query(
+      `UPDATE ${tableName} SET Two_Factor_Recovery_Codes_Json = ? WHERE ${idCol} = ?`,
+      [JSON.stringify(storedCodes), req.user.id]
+    );
+
+    logActivity({
+      req,
+      activity: `${req.user.email} regenerated 8 fresh 2FA backup recovery codes`,
+      userName: req.user.email,
+      userEmail: req.user.email,
+      role: req.user.role === 'organization' ? 'NGO' : req.user.role?.toUpperCase(),
+      target: 'Account Security Desk',
+      category: 'ADMIN_SECURITY',
+      status: 'SUCCESS',
+      details: { action: '2FA_CODES_REGENERATED' }
+    }).catch(() => {});
+
+    res.json({
+      success: true,
+      recoveryCodes,
+      remainingBackupCodes: recoveryCodes.length,
+      totalBackupCodes: recoveryCodes.length
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to regenerate backup codes: ' + error.message });
+  }
+});
+
+// Personal Security & Sign-In Activity History (Scoped strictly to the authenticated user)
+app.get('/api/auth/security-activity', authenticateToken, async (req, res) => {
+  try {
+    const email = String(req.user.email || '').trim().toLowerCase();
+    if (!email) return res.json({ events: [] });
+    const [rows] = await db.query(
+      `SELECT Log_ID, Activity, Target, Category, Status, IP_Address, Created_At
+       FROM ACTIVITY_LOGS
+       WHERE LOWER(User_Email) = ?
+       ORDER BY Created_At DESC
+       LIMIT 20`,
+      [email]
+    );
+    const events = (rows || []).map((r) => ({
+      id: r.Log_ID,
+      activity: r.Activity,
+      target: r.Target,
+      category: r.Category,
+      status: r.Status,
+      ipAddress: r.IP_Address,
+      createdAt: r.Created_At
+    }));
+    res.json({ events });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// RA 10173 Data Privacy Act Self-Service Personal Data Export (JSON)
+app.get('/api/auth/export-my-data', authenticateToken, rateLimiter(10, 15 * 60 * 1000), async (req, res) => {
+  const tableName = getRoleTable(req.user.role);
+  const idCol = getRoleIDColumn(req.user.role);
+
+  try {
+    const [userRows] = await db.query(`SELECT * FROM ${tableName} WHERE ${idCol} = ?`, [req.user.id]);
+    if (userRows.length === 0) return res.status(404).json({ error: 'User record not found.' });
+
+    const rawUser = { ...userRows[0] };
+    // Strip all sensitive secrets/tokens before exporting
+    [
+      'Password', 'Two_Factor_Secret', 'Two_Factor_Recovery_Codes_Json',
+      'Security_Tokens_Json', 'Active_Sessions_Json', 'Known_Devices_Json',
+      'Reset_Token', 'Reset_Token_Expiry'
+    ].forEach((k) => { delete rawUser[k]; });
+
+    let donations = [];
+    let manualDonations = [];
+    let campaigns = [];
+    let disbursements = [];
+
+    if (req.user.role === 'donor') {
+      try {
+        const [txRows] = await db.query(
+          `SELECT Transaction_ID, Campaign_ID, Org_ID, Tx_Hash, Amount, Is_Anonymous, Wallet_Address, Created_At
+           FROM DONATION_TRANSACTION WHERE Donor_ID = ? ORDER BY Created_At DESC LIMIT 500`,
+          [req.user.id]
+        );
+        donations = txRows || [];
+      } catch (_) {}
+      try {
+        const [mRows] = await db.query(
+          `SELECT Manual_ID, Campaign_ID, Amount, Payment_Method, Status, Is_Anonymous, Created_At
+           FROM MANUAL_DONATION WHERE Donor_ID = ? ORDER BY Created_At DESC LIMIT 500`,
+          [req.user.id]
+        );
+        manualDonations = mRows || [];
+      } catch (_) {}
+    } else if (req.user.role === 'organization') {
+      try {
+        const [cRows] = await db.query(
+          `SELECT Campaign_ID, Campaign_Title, Category, Urgency, Location_Region, Target_Amount, Target_Amount_Php, Target_Date
+           FROM CAMPAIGN WHERE Org_ID = ? ORDER BY Campaign_ID DESC LIMIT 500`,
+          [req.user.id]
+        );
+        campaigns = cRows || [];
+      } catch (_) {}
+      try {
+        const [dRows] = await db.query(
+          `SELECT Disbursement_ID, Campaign_ID, Amount_Php, Amount_Eth, Beneficiaries_Reached, Impact_Summary, Tx_Hash, Disbursed_At
+           FROM CAMPAIGN_DISBURSEMENT WHERE Org_ID = ? ORDER BY Disbursed_At DESC LIMIT 500`,
+          [req.user.id]
+        );
+        disbursements = dRows || [];
+      } catch (_) {}
+    }
+
+    let securityActivity = [];
+    try {
+      const [actRows] = await db.query(
+        `SELECT Log_ID, Activity, Target, Category, Status, IP_Address, Created_At
+         FROM ACTIVITY_LOGS WHERE LOWER(User_Email) = LOWER(?) ORDER BY Created_At DESC LIMIT 100`,
+        [req.user.email || '']
+      );
+      securityActivity = actRows || [];
+    } catch (_) {}
+
+    logActivity({
+      req,
+      activity: `${req.user.email} exported personal account archive (RA 10173)`,
+      userName: req.user.email,
+      userEmail: req.user.email,
+      role: req.user.role === 'organization' ? 'NGO' : req.user.role?.toUpperCase(),
+      target: 'Data Privacy Desk',
+      category: 'ADMIN_SECURITY',
+      status: 'SUCCESS',
+      details: { action: 'RA10173_DATA_EXPORT' }
+    }).catch(() => {});
+
+    res.json({
+      exportedAt: new Date().toISOString(),
+      platform: 'BBDRTS — Blockchain-Based Donation & Relief Transparency System',
+      compliance: 'Republic Act No. 10173 (Philippine Data Privacy Act of 2012)',
+      role: req.user.role,
+      account: rawUser,
+      records: req.user.role === 'organization'
+        ? { campaigns, disbursements }
+        : { onChainDonations: donations, manualDonations },
+      securityActivity
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to export personal data: ' + error.message });
   }
 });
 
@@ -2645,6 +2848,83 @@ app.post('/api/auth/sessions/revoke-all-others', authenticateToken, async (req, 
     }).catch(() => {});
 
     res.json({ success: true, message: 'All other sessions have been logged out.' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Revoke 30-day Trusted Device 2FA Bypass Across All Devices (keeps current session signed in)
+app.post('/api/auth/trusted-devices/revoke-all', authenticateToken, async (req, res) => {
+  const tableName = getRoleTable(req.user.role);
+  const idCol = getRoleIDColumn(req.user.role);
+
+  try {
+    const [rows] = await db.query(`SELECT Known_Devices_Json FROM ${tableName} WHERE ${idCol} = ?`, [req.user.id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'User record not found.' });
+
+    const updatedKnownDevices = updateTrustPolicyInKnownDevices(rows[0].Known_Devices_Json, Date.now(), []);
+    await db.query(`UPDATE ${tableName} SET Known_Devices_Json = ? WHERE ${idCol} = ?`, [
+      updatedKnownDevices,
+      req.user.id
+    ]);
+
+    logActivity({
+      req,
+      activity: `${req.user.email} revoked 30-day 2FA trusted status on all devices`,
+      userName: req.user.email,
+      userEmail: req.user.email,
+      role: req.user.role === 'organization' ? 'NGO' : req.user.role?.toUpperCase(),
+      target: 'Trusted Devices Desk',
+      category: 'ADMIN_SECURITY',
+      status: 'SUCCESS',
+      details: { action: 'TRUSTED_DEVICES_REVOKED' }
+    }).catch(() => {});
+
+    res.json({ success: true, message: 'All 30-day trusted device exemptions have been cleared. Fresh 2FA codes will be required on next login.' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Check Active Pending Email Change Request for Authenticated User
+app.get('/api/auth/pending-email-change', authenticateToken, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT New_Email, Expires_At, Created_At
+       FROM EMAIL_CHANGE_TOKENS
+       WHERE User_ID = ? AND Role = ? AND (Status = 'PENDING' OR Status IS NULL)
+       ORDER BY Created_At DESC LIMIT 1`,
+      [req.user.id, req.user.role]
+    );
+    if (!rows || rows.length === 0) {
+      return res.json({ pending: null });
+    }
+    const row = rows[0];
+    if (row.Expires_At && new Date(row.Expires_At).getTime() < Date.now()) {
+      return res.json({ pending: null });
+    }
+    res.json({
+      pending: {
+        newEmail: row.New_Email,
+        expiresAt: row.Expires_At,
+        createdAt: row.Created_At
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Cancel Own Pending Email Change Request from Security Settings (without locking account)
+app.post('/api/auth/cancel-pending-email-change', authenticateToken, async (req, res) => {
+  try {
+    await db.query(
+      `UPDATE EMAIL_CHANGE_TOKENS
+       SET Status = 'CANCELLED', Reverted_At = ?
+       WHERE User_ID = ? AND Role = ? AND (Status = 'PENDING' OR Status IS NULL)`,
+      [new Date().toISOString(), req.user.id, req.user.role]
+    );
+    res.json({ success: true, message: 'Pending email change request has been cancelled.' });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

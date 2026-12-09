@@ -607,9 +607,16 @@ export default function App() {
     if (isDashboardViewActive) {
       root.setAttribute('data-dashboard-active', 'true');
       root.setAttribute('data-text-size', textSize);
+      try {
+        const glassDisabled = localStorage.getItem('bbdrts_glass_fx') === 'false';
+        root.setAttribute('data-glass-fx', glassDisabled ? 'false' : 'true');
+      } catch (_) {
+        root.setAttribute('data-glass-fx', 'true');
+      }
     } else {
       root.setAttribute('data-dashboard-active', 'false');
       root.setAttribute('data-text-size', 'normal');
+      root.setAttribute('data-glass-fx', 'true');
     }
   }, [theme, isDashboardViewActive, textSize]);
 

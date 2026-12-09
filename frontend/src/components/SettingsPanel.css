@@ -4694,3 +4694,226 @@
   font-weight: 800;
   color: #ffffff !important;
 }
+
+/* ── Account Readiness Progress & Checklist ── */
+.vs-readiness-bar {
+  height: 4px;
+  width: 100%;
+  background: var(--border, #e4e4e7);
+  overflow: hidden;
+}
+
+[data-theme="dark"] .vs-readiness-bar {
+  background: #18181b;
+}
+
+.vs-readiness-fill {
+  height: 100%;
+  background: var(--ui-accent, #10b981);
+  transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vs-checklist {
+  display: flex;
+  flex-direction: column;
+}
+
+.vs-check-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 20px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border, #e4e4e7);
+  color: var(--text-primary, #09090b);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.vs-check-row:first-child {
+  border-top: none;
+}
+
+[data-theme="dark"] .vs-check-row {
+  border-top-color: #18181b;
+  color: #e4e4e7;
+}
+
+.vs-check-row:hover {
+  background: rgba(120, 120, 130, 0.06);
+}
+
+.vs-check-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vs-check-ico {
+  font-size: 16px !important;
+  color: var(--text-muted, #71717a);
+  flex-shrink: 0;
+}
+
+.vs-check-row.is-done .vs-check-ico {
+  color: var(--ui-accent, #10b981);
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+}
+
+.vs-check-cta {
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--ui-accent, #10b981);
+  flex-shrink: 0;
+}
+
+.vs-check-row.is-done .vs-check-cta {
+  color: var(--text-muted, #71717a);
+  font-weight: 500;
+}
+
+/* ── NGO Cover Banner Live Preview ── */
+.vs-banner-preview {
+  margin-top: 8px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border, #e4e4e7);
+  height: 82px;
+  background: #09090b;
+}
+
+[data-theme="dark"] .vs-banner-preview {
+  border-color: #262626;
+}
+
+.vs-banner-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ── Pending Email Change Banner ── */
+.vs-pending-email-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: rgba(245, 158, 11, 0.08);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.24);
+  flex-wrap: wrap;
+}
+
+/* ── Multi-Button Action Row Wrapper ── */
+.vs-foot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Personal Security Activity Feed ── */
+.vs-activity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border, #e4e4e7);
+}
+
+.vs-activity-row:first-child {
+  border-top: none;
+}
+
+[data-theme="dark"] .vs-activity-row {
+  border-top-color: #18181b;
+}
+
+.vs-activity-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vs-activity-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-top: 6px;
+  flex-shrink: 0;
+  background: var(--ui-accent, #10b981);
+}
+
+.vs-activity-dot.is-warn {
+  background: #f59e0b;
+}
+
+.vs-activity-dot.is-err {
+  background: #ef4444;
+}
+
+.vs-activity-badge {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #e4e4e7);
+  color: var(--text-muted, #71717a);
+  flex-shrink: 0;
+}
+
+.vs-activity-badge.is-ok {
+  border-color: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.35);
+  color: var(--ui-accent, #10b981);
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.08);
+}
+
+.vs-activity-badge.is-warn {
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.vs-activity-badge.is-err {
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* ── Mobile Tabs & Tight Row Polish ── */
+@media (max-width: 640px) {
+  .vs-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .vs-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .vs-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .vs-activity-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}

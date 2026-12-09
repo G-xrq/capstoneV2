@@ -51,7 +51,7 @@ export default function SettingsPanel({
   onOpenHonorsLadder,
   onStartTour
 }) {
-  const { showSuccess, showError } = useToast();
+  const { showSuccess, showError, showWarning } = useToast();
   const wt = getWorkspaceStrings(language);
   const activeThemeChoice = themeMode || theme || 'dark';
   const activeAccentTheme = normalizeAccentTheme(accentTheme);
@@ -120,43 +120,34 @@ export default function SettingsPanel({
         setNgoBannerUrl(currentUser.banner_url || prefs.banner_url || '');
         setNgoAvatarUrl(currentUser.avatar_url || '');
         setNgoLeadOfficer(prefs.leadOfficer || '');
-      } else {
-        // Fetch default Philippine Red Cross profile so donor/tester can preview & edit
-        fetch(`${API_URL}/api/public/organizations/8`)
-          .then(res => res.json())
-          .then(data => {
-            if (data && !data.error) {
-              setNgoMission(data.bio || data.preferences?.missionStatement || '');
-              setNgoLocation(data.location || '');
-              setNgoLandmark(data.hqLandmark || data.preferences?.hqLandmark || '');
-              setNgoFocusAreas(data.focusAreas || data.preferences?.focusAreas || '');
-              setNgoHotline(data.emergency_hotline || data.preferences?.emergencyHotline || '');
-              setNgoPhone(data.mobileNumber || '');
-              setNgoWebsite(data.website || data.preferences?.website || '');
-              setNgoSocialLink(data.socialLink || data.preferences?.socialLink || '');
-              setNgoBannerUrl(data.banner_url || '');
-              setNgoAvatarUrl(data.avatar_url || '');
-              setNgoLeadOfficer(data.leadOfficer || data.preferences?.leadOfficer || '');
-            }
-          })
-          .catch(() => {});
       }
     }
   }, [currentUser]);
 
   // Handler to persist NGO profile inputs to database
-  const handleSaveNgoProfile = async (targetId = (currentUser?.role === 'organization' ? currentUser?.id : 8)) => {
+  const handleSaveNgoProfile = async () => {
     setSavingNgoProfile(true);
     try {
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
+      const existingPrefs = (() => {
+        try {
+          return typeof currentUser?.preferences === 'string'
+            ? JSON.parse(currentUser.preferences)
+            : (currentUser?.preferences || {});
+        } catch (_) {
+          return {};
+        }
+      })();
       const prefsPayload = {
+        ...existingPrefs,
         focusAreas: ngoFocusAreas,
         hqLandmark: ngoLandmark,
         socialLink: ngoSocialLink,
         missionStatement: ngoMission,
         emergencyHotline: ngoHotline,
         website: ngoWebsite,
-        leadOfficer: ngoLeadOfficer
+        leadOfficer: ngoLeadOfficer,
+        banner_url: ngoBannerUrl
       };
 
       const res = await fetch(`${API_URL}/api/auth/profile`, {
@@ -192,6 +183,29 @@ export default function SettingsPanel({
     }
   };
 
+  const handleNgoBannerFileUpload = (e) => {
+    const file = e?.target?.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showWarning('Please choose a valid image file (PNG, JPG, or WebP).', 'Invalid File');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showWarning('Banner image must be 10 MB or smaller.', 'File Too Large');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const dataUrl = evt?.target?.result;
+      if (typeof dataUrl === 'string') {
+        setNgoBannerUrl(dataUrl);
+        showSuccess('Banner image loaded. Click "Save Profile Changes" to publish.', 'Banner Ready');
+      }
+    };
+    reader.readAsDataURL(file);
+    if (e?.target) e.target.value = '';
+  };
+
 
 
   // Helper to format registration date
@@ -206,16 +220,42 @@ export default function SettingsPanel({
     }
   }
 
-  // Preferences state
-  const [emailNotify, setEmailNotify] = useState(() => {
-    try { return localStorage.getItem('bbdrts_email_receipts') !== 'false'; } catch (_) { return true; }
-  });
-  const [calamityAlerts, setCalamityAlerts] = useState(() => {
-    try { return localStorage.getItem('bbdrts_calamity_alerts') !== 'false'; } catch (_) { return true; }
-  });
+  // Unified Notification & Display Preferences (keeps SettingsPanel & EditProfileModal keys in sync)
+  const readUserPrefBool = (primaryKey, altKey, lsKey, fallback = true) => {
+    try {
+      const p = typeof currentUser?.preferences === 'string'
+        ? JSON.parse(currentUser.preferences)
+        : (currentUser?.preferences || {});
+      if (p && p[primaryKey] !== undefined) return Boolean(p[primaryKey]);
+      if (p && altKey && p[altKey] !== undefined) return Boolean(p[altKey]);
+    } catch (_) {}
+    try {
+      const ls = localStorage.getItem(lsKey);
+      if (ls !== null) return ls !== 'false';
+    } catch (_) {}
+    return fallback;
+  };
+
+  const [emailNotify, setEmailNotify] = useState(() => readUserPrefBool('email_receipts', 'notifEmailReceipts', 'bbdrts_email_receipts', true));
+  const [calamityAlerts, setCalamityAlerts] = useState(() => readUserPrefBool('calamity_alerts', 'notifSmsAlerts', 'bbdrts_calamity_alerts', true));
+  const [milestoneAlerts, setMilestoneAlerts] = useState(() => readUserPrefBool('milestone_updates', 'notifMilestones', 'bbdrts_milestone_updates', true));
+  const [proofAlerts, setProofAlerts] = useState(() => readUserPrefBool('disbursement_proofs', 'notifReliefProof', 'bbdrts_disbursement_proofs', true));
   const [glassFx, setGlassFx] = useState(() => {
     try { return localStorage.getItem('bbdrts_glass_fx') !== 'false'; } catch (_) { return true; }
   });
+
+  useEffect(() => {
+    setEmailNotify(readUserPrefBool('email_receipts', 'notifEmailReceipts', 'bbdrts_email_receipts', true));
+    setCalamityAlerts(readUserPrefBool('calamity_alerts', 'notifSmsAlerts', 'bbdrts_calamity_alerts', true));
+    setMilestoneAlerts(readUserPrefBool('milestone_updates', 'notifMilestones', 'bbdrts_milestone_updates', true));
+    setProofAlerts(readUserPrefBool('disbursement_proofs', 'notifReliefProof', 'bbdrts_disbursement_proofs', true));
+  }, [currentUser?.id, currentUser?.preferences]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-glass-fx', glassFx ? 'true' : 'false');
+    }
+  }, [glassFx]);
 
   // Anonymous default preference
   const getIsAnonymousFromUser = (user) => {
@@ -361,10 +401,13 @@ export default function SettingsPanel({
     );
   };
 
-  // Sync preference toggle to backend & storage
-  const handleTogglePreference = async (key, val, successMessage) => {
+  // Sync preference toggle to backend & storage (supports optional paired EditProfileModal alias key)
+  const handleTogglePreference = async (key, val, successMessage, aliasKey = null) => {
     try {
       localStorage.setItem(`bbdrts_${key}`, String(val));
+      if (key === 'glass_fx' && typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-glass-fx', val ? 'true' : 'false');
+      }
     } catch (_) {}
 
     let currentPrefs = {};
@@ -374,7 +417,11 @@ export default function SettingsPanel({
         : (currentUser?.preferences || {});
     } catch (_) {}
 
-    const updatedPrefs = { ...currentPrefs, [key]: val };
+    const updatedPrefs = {
+      ...currentPrefs,
+      [key]: val,
+      ...(aliasKey ? { [aliasKey]: val } : {})
+    };
     const updatedUser = { ...currentUser, preferences: updatedPrefs };
     if (onProfileUpdated) onProfileUpdated(updatedUser);
 
@@ -393,7 +440,24 @@ export default function SettingsPanel({
         console.warn('Failed to sync preference:', err);
       }
     }
-    showSuccess(successMessage);
+    if (successMessage) showSuccess(successMessage);
+  };
+
+  const handleResetWorkspacePreferences = () => {
+    if (setTheme) setTheme('dark');
+    if (setAccentTheme) setAccentTheme('emerald');
+    if (setInterfaceMode) setInterfaceMode('standard');
+    if (setTextSize) setTextSize('normal');
+    if (setLanguage) setLanguage('en');
+    if (setReducedMotion) setReducedMotion(false);
+    if (setHighContrast) setHighContrast(false);
+    if (setLowBandwidthMode) setLowBandwidthMode(false);
+    setGlassFx(true);
+    try {
+      localStorage.setItem('bbdrts_glass_fx', 'true');
+      document.documentElement.setAttribute('data-glass-fx', 'true');
+    } catch (_) {}
+    showSuccess('Appearance, language, and accessibility preferences restored to defaults.', 'Preferences Reset');
   };
 
   // Typography Scale Options
@@ -554,11 +618,31 @@ export default function SettingsPanel({
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [cancellingDeletion, setCancellingDeletion] = useState(false);
 
+  // 2FA Backup Code Regeneration State
+  const [showRegenCodesModal, setShowRegenCodesModal] = useState(false);
+  const [regenPassword, setRegenPassword] = useState('');
+  const [regenTfaCode, setRegenTfaCode] = useState('');
+  const [regenNewCodes, setRegenNewCodes] = useState([]);
+  const [regenSubmitting, setRegenSubmitting] = useState(false);
+  const [copiedRegenCodes, setCopiedRegenCodes] = useState(false);
+
+  // Security Activity Log, Pending Email Change, Trusted Devices, RA 10173 Data Export & Live System Health
+  const [securityEvents, setSecurityEvents] = useState([]);
+  const [securityEventsLoading, setSecurityEventsLoading] = useState(false);
+  const [pendingEmailChange, setPendingEmailChange] = useState(null);
+  const [cancellingPendingEmail, setCancellingPendingEmail] = useState(false);
+  const [revokingTrustedDevices, setRevokingTrustedDevices] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
+  const [systemHealth, setSystemHealth] = useState(null);
+  const [relayerStatus, setRelayerStatus] = useState(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+
   // Lock background scrolling while any security modal is open to ensure fixed screen positioning
   useEffect(() => {
     const isAnyModalOpen = Boolean(
       showTfaSetupModal ||
       showTfaDisableModal ||
+      showRegenCodesModal ||
       showEmailChangeModal ||
       showDeleteAccountModal ||
       showAddQrModal ||
@@ -571,40 +655,188 @@ export default function SettingsPanel({
         document.body.style.overflow = prevOverflow;
       };
     }
-  }, [showTfaSetupModal, showTfaDisableModal, showEmailChangeModal, showDeleteAccountModal, showAddQrModal, previewQrModal]);
+  }, [showTfaSetupModal, showTfaDisableModal, showRegenCodesModal, showEmailChangeModal, showDeleteAccountModal, showAddQrModal, previewQrModal]);
+
+  const loadSystemHealth = async () => {
+    setHealthLoading(true);
+    try {
+      const [hRes, rRes] = await Promise.allSettled([
+        fetch(`${API_URL}/api/health`),
+        fetch(`${API_URL}/api/blockchain/relayer-status`)
+      ]);
+      if (hRes.status === 'fulfilled' && hRes.value.ok) {
+        setSystemHealth(await hRes.value.json());
+      } else {
+        setSystemHealth({ status: 'degraded' });
+      }
+      if (rRes.status === 'fulfilled' && rRes.value.ok) {
+        setRelayerStatus(await rRes.value.json());
+      } else {
+        setRelayerStatus({ online: false });
+      }
+    } catch (_) {
+      setSystemHealth({ status: 'degraded' });
+    } finally {
+      setHealthLoading(false);
+    }
+  };
 
   const loadSecurityData = async () => {
     const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
     if (!token) return;
 
-    // Load 2FA status
-    try {
-      setTfaLoading(true);
-      const res = await fetch(`${API_URL}/api/auth/2fa/status`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setTfaStatus(data);
-      }
-    } catch (_) {}
-    finally {
-      setTfaLoading(false);
-    }
+    const authHeaders = { Authorization: `Bearer ${token}` };
 
-    // Load Active Sessions
+    // Load 2FA status, active sessions, security activity log, and pending email change in parallel
+    setTfaLoading(true);
+    setSessionsLoading(true);
+    setSecurityEventsLoading(true);
+
+    await Promise.allSettled([
+      fetch(`${API_URL}/api/auth/2fa/status`, { headers: authHeaders })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => { if (data) setTfaStatus(data); })
+        .finally(() => setTfaLoading(false)),
+
+      fetch(`${API_URL}/api/auth/sessions`, { headers: authHeaders })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => { if (data) setActiveSessions(data.sessions || []); })
+        .finally(() => setSessionsLoading(false)),
+
+      fetch(`${API_URL}/api/auth/security-activity`, { headers: authHeaders })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => { if (data) setSecurityEvents(data.events || []); })
+        .finally(() => setSecurityEventsLoading(false)),
+
+      fetch(`${API_URL}/api/auth/pending-email-change`, { headers: authHeaders })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => { if (data) setPendingEmailChange(data.pending || null); })
+    ]);
+  };
+
+  const handleDownloadBackupCodesTxt = (codes = []) => {
+    if (!codes.length) return;
+    const text = [
+      'BBDRTS — Two-Factor Authentication Recovery Codes',
+      `Account: ${currentUser?.email || ''}`,
+      `Generated: ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' })} (Asia/Manila)`,
+      '',
+      'Each recovery code can only be used once. Store this file offline in a secure place.',
+      '',
+      ...codes.map((c, idx) => `${idx + 1}. ${c}`)
+    ].join('\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `BBDRTS-2FA-Recovery-Codes-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleRegenerateBackupCodes = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!regenPassword) {
+      showError('Please enter your current password.', 'Password Required');
+      return;
+    }
+    const cleanCode = String(regenTfaCode || '').replace(/\D/g, '');
+    if (cleanCode.length !== 6) {
+      showError('Please enter the 6-digit code from your authenticator app.', '2FA Code Required');
+      return;
+    }
+    const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
     try {
-      setSessionsLoading(true);
-      const res = await fetch(`${API_URL}/api/auth/sessions`, {
+      setRegenSubmitting(true);
+      const res = await fetch(`${API_URL}/api/auth/2fa/regenerate-codes`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ currentPassword: regenPassword, code: cleanCode })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to regenerate backup codes.');
+      setRegenNewCodes(data.recoveryCodes || []);
+      setTfaStatus((prev) => ({
+        ...prev,
+        remainingBackupCodes: data.remainingBackupCodes ?? 8,
+        totalBackupCodes: data.totalBackupCodes ?? 8
+      }));
+      showSuccess('8 fresh recovery codes generated. Previous unused codes are now invalidated.', 'Backup Codes Rotated');
+    } catch (err) {
+      showError(err.message, 'Regeneration Failed');
+    } finally {
+      setRegenSubmitting(false);
+    }
+  };
+
+  const handleCancelPendingEmailChange = async () => {
+    const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
+    try {
+      setCancellingPendingEmail(true);
+      const res = await fetch(`${API_URL}/api/auth/cancel-pending-email-change`, {
+        method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      if (res.ok) {
-        const data = await res.json();
-        setActiveSessions(data.sessions || []);
-      }
-    } catch (_) {}
-    finally {
-      setSessionsLoading(false);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to cancel pending email change.');
+      setPendingEmailChange(null);
+      showSuccess(data.message || 'Pending email change cancelled.', 'Cancelled');
+    } catch (err) {
+      showError(err.message, 'Cancel Failed');
+    } finally {
+      setCancellingPendingEmail(false);
+    }
+  };
+
+  const handleRevokeAllTrustedDevices = async () => {
+    const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
+    try {
+      setRevokingTrustedDevices(true);
+      const res = await fetch(`${API_URL}/api/auth/trusted-devices/revoke-all`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to revoke trusted devices.');
+      try {
+        const cleanEmail = (currentUser?.email || '').trim().toLowerCase();
+        const normRole = String(currentUser?.role || 'donor').toLowerCase();
+        localStorage.removeItem(`bbdrts_trusted_device_${normRole}_${cleanEmail}`);
+        localStorage.removeItem(`bbdrts_trusted_device_${cleanEmail}`);
+      } catch (_) {}
+      showSuccess(data.message || '30-day trusted device exemptions cleared.', 'Trusted Devices Cleared');
+    } catch (err) {
+      showError(err.message, 'Action Failed');
+    } finally {
+      setRevokingTrustedDevices(false);
+    }
+  };
+
+  const handleExportMyData = async () => {
+    const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
+    if (!token) return;
+    try {
+      setExportingData(true);
+      const res = await fetch(`${API_URL}/api/auth/export-my-data`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to export personal data.');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BBDRTS-Personal-Data-Export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showSuccess('Your personal data archive (RA 10173) has been downloaded.', 'Data Export Ready');
+    } catch (err) {
+      showError(err.message, 'Export Failed');
+    } finally {
+      setExportingData(false);
     }
   };
 
@@ -626,6 +858,8 @@ export default function SettingsPanel({
   useEffect(() => {
     if (activeTab === 'security') {
       loadSecurityData();
+    } else if (activeTab === 'wallet') {
+      loadSystemHealth();
     }
   }, [activeTab]);
 
@@ -898,6 +1132,7 @@ export default function SettingsPanel({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to initiate email change');
       setEmailChangeSuccess(true);
+      setPendingEmailChange({ newEmail: newEmailInput.trim().toLowerCase(), expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
       showSuccess(data.message || 'Verification link sent to ' + newEmailInput, 'Verification Sent');
     } catch (err) {
       showError(err.message, 'Email Change Error');
@@ -909,12 +1144,13 @@ export default function SettingsPanel({
 
   // ── Reusable NGO Payment QR Code Management Functions ──
   const fetchSavedQrCodes = async () => {
+    const isUserOrg = currentUser?.role === 'organization' || currentUser?.role === ROLES.ORGANIZATION;
+    if (!isUserOrg) return;
     try {
       setQrLoading(true);
       const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
-      const targetOrgId = (currentUser?.role === 'organization' || currentUser?.role === ROLES.ORGANIZATION)
-        ? (currentUser?.id || 8)
-        : 8;
+      const targetOrgId = currentUser?.id;
+      if (!targetOrgId) return;
       const res = await fetch(`${API_URL}/api/organization/qr-codes?org_id=${targetOrgId}`, {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }
       });
@@ -930,7 +1166,7 @@ export default function SettingsPanel({
   };
 
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser && (currentUser.role === 'organization' || currentUser.role === ROLES.ORGANIZATION)) {
       fetchSavedQrCodes();
     }
   }, [currentUser?.id, currentUser?.role]);
@@ -1419,8 +1655,27 @@ export default function SettingsPanel({
 
                 <div className="vs-kv-row">
                   <span className="vs-kv-key">Contact Number</span>
-                  <span className="vs-kv-val">
-                    {currentUser?.phone || (
+                  <span className="vs-kv-val vs-inline-status">
+                    {currentUser?.phone ? (
+                      <>
+                        <span>{formatPhoneNumber(currentUser.phone)}</span>
+                        {currentUser?.mobile_verified ? (
+                          <span className="vs-mini-pill">
+                            <span className="vs-live-dot" />
+                            <span>SMS Verified</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="vs-add-link"
+                            onClick={() => setEditModalOpen(true)}
+                            title="Verify mobile number via SMS OTP"
+                          >
+                            Verify via SMS
+                          </button>
+                        )}
+                      </>
+                    ) : (
                       <button type="button" className="vs-add-link" onClick={() => setEditModalOpen(true)}>+ Add contact number</button>
                     )}
                   </span>
@@ -1493,37 +1748,193 @@ export default function SettingsPanel({
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Recognition Standing + Quick Account Health */}
+            {/* RIGHT COLUMN: Role-Tailored Standing, Visibility & Account Readiness */}
             <div className="vs-side-col">
-              {/* Public Visibility & Privacy Controls (Directly governs how your Public Profile appears) */}
-              {!isOrg && (
+              {/* Account Verification & Profile Readiness Checklist (All Roles) */}
+              {(() => {
+                const hasPayoutRail = Boolean(
+                  savedQrList.length > 0 ||
+                  currentUser?.gcash_number || currentUser?.Gcash_Number ||
+                  currentUser?.maya_number || currentUser?.Maya_Number ||
+                  currentUser?.bank_account_number || currentUser?.Bank_Account_Number || currentUser?.bank_details
+                );
+                const checklist = [
+                  { id: 'email', label: 'Verified Login Email', done: Boolean(currentUser?.email), action: () => setActiveTab('security') },
+                  { id: 'sms', label: 'SMS Mobile Verified', done: Boolean(currentUser?.mobile_verified), action: () => setEditModalOpen(true) },
+                  { id: '2fa', label: 'Two-Factor Auth (2FA)', done: Boolean(tfaStatus?.enabled), action: () => setActiveTab('security') },
+                  { id: 'bio', label: 'Location & Bio Complete', done: Boolean(currentUser?.location && currentUser?.bio), action: () => setEditModalOpen(true) },
+                  ...(isOrg ? [{ id: 'rails', label: 'Payout Channels Active', done: hasPayoutRail, action: () => setActiveTab('qr_library') }] : [])
+                ];
+                const doneCount = checklist.filter((item) => item.done).length;
+                const pct = Math.round((doneCount / checklist.length) * 100);
+                return (
+                  <div className="vs-card">
+                    <div className="vs-card-head">
+                      <div>
+                        <h4 className="vs-card-title">Account Readiness</h4>
+                        <p className="vs-card-desc">
+                          {doneCount} of {checklist.length} verification &amp; profile steps completed.
+                        </p>
+                      </div>
+                      <span className="vs-standing-pill">
+                        <span className={`vs-live-dot ${pct === 100 ? '' : 'is-off'}`} />
+                        <span>{pct}%</span>
+                      </span>
+                    </div>
+
+                    <div className="vs-readiness-bar" aria-hidden="true">
+                      <div className="vs-readiness-fill" style={{ width: `${pct}%` }} />
+                    </div>
+
+                    <div className="vs-checklist">
+                      {checklist.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`vs-check-row ${item.done ? 'is-done' : ''}`}
+                          onClick={item.action}
+                        >
+                          <span className="vs-check-left">
+                            <span className="material-symbols-outlined vs-check-ico">
+                              {item.done ? 'check_circle' : 'radio_button_unchecked'}
+                            </span>
+                            <span>{item.label}</span>
+                          </span>
+                          <span className="vs-check-cta">{item.done ? 'Done' : 'Set up'}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* DONOR RIGHT COLUMN: Recognition Standing + Public Visibility */}
+              {!isOrg && !isAdmin && (
+                <>
+                  {donorTierInfo && (
+                    <div className="vs-card">
+                      <div className="vs-card-head">
+                        <div>
+                          <h4 className="vs-card-title">Donor Standing</h4>
+                          <p className="vs-card-desc">
+                            Verified recognition tier from your notarized lifetime relief contributions.
+                          </p>
+                        </div>
+                        <DonorBadge totalEth={totalDonatedEth} totalPhp={totalDonatedPhp} size="sm" />
+                      </div>
+
+                      <div className="vs-kv-list">
+                        <div className="vs-kv-row vs-kv-row--compact">
+                          <span className="vs-kv-key">Current Tier</span>
+                          <span className="vs-kv-val">{donorTierInfo.name || 'Relief Supporter'}</span>
+                        </div>
+                        <div className="vs-kv-row vs-kv-row--compact">
+                          <span className="vs-kv-key">Verified Total</span>
+                          <span className="vs-kv-val vs-mono-val">
+                            ₱{Math.round(Number(totalDonatedPhp || 0)).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+
+                      {typeof onOpenHonorsLadder === 'function' && (
+                        <button
+                          type="button"
+                          className="vs-card-foot-action"
+                          onClick={onOpenHonorsLadder}
+                        >
+                          <span>View Donor Honors Ladder</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>arrow_forward</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="vs-card">
+                    <div className="vs-card-head">
+                      <div>
+                        <h4 className="vs-card-title">Public Visibility</h4>
+                        <p className="vs-card-desc">
+                          Control how your identity and recognition medal appear on public donor logs.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="vs-toggle-list">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={anonDefault}
+                        className="vs-toggle-row"
+                        onClick={handleToggleAnonymous}
+                      >
+                        <div className="vs-toggle-info">
+                          <span className="vs-toggle-label">Anonymous Donor Mode</span>
+                          <span className="vs-toggle-desc">Mask your name on public donor feeds.</span>
+                        </div>
+                        <span className={`vs-switch ${anonDefault ? 'is-on' : ''}`}>
+                          <span className="vs-switch-thumb" />
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={showBadge}
+                        className="vs-toggle-row"
+                        onClick={handleToggleBadgeVisibility}
+                      >
+                        <div className="vs-toggle-info">
+                          <span className="vs-toggle-label">Show Recognition Badge</span>
+                          <span className="vs-toggle-desc">Display your honor medal next to verified donations.</span>
+                        </div>
+                        <span className={`vs-switch ${showBadge ? 'is-on' : ''}`}>
+                          <span className="vs-switch-thumb" />
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ADMIN RIGHT COLUMN: Governance Authority & System Scope */}
+              {isAdmin && (
                 <div className="vs-card">
                   <div className="vs-card-head">
                     <div>
-                      <h4 className="vs-card-title">Public Visibility</h4>
+                      <h4 className="vs-card-title">Governance Authority</h4>
                       <p className="vs-card-desc">
-                        Control how your identity appears on campaign donor logs and public receipts.
+                        Administrative credentials and platform oversight scope.
                       </p>
+                    </div>
+                    <span className="vs-standing-pill">
+                      <span className="vs-live-dot" />
+                      <span>Active Admin</span>
+                    </span>
+                  </div>
+
+                  <div className="vs-kv-list">
+                    <div className="vs-kv-row vs-kv-row--compact">
+                      <span className="vs-kv-key">Official Title</span>
+                      <span className="vs-kv-val">{currentUser?.title || 'Platform Administrator'}</span>
+                    </div>
+                    <div className="vs-kv-row vs-kv-row--compact">
+                      <span className="vs-kv-key">Oversight Agency</span>
+                      <span className="vs-kv-val">{currentUser?.agency || 'BBDRTS Governance Desk'}</span>
+                    </div>
+                    <div className="vs-kv-row vs-kv-row--compact">
+                      <span className="vs-kv-key">Clearance Scope</span>
+                      <span className="vs-kv-val">KYC · Audit · Treasury · Security</span>
                     </div>
                   </div>
 
-                  <div className="vs-toggle-list">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={anonDefault}
-                      className="vs-toggle-row"
-                      onClick={handleToggleAnonymous}
-                    >
-                      <div className="vs-toggle-info">
-                        <span className="vs-toggle-label">Anonymous Donor Mode</span>
-                        <span className="vs-toggle-desc">Mask your name on public donor feeds.</span>
-                      </div>
-                      <span className={`vs-switch ${anonDefault ? 'is-on' : ''}`}>
-                        <span className="vs-switch-thumb" />
-                      </span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="vs-card-foot-action"
+                    onClick={() => setActiveTab('wallet')}
+                  >
+                    <span>Inspect Live System &amp; Relayer Health</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>arrow_forward</span>
+                  </button>
                 </div>
               )}
 
@@ -1820,14 +2231,42 @@ export default function SettingsPanel({
                   </div>
 
                   <div className="vs-form-field">
-                    <label className="vs-field-lbl">Hero Cover Banner URL</label>
+                    <div className="vs-field-lbl-row">
+                      <label className="vs-field-lbl">Hero Cover Banner</label>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <label className="vs-add-link" style={{ cursor: 'pointer', margin: 0 }}>
+                          <span>Upload Image</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={handleNgoBannerFileUpload}
+                            style={{ display: 'none' }}
+                          />
+                        </label>
+                        {ngoBannerUrl && (
+                          <button
+                            type="button"
+                            className="vs-add-link"
+                            onClick={() => setNgoBannerUrl('')}
+                            style={{ color: '#f87171' }}
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
                     <input
                       type="text"
                       className="vs-input vs-input--plain"
                       value={ngoBannerUrl}
                       onChange={(e) => setNgoBannerUrl(e.target.value)}
-                      placeholder="https://... or data:image/..."
+                      placeholder="Paste image URL or click Upload Image above..."
                     />
+                    {ngoBannerUrl && (ngoBannerUrl.startsWith('http') || ngoBannerUrl.startsWith('data:image')) && (
+                      <div className="vs-banner-preview">
+                        <img src={ngoBannerUrl} alt="Organization Cover Banner Preview" />
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2271,42 +2710,82 @@ export default function SettingsPanel({
               <div>
                 <h4 className="vs-card-title">System &amp; Infrastructure Health</h4>
                 <p className="vs-card-desc">
-                  Real-time operational status of RPC gateways, smart contracts, and ledger databases.
+                  Live telemetry polled from the API gateway, Sepolia gasless relayer, and database engine.
                 </p>
               </div>
-              <div className="vs-standing-pill">
-                <span className="vs-live-dot" />
-                <span>All Systems Operational</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div className="vs-standing-pill">
+                  <span className={`vs-live-dot ${systemHealth?.status === 'degraded' ? 'is-off' : ''}`} />
+                  <span>
+                    {healthLoading
+                      ? 'Checking...'
+                      : systemHealth?.status === 'ok'
+                        ? 'All Systems Operational'
+                        : systemHealth?.status === 'degraded'
+                          ? 'Degraded'
+                          : 'Connected'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="vs-subtle-btn"
+                  onClick={loadSystemHealth}
+                  disabled={healthLoading}
+                  title="Re-check live server & relayer health"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>refresh</span>
+                  <span>{healthLoading ? 'Checking' : 'Refresh'}</span>
+                </button>
               </div>
             </div>
 
             <div className="vs-health-grid">
               <div className="vs-health-cell">
-                <span className="vs-health-lbl">Sepolia EVM RPC Gateway</span>
+                <span className="vs-health-lbl">Sepolia Relayer Gateway</span>
                 <span className="vs-health-val">
-                  <span className="vs-live-dot" />
-                  <span>Connected &amp; Operational</span>
+                  <span className={`vs-live-dot ${relayerStatus && relayerStatus.online === false ? 'is-off' : ''}`} />
+                  <span>
+                    {healthLoading
+                      ? 'Polling RPC...'
+                      : relayerStatus?.configured === false
+                        ? 'Standby · Offline Mode'
+                        : relayerStatus?.balanceEth !== undefined
+                          ? `Online · ${Number(relayerStatus.balanceEth).toFixed(4)} ETH`
+                          : relayerStatus?.online === false
+                            ? 'Unreachable'
+                            : 'Connected & Operational'}
+                  </span>
                 </span>
               </div>
               <div className="vs-health-cell">
                 <span className="vs-health-lbl">Milestone Smart Contract</span>
                 <span className="vs-health-val">
                   <span className="vs-live-dot" />
-                  <span>Active · OpenZeppelin</span>
+                  <span>{relayerStatus?.network || 'Sepolia'} · OpenZeppelin</span>
                 </span>
               </div>
               <div className="vs-health-cell">
                 <span className="vs-health-lbl">Relief Ledger Database</span>
                 <span className="vs-health-val">
-                  <span className="vs-live-dot" />
-                  <span>Synchronized</span>
+                  <span className={`vs-live-dot ${systemHealth?.status === 'degraded' ? 'is-off' : ''}`} />
+                  <span>
+                    {systemHealth?.activeDriver
+                      ? `${String(systemHealth.activeDriver).toUpperCase()} · ${systemHealth.isCloud ? 'Cloud' : 'Local'}`
+                      : healthLoading
+                        ? 'Checking driver...'
+                        : 'Synchronized'}
+                  </span>
                 </span>
               </div>
               <div className="vs-health-cell">
-                <span className="vs-health-lbl">Authentication Session</span>
+                <span className="vs-health-lbl">Last Telemetry Sync</span>
                 <span className="vs-health-val">
                   <span className="vs-live-dot" />
-                  <span>JWT Encrypted · Active</span>
+                  <span>
+                    {systemHealth?.timestamp
+                      ? new Date(systemHealth.timestamp).toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                      : 'JWT Encrypted · Active'}
+                  </span>
                 </span>
               </div>
             </div>
@@ -2537,6 +3016,20 @@ export default function SettingsPanel({
                 ))}
               </div>
             </div>
+
+            <div className="vs-card-foot">
+              <span className="vs-card-foot-note">
+                Workspace display preferences sync automatically to your account.
+              </span>
+              <button
+                type="button"
+                className="vs-subtle-btn"
+                onClick={handleResetWorkspacePreferences}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>restart_alt</span>
+                <span>Reset to Defaults</span>
+              </button>
+            </div>
           </div>
 
           {/* Card 2 & 3 side-by-side on desktop, stacked on mobile */}
@@ -2652,7 +3145,7 @@ export default function SettingsPanel({
                   onClick={() => {
                     const nextVal = !emailNotify;
                     setEmailNotify(nextVal);
-                    handleTogglePreference('email_receipts', nextVal, `Email contribution receipts ${nextVal ? 'enabled' : 'disabled'}.`);
+                    handleTogglePreference('email_receipts', nextVal, `Email contribution receipts ${nextVal ? 'enabled' : 'disabled'}.`, 'notifEmailReceipts');
                   }}
                 >
                   <div className="vs-toggle-info">
@@ -2672,14 +3165,58 @@ export default function SettingsPanel({
                   onClick={() => {
                     const nextVal = !calamityAlerts;
                     setCalamityAlerts(nextVal);
-                    handleTogglePreference('calamity_alerts', nextVal, `Disaster response alerts ${nextVal ? 'enabled' : 'disabled'}.`);
+                    handleTogglePreference('calamity_alerts', nextVal, `Disaster response alerts ${nextVal ? 'enabled' : 'disabled'}.`, 'notifSmsAlerts');
                   }}
                 >
                   <div className="vs-toggle-info">
-                    <span className="vs-toggle-label">Urgent Calamity Alerts</span>
-                    <span className="vs-toggle-desc">Priority alerts for severe typhoons, earthquakes, or floods.</span>
+                    <span className="vs-toggle-label">Urgent Calamity &amp; SMS Alerts</span>
+                    <span className="vs-toggle-desc">
+                      {currentUser?.mobile_verified
+                        ? 'Priority typhoon, earthquake, and flood alerts via verified SMS & in-app.'
+                        : 'Priority in-app disaster alerts (verify your mobile number in Profile for SMS).'}
+                    </span>
                   </div>
                   <span className={`vs-switch ${calamityAlerts ? 'is-on' : ''}`}>
+                    <span className="vs-switch-thumb" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={milestoneAlerts}
+                  className="vs-toggle-row"
+                  onClick={() => {
+                    const nextVal = !milestoneAlerts;
+                    setMilestoneAlerts(nextVal);
+                    handleTogglePreference('milestone_updates', nextVal, `Campaign milestone updates ${nextVal ? 'enabled' : 'disabled'}.`, 'notifMilestones');
+                  }}
+                >
+                  <div className="vs-toggle-info">
+                    <span className="vs-toggle-label">Campaign Milestone Updates</span>
+                    <span className="vs-toggle-desc">Alerts when tracked campaigns reach funding goals or conclude.</span>
+                  </div>
+                  <span className={`vs-switch ${milestoneAlerts ? 'is-on' : ''}`}>
+                    <span className="vs-switch-thumb" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={proofAlerts}
+                  className="vs-toggle-row"
+                  onClick={() => {
+                    const nextVal = !proofAlerts;
+                    setProofAlerts(nextVal);
+                    handleTogglePreference('disbursement_proofs', nextVal, `Disbursement proof alerts ${nextVal ? 'enabled' : 'disabled'}.`, 'notifReliefProof');
+                  }}
+                >
+                  <div className="vs-toggle-info">
+                    <span className="vs-toggle-label">Disbursement Proof Published</span>
+                    <span className="vs-toggle-desc">Notify when NGOs upload audited liquidation receipts and field photos.</span>
+                  </div>
+                  <span className={`vs-switch ${proofAlerts ? 'is-on' : ''}`}>
                     <span className="vs-switch-thumb" />
                   </span>
                 </button>
@@ -2787,6 +3324,7 @@ export default function SettingsPanel({
                 onClick={() => {
                   setNewEmailInput('');
                   setEmailChangePassword('');
+                  setEmailChangeTfaCode('');
                   setEmailChangeSuccess(false);
                   setShowEmailChangeModal(true);
                 }}
@@ -2794,6 +3332,30 @@ export default function SettingsPanel({
                 <span>Change Email</span>
               </button>
             </div>
+
+            {pendingEmailChange && (
+              <div className="vs-pending-email-bar">
+                <div className="vs-toggle-info">
+                  <span className="vs-toggle-label">
+                    Pending email change to <strong className="vs-mono-val">{pendingEmailChange.newEmail}</strong>
+                  </span>
+                  <span className="vs-toggle-desc">
+                    Check your new inbox for the confirmation link before{' '}
+                    {pendingEmailChange.expiresAt
+                      ? new Date(pendingEmailChange.expiresAt).toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit' })
+                      : 'it expires'}.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="vs-subtle-btn"
+                  onClick={handleCancelPendingEmailChange}
+                  disabled={cancellingPendingEmail}
+                >
+                  <span>{cancellingPendingEmail ? 'Cancelling...' : 'Cancel Request'}</span>
+                </button>
+              </div>
+            )}
 
             {/* Password Update Form */}
             <form onSubmit={handleChangePassword}>
@@ -2994,17 +3556,33 @@ export default function SettingsPanel({
                 {tfaStatus.enabled ? 'Keep your backup recovery codes stored offline.' : 'Strongly recommended for donor & NGO accounts.'}
               </span>
               {tfaStatus.enabled ? (
-                <button
-                  type="button"
-                  className="vs-subtle-btn"
-                  onClick={() => {
-                    setTfaDisablePassword('');
-                    setTfaDisableCode('');
-                    setShowTfaDisableModal(true);
-                  }}
-                >
-                  <span>Disable 2FA</span>
-                </button>
+                <div className="vs-foot-actions">
+                  <button
+                    type="button"
+                    className="vs-subtle-btn"
+                    onClick={() => {
+                      setRegenPassword('');
+                      setRegenTfaCode('');
+                      setRegenNewCodes([]);
+                      setCopiedRegenCodes(false);
+                      setShowRegenCodesModal(true);
+                    }}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>key</span>
+                    <span>Regenerate Backup Codes</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="vs-subtle-btn"
+                    onClick={() => {
+                      setTfaDisablePassword('');
+                      setTfaDisableCode('');
+                      setShowTfaDisableModal(true);
+                    }}
+                  >
+                    <span>Disable 2FA</span>
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -3018,23 +3596,34 @@ export default function SettingsPanel({
             </div>
           </div>
 
-          {/* Card 3: Active Sessions */}
+          {/* Card 3: Active Sessions & Trusted Devices */}
           <div className="vs-card">
             <div className="vs-card-head">
               <div>
-                <h4 className="vs-card-title">Active Sessions</h4>
+                <h4 className="vs-card-title">Active Sessions &amp; Trusted Devices</h4>
                 <p className="vs-card-desc">
-                  Devices currently authenticated to your account. Revoke unrecognized sessions immediately.
+                  Devices currently authenticated to your account. Revoke unrecognized sessions or 30-day 2FA trust exemptions immediately.
                 </p>
               </div>
-              <button
-                type="button"
-                className="vs-subtle-btn"
-                onClick={handleRevokeAllOtherSessions}
-                disabled={revokingAllOthers || activeSessions.filter(s => !s.isCurrent).length === 0}
-              >
-                <span>{revokingAllOthers ? 'Signing out...' : 'Sign Out Other Devices'}</span>
-              </button>
+              <div className="vs-foot-actions">
+                <button
+                  type="button"
+                  className="vs-subtle-btn"
+                  onClick={handleRevokeAllTrustedDevices}
+                  disabled={revokingTrustedDevices}
+                  title="Require a fresh 2FA code on next sign-in from all browsers"
+                >
+                  <span>{revokingTrustedDevices ? 'Clearing...' : 'Reset 30d Trust'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="vs-subtle-btn"
+                  onClick={handleRevokeAllOtherSessions}
+                  disabled={revokingAllOthers || activeSessions.filter(s => !s.isCurrent).length === 0}
+                >
+                  <span>{revokingAllOthers ? 'Signing out...' : 'Sign Out Other Devices'}</span>
+                </button>
+              </div>
             </div>
 
             <div className="vs-sessions-list">
@@ -3095,18 +3684,89 @@ export default function SettingsPanel({
             </div>
           </div>
 
-          {/* Card 4: Unified Danger Zone (Sign Out + Delete Account) */}
+          {/* Card 4: Personal Security & Sign-In Activity */}
+          <div className="vs-card">
+            <div className="vs-card-head">
+              <div>
+                <h4 className="vs-card-title">Recent Security Activity</h4>
+                <p className="vs-card-desc">
+                  Your recent sign-ins, credential updates, 2FA changes, and session events.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="vs-subtle-btn"
+                onClick={loadSecurityData}
+                disabled={securityEventsLoading}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>refresh</span>
+                <span>{securityEventsLoading ? 'Loading' : 'Refresh'}</span>
+              </button>
+            </div>
+
+            <div className="vs-sessions-list">
+              {securityEventsLoading ? (
+                <div className="vs-empty-note">Loading security log...</div>
+              ) : securityEvents.length === 0 ? (
+                <div className="vs-empty-note">No recent security events recorded for this account yet.</div>
+              ) : (
+                securityEvents.slice(0, 10).map((ev, idx) => {
+                  const tone = ev.status === 'FAILED' ? 'is-err' : ev.status === 'WARNING' ? 'is-warn' : 'is-ok';
+                  return (
+                    <div key={ev.id || idx} className="vs-activity-row">
+                      <div className="vs-activity-main">
+                        <span className={`vs-activity-dot ${tone}`} />
+                        <div className="vs-session-info">
+                          <span className="vs-toggle-label">{ev.activity}</span>
+                          <div className="vs-session-meta">
+                            <span>{ev.target || 'Account Security'}</span>
+                            <span>·</span>
+                            <span className="vs-id-code">{ev.ipAddress || '127.0.0.1'}</span>
+                            <span>·</span>
+                            <span>
+                              {ev.createdAt
+                                ? new Date(ev.createdAt).toLocaleString('en-US', { timeZone: 'Asia/Manila', dateStyle: 'short', timeStyle: 'short' })
+                                : 'Recent'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <span className={`vs-activity-badge ${tone}`}>{ev.status || 'INFO'}</span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Card 5: Data Portability & Danger Zone (RA 10173 Export + Sign Out + Delete Account) */}
           <div className="vs-card vs-danger-zone">
             <div className="vs-card-head">
               <div>
-                <h4 className="vs-card-title vs-danger-title">Danger Zone</h4>
+                <h4 className="vs-card-title vs-danger-title">Data Privacy &amp; Danger Zone</h4>
                 <p className="vs-card-desc">
-                  Session termination and permanent account lifecycle controls.
+                  RA 10173 data portability export, session termination, and permanent account lifecycle controls.
                 </p>
               </div>
             </div>
 
             <div className="vs-toggle-list">
+              <div className="vs-action-row">
+                <div className="vs-toggle-info">
+                  <span className="vs-toggle-label">Download My Data (RA 10173)</span>
+                  <span className="vs-toggle-desc">Export a JSON archive of your profile, verified contribution records, on-chain hashes, and security activity.</span>
+                </div>
+                <button
+                  type="button"
+                  className="vs-subtle-btn"
+                  onClick={handleExportMyData}
+                  disabled={exportingData}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>download</span>
+                  <span>{exportingData ? 'Exporting...' : 'Export JSON'}</span>
+                </button>
+              </div>
+
               <div className="vs-action-row">
                 <div className="vs-toggle-info">
                   <span className="vs-toggle-label">Sign Out</span>
@@ -3291,20 +3951,30 @@ export default function SettingsPanel({
                   <div className="input-group-modern">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                       <label style={{ margin: 0 }}>STEP 2: SAVE EMERGENCY RECOVERY CODES</label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(tfaSetupData.recoveryCodes.join('\n'));
-                          setCopiedCodes(true);
-                          setTimeout(() => setCopiedCodes(false), 2000);
-                        }}
-                        style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: 0 }}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                          {copiedCodes ? 'check' : 'content_copy'}
-                        </span>
-                        <span>{copiedCodes ? 'Copied' : 'Copy All Codes'}</span>
-                      </button>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadBackupCodesTxt(tfaSetupData.recoveryCodes)}
+                          style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: 0 }}
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>download</span>
+                          <span>Download .txt</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(tfaSetupData.recoveryCodes.join('\n'));
+                            setCopiedCodes(true);
+                            setTimeout(() => setCopiedCodes(false), 2000);
+                          }}
+                          style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: 0 }}
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
+                            {copiedCodes ? 'check' : 'content_copy'}
+                          </span>
+                          <span>{copiedCodes ? 'Copied' : 'Copy All'}</span>
+                        </button>
+                      </div>
                     </div>
                     <p style={{ margin: '0 0 8px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4 }}>
                       Store these 8 single-use codes safely. If you lose your phone, you can sign in using one of these codes:
@@ -3449,6 +4119,21 @@ export default function SettingsPanel({
                 </div>
               </div>
 
+              <div className="input-group-modern">
+                <label>6-DIGIT AUTHENTICATOR CODE OR RECOVERY CODE (REQUIRED)</label>
+                <div className="input-container">
+                  <span className="material-symbols-outlined input-icon">verified_user</span>
+                  <input
+                    type="text"
+                    placeholder="6-digit TOTP or XXXX-XXXX backup code"
+                    value={tfaDisableCode}
+                    onChange={e => setTfaDisableCode(e.target.value.trim().slice(0, 12))}
+                    autoComplete="one-time-code"
+                    required
+                  />
+                </div>
+              </div>
+
               <div className="forgot-action-row">
                 <button
                   type="button"
@@ -3461,7 +4146,7 @@ export default function SettingsPanel({
                   type="submit"
                   className="btn-modern-primary"
                   style={{ background: '#ef4444', borderColor: '#ef4444', color: '#ffffff' }}
-                  disabled={tfaSubmitting || !tfaDisablePassword}
+                  disabled={tfaSubmitting || !tfaDisablePassword || tfaDisableCode.trim().length < 6}
                 >
                   {tfaSubmitting ? (
                     <>
@@ -3477,6 +4162,158 @@ export default function SettingsPanel({
                 </button>
               </div>
             </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════════
+          REGENERATE 2FA BACKUP RECOVERY CODES MODAL
+          ══════════════════════════════════════════════════════════════════ */}
+      {showRegenCodesModal && createPortal(
+        <div className="modal-backdrop-auth">
+          <div className="forgot-modal-card" style={{ maxWidth: '440px' }}>
+            <div className="forgot-modal-header">
+              <div className="forgot-header-icon">
+                <span className="material-symbols-outlined">key</span>
+              </div>
+              <div className="forgot-header-text">
+                <h3>Regenerate Recovery Codes</h3>
+                <p>Issue 8 fresh single-use 2FA backup codes</p>
+              </div>
+              <button
+                type="button"
+                className="forgot-close-btn"
+                onClick={() => setShowRegenCodesModal(false)}
+                title="Close"
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+              </button>
+            </div>
+
+            {regenNewCodes.length > 0 ? (
+              <div className="forgot-form-body">
+                <div className="input-group-modern">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <label style={{ margin: 0 }}>NEW SINGLE-USE BACKUP CODES</label>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadBackupCodesTxt(regenNewCodes)}
+                        style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: 0 }}
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>download</span>
+                        <span>Download .txt</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(regenNewCodes.join('\n'));
+                          setCopiedRegenCodes(true);
+                          setTimeout(() => setCopiedRegenCodes(false), 2000);
+                        }}
+                        style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: 0 }}
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
+                          {copiedRegenCodes ? 'check' : 'content_copy'}
+                        </span>
+                        <span>{copiedRegenCodes ? 'Copied' : 'Copy All'}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <p style={{ margin: '0 0 8px 0', fontSize: '0.74rem', color: '#71717a', lineHeight: 1.4 }}>
+                    Save these 8 codes offline now. All previous unused recovery codes have been permanently invalidated.
+                  </p>
+                  <div className="security-backup-grid">
+                    {regenNewCodes.map((code, idx) => (
+                      <div key={idx} className="security-backup-pill">{code}</div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="forgot-action-row" style={{ gridTemplateColumns: '1fr', marginTop: '14px' }}>
+                  <button
+                    type="button"
+                    className="btn-modern-primary"
+                    onClick={() => {
+                      setShowRegenCodesModal(false);
+                      setRegenNewCodes([]);
+                      setRegenPassword('');
+                      setRegenTfaCode('');
+                    }}
+                  >
+                    <span>I Have Saved My Codes</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>check</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleRegenerateBackupCodes} className="forgot-form-body">
+                <div className="forgot-info-alert">
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#f59e0b' }}>warning</span>
+                  <span>Generating a new set will immediately invalidate any remaining unused recovery codes.</span>
+                </div>
+
+                <div className="input-group-modern">
+                  <label>CURRENT PASSWORD</label>
+                  <div className="input-container">
+                    <span className="material-symbols-outlined input-icon">lock</span>
+                    <input
+                      type="password"
+                      placeholder="Enter current password"
+                      value={regenPassword}
+                      onChange={(e) => setRegenPassword(e.target.value)}
+                      required
+                      autoFocus
+                    />
+                  </div>
+                </div>
+
+                <div className="input-group-modern">
+                  <label>6-DIGIT AUTHENTICATOR CODE</label>
+                  <div className="input-container">
+                    <span className="material-symbols-outlined input-icon">verified_user</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="Enter 6-digit authenticator code"
+                      value={regenTfaCode}
+                      onChange={(e) => setRegenTfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      autoComplete="one-time-code"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="forgot-action-row">
+                  <button
+                    type="button"
+                    className="forgot-cancel-btn"
+                    onClick={() => setShowRegenCodesModal(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-modern-primary"
+                    disabled={regenSubmitting || !regenPassword || regenTfaCode.length !== 6}
+                  >
+                    {regenSubmitting ? (
+                      <>
+                        <span className="spinner-before"></span>
+                        <span>Generating...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Generate 8 New Codes</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>autorenew</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>,
         document.body
