@@ -2531,16 +2531,16 @@ function DisasterRadarHeatmapInner({
       owmRainLayerRef.current = owmLayer;
     }
 
-    // Create viewport-sized display canvas inside Leaflet's weatherPane (strictly under wind streamlines & campaign popups)
+    // Create 2x overscanned display canvas inside Leaflet's weatherPane (uses leaflet-zoom-animated so it NEVER disappears on zoom)
     const displayCanvas = document.createElement('canvas');
-    displayCanvas.className = 'radar-rain-canvas leaflet-zoom-hide';
+    displayCanvas.className = 'radar-rain-canvas leaflet-zoom-animated';
     displayCanvas.setAttribute('aria-hidden', 'true');
     weatherPane.insertBefore(displayCanvas, weatherPane.firstChild);
     rainCanvasRef.current = displayCanvas;
 
-    // Crisp unblurred canvas right above the blurred rain field for delicate falling-rain streaks masked inside active rain zones
+    // Crisp unblurred canvas right above the blurred rain field for falling-rain droplets (also zoom-animated, zero disappear)
     const streaksCanvas = document.createElement('canvas');
-    streaksCanvas.className = 'radar-rain-streaks-canvas leaflet-zoom-hide';
+    streaksCanvas.className = 'radar-rain-streaks-canvas leaflet-zoom-animated';
     streaksCanvas.setAttribute('aria-hidden', 'true');
     weatherPane.insertBefore(streaksCanvas, displayCanvas.nextSibling);
     rainStreaksCanvasRef.current = streaksCanvas;
@@ -2570,6 +2570,8 @@ function DisasterRadarHeatmapInner({
     }));
 
     let isZooming = false;
+    let padX = 0;
+    let padY = 0;
 
     const syncDisplaySize = () => {
       if (!displayCanvas || !streaksCanvas || !mapRef.current) return;
@@ -2577,19 +2579,30 @@ function DisasterRadarHeatmapInner({
       const w = Math.max(1, Math.floor(size.x));
       const h = Math.max(1, Math.floor(size.y));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const layerPos = mapRef.current.containerPointToLayerPoint([0, 0]);
 
-      displayCanvas.width = w;
-      displayCanvas.height = h;
-      displayCanvas.style.width = `${w}px`;
-      displayCanvas.style.height = `${h}px`;
-      L.DomUtil.setPosition(displayCanvas, layerPos);
+      // 50% overscan on every side (2w x 2h) so even zooming OUT by 1 full zoom level stays 100% edge-to-edge covered!
+      padX = Math.round(w * 0.5);
+      padY = Math.round(h * 0.5);
+      const dw = w + padX * 2;
+      const dh = h + padY * 2;
 
-      streaksCanvas.width = Math.floor(w * dpr);
-      streaksCanvas.height = Math.floor(h * dpr);
-      streaksCanvas.style.width = `${w}px`;
-      streaksCanvas.style.height = `${h}px`;
-      L.DomUtil.setPosition(streaksCanvas, layerPos);
+      if (displayCanvas.width !== dw || displayCanvas.height !== dh) {
+        displayCanvas.width = dw;
+        displayCanvas.height = dh;
+        displayCanvas.style.width = `${dw}px`;
+        displayCanvas.style.height = `${dh}px`;
+      }
+      L.DomUtil.setPosition(displayCanvas, mapRef.current.containerPointToLayerPoint([-padX, -padY]));
+
+      const sw = Math.floor(w * dpr);
+      const sh = Math.floor(h * dpr);
+      if (streaksCanvas.width !== sw || streaksCanvas.height !== sh) {
+        streaksCanvas.width = sw;
+        streaksCanvas.height = sh;
+        streaksCanvas.style.width = `${w}px`;
+        streaksCanvas.style.height = `${h}px`;
+      }
+      L.DomUtil.setPosition(streaksCanvas, mapRef.current.containerPointToLayerPoint([0, 0]));
       const sctx = streaksCanvas.getContext('2d');
       if (sctx) sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
@@ -2724,7 +2737,7 @@ function DisasterRadarHeatmapInner({
       const m = mapRef.current;
       const dctx = displayCanvas.getContext('2d');
       if (!dctx) return;
-      L.DomUtil.setPosition(displayCanvas, m.containerPointToLayerPoint([0, 0]));
+      L.DomUtil.setPosition(displayCanvas, m.containerPointToLayerPoint([-padX, -padY]));
       const tl = m.latLngToContainerPoint([25.0, 113.0]);
       const br = m.latLngToContainerPoint([3.0, 136.0]);
       dctx.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
@@ -2732,8 +2745,8 @@ function DisasterRadarHeatmapInner({
       dctx.imageSmoothingQuality = 'high';
       dctx.drawImage(
         rainOffscreenRef.current.canvas,
-        tl.x,
-        tl.y,
+        tl.x + padX,
+        tl.y + padY,
         br.x - tl.x,
         br.y - tl.y
       );
@@ -2843,16 +2856,15 @@ function DisasterRadarHeatmapInner({
 
     rainRenderFnRef.current = renderAtTime;
 
-    const handleZoomStart = () => {
+    const handleZoomAnim = (e) => {
+      const m = mapRef.current;
+      if (!m || typeof m._latLngToNewLayerPoint !== 'function') return;
       isZooming = true;
-      if (displayCanvas) {
-        const dctx = displayCanvas.getContext('2d');
-        if (dctx) dctx.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
-      }
-      if (streaksCanvas) {
-        const sctx = streaksCanvas.getContext('2d');
-        if (sctx) sctx.clearRect(0, 0, streaksCanvas.width, streaksCanvas.height);
-      }
+      const scale = m.getZoomScale(e.zoom);
+      const nwRain = m.containerPointToLatLng([-padX, -padY]);
+      const nwStreaks = m.containerPointToLatLng([0, 0]);
+      L.DomUtil.setTransform(displayCanvas, m._latLngToNewLayerPoint(nwRain, e.zoom, e.center), scale);
+      L.DomUtil.setTransform(streaksCanvas, m._latLngToNewLayerPoint(nwStreaks, e.zoom, e.center), scale);
     };
     const handleMove = () => {
       if (!isZooming) {
@@ -2867,7 +2879,7 @@ function DisasterRadarHeatmapInner({
       drawRainStreaks(0);
     };
 
-    map.on('zoomstart', handleZoomStart);
+    map.on('zoomanim', handleZoomAnim);
     map.on('move', handleMove);
     map.on('moveend zoomend resize', handleMoveEnd);
 
@@ -3073,7 +3085,7 @@ function DisasterRadarHeatmapInner({
 
     return () => {
       cancelled = true;
-      map.off('zoomstart', handleZoomStart);
+      map.off('zoomanim', handleZoomAnim);
       map.off('move', handleMove);
       map.off('moveend zoomend resize', handleMoveEnd);
       cleanupRainEngine();

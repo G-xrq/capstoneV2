@@ -7661,6 +7661,7 @@ path.leaflet-interactive:active,
   position: absolute;
   top: 0;
   left: 0;
+  transform-origin: 0 0;
   pointer-events: none !important;
   user-select: none !important;
   -webkit-user-select: none !important;
@@ -7673,6 +7674,7 @@ path.leaflet-interactive:active,
   position: absolute;
   top: 0;
   left: 0;
+  transform-origin: 0 0;
   pointer-events: none !important;
   user-select: none !important;
   -webkit-user-select: none !important;
