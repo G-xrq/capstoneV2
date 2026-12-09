@@ -6691,102 +6691,97 @@ function DisasterRadarHeatmapInner({
 
                 {/* Unified Glassmorphic Dock Shell */}
                 <div className="radar-dock-shell">
-                  {/* Integrated Multi-Day 60 FPS Rain Radar Timeline Rail */}
+                  {/* Integrated Ultra-Slim Single-Row Multi-Day 60 FPS Rain Radar Rail */}
                   {hasRainTimeline && (
                     <div className="radar-dock-timeline-rail" title="3-Day Live Philippine Precipitation Forecast">
-                      {/* Row 1: Exact Date Day-Jump Tabs + Exact Date/Time Readout + NOW Badge */}
-                      <div className="radar-timeline-top-row">
-                        <div className="radar-day-tabs" role="tablist" aria-label="Forecast day">
-                          {visibleDayBuckets.map((day, dIdx) => {
-                            const isActiveDay = curFrame.dateKey === day.dateKey;
-                            const isToday = day.dateKey === nowDateKey;
-                            return (
-                              <button
-                                key={day.dateKey}
-                                type="button"
-                                role="tab"
-                                aria-selected={isActiveDay}
-                                className={`radar-day-tab${isActiveDay ? ' is-active' : ''}`}
-                                onClick={() => seekRainToFrameIdx(isToday ? nowIdx : day.firstIdx)}
-                                title={isToday ? `Jump to NOW (${day.dateLabel})` : `Jump to ${day.dateLabel} (12:00 AM)`}
-                              >
-                                {dIdx === 0 && isToday ? day.dateLabel : day.dateLabel}
-                              </button>
-                            );
-                          })}
-                        </div>
+                      <button
+                        type="button"
+                        className="radar-playback-btn"
+                        onClick={() => setWeatherRadarPlaying((p) => !p)}
+                        aria-label={weatherRadarPlaying ? 'Pause radar loop' : 'Play radar loop'}
+                      >
+                        <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
+                      </button>
 
-                        <div className="radar-timeline-clock-group">
-                          <span className="radar-playback-datetime">
-                            {curFrame.dateLabel ? `${curFrame.dateLabel} · ` : ''}{curFrame.timeLabel || '--:--'}
-                          </span>
-                          <button
-                            type="button"
-                            className={`radar-playback-tag${isNow ? ' is-now' : ''}`}
-                            onClick={() => {
-                              setWeatherRadarPlaying(false);
-                              seekRainToFrameIdx(nowIdx);
-                            }}
-                            title={isNow ? 'Current live hour' : 'Jump to NOW'}
-                          >
-                            {curFrame.relTag || 'NOW'}
-                          </button>
-                        </div>
+                      <span className="radar-playback-datetime">
+                        {curFrame.dateLabel ? `${curFrame.dateLabel} · ` : ''}{curFrame.timeLabel || '--:--'}
+                      </span>
+
+                      <button
+                        type="button"
+                        className={`radar-playback-tag${isNow ? ' is-now' : ''}`}
+                        onClick={() => {
+                          setWeatherRadarPlaying(false);
+                          seekRainToFrameIdx(nowIdx);
+                        }}
+                        title={isNow ? 'Current live hour' : 'Jump to NOW'}
+                      >
+                        {curFrame.relTag || 'NOW'}
+                      </button>
+
+                      <div
+                        ref={rainScrubberWrapRef}
+                        className="radar-scrubber-wrap"
+                        style={{ '--now-pct': `${nowPct}%` }}
+                      >
+                        <span className="radar-scrubber-now-tick" aria-hidden="true" />
+                        {visibleDayBuckets.slice(1).map((day) => (
+                          <span
+                            key={day.dateKey}
+                            className="radar-scrubber-day-tick"
+                            style={{ left: `${((day.firstIdx / maxIdx) * 100).toFixed(2)}%` }}
+                            aria-hidden="true"
+                          />
+                        ))}
+                        <input
+                          ref={rainScrubberInputRef}
+                          type="range"
+                          min={0}
+                          max={maxIdx * 10}
+                          step={1}
+                          defaultValue={weatherRadarFrameIdx * 10}
+                          onChange={(e) => {
+                            const rawVal = Number(e.target.value);
+                            const maxFine = Math.max(1, maxIdx * 10);
+                            const finePct = (rawVal / maxFine) * 100;
+                            const targetHour = rawVal / 20;
+                            const discreteIdx = Math.min(maxIdx, Math.round(rawVal / 10));
+                            setWeatherRadarPlaying(false);
+                            rainAnimTimeRef.current = targetHour;
+                            RADAR_SESSION_STATE.rainAnimTime = targetHour;
+                            if (rainRenderFnRef.current) rainRenderFnRef.current(targetHour);
+                            if (rainScrubberWrapRef.current) {
+                              rainScrubberWrapRef.current.style.setProperty('--scrubber-pct', `${finePct.toFixed(2)}%`);
+                            }
+                            if (discreteIdx !== rainLastDiscreteIdxRef.current) {
+                              rainLastDiscreteIdxRef.current = discreteIdx;
+                              setWeatherRadarFrameIdx(discreteIdx);
+                            }
+                          }}
+                          className="radar-playback-scrubber"
+                          aria-label="Scrub 3-day precipitation radar timeline"
+                        />
                       </div>
 
-                      {/* Row 2: Play/Pause + Full-Width 60 FPS Scrubber with Day-Boundary & NOW Ticks */}
-                      <div className="radar-timeline-scrub-row">
-                        <button
-                          type="button"
-                          className="radar-playback-btn"
-                          onClick={() => setWeatherRadarPlaying((p) => !p)}
-                          aria-label={weatherRadarPlaying ? 'Pause radar loop' : 'Play radar loop'}
-                        >
-                          <span className="material-symbols-outlined">{weatherRadarPlaying ? 'pause' : 'play_arrow'}</span>
-                        </button>
-
-                        <div
-                          ref={rainScrubberWrapRef}
-                          className="radar-scrubber-wrap"
-                          style={{ '--now-pct': `${nowPct}%` }}
-                        >
-                          <span className="radar-scrubber-now-tick" aria-hidden="true" />
-                          {visibleDayBuckets.slice(1).map((day) => (
-                            <span
+                      <div className="radar-day-tabs" role="tablist" aria-label="Forecast day">
+                        {visibleDayBuckets.map((day) => {
+                          const isActiveDay = curFrame.dateKey === day.dateKey;
+                          const isToday = day.dateKey === nowDateKey;
+                          const dayNum = String(day.dateLabel || '').split(' ')[1] || day.dateLabel;
+                          return (
+                            <button
                               key={day.dateKey}
-                              className="radar-scrubber-day-tick"
-                              style={{ left: `${((day.firstIdx / maxIdx) * 100).toFixed(2)}%` }}
-                              aria-hidden="true"
-                            />
-                          ))}
-                          <input
-                            ref={rainScrubberInputRef}
-                            type="range"
-                            min={0}
-                            max={maxIdx * 10}
-                            step={1}
-                            defaultValue={weatherRadarFrameIdx * 10}
-                            onChange={(e) => {
-                              const rawVal = Number(e.target.value);
-                              const maxFine = Math.max(1, maxIdx * 10);
-                              const finePct = (rawVal / maxFine) * 100;
-                              const targetHour = rawVal / 20;
-                              const discreteIdx = Math.min(maxIdx, Math.round(rawVal / 10));
-                              setWeatherRadarPlaying(false);
-                              rainAnimTimeRef.current = targetHour;
-                              if (rainRenderFnRef.current) rainRenderFnRef.current(targetHour);
-                              if (rainScrubberWrapRef.current) {
-                                rainScrubberWrapRef.current.style.setProperty('--scrubber-pct', `${finePct.toFixed(2)}%`);
-                              }
-                              if (discreteIdx !== rainLastDiscreteIdxRef.current) {
-                                rainLastDiscreteIdxRef.current = discreteIdx;
-                                setWeatherRadarFrameIdx(discreteIdx);
-                              }
-                            }}
-                            className="radar-playback-scrubber"
-                            aria-label="Scrub 3-day precipitation radar timeline"
-                          />
-                        </div>
+                              type="button"
+                              role="tab"
+                              aria-selected={isActiveDay}
+                              className={`radar-day-tab${isActiveDay ? ' is-active' : ''}`}
+                              onClick={() => seekRainToFrameIdx(isToday ? nowIdx : day.firstIdx)}
+                              title={isToday ? `Jump to NOW (${day.dateLabel})` : `Jump to ${day.dateLabel} (12:00 AM)`}
+                            >
+                              {dayNum}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
