@@ -2559,13 +2559,14 @@ function DisasterRadarHeatmapInner({
       rainCurrentMaskRef.current = new Float32Array(RAIN_FIELD_W * RAIN_FIELD_H);
     }
 
-    // Pool of lightweight normalized-viewport raindrop streaks (strictly masked where live rain mm >= 0.055)
-    const RAIN_STREAK_COUNT = reducedMotion ? 0 : 320;
-    const rainStreaks = Array.from({ length: RAIN_STREAK_COUNT }, () => ({
+    // Pool of lightweight normalized-viewport raindrop streaks with deterministic rank for intensity-scaled density
+    const RAIN_STREAK_COUNT = reducedMotion ? 0 : 460;
+    const rainStreaks = Array.from({ length: RAIN_STREAK_COUNT }, (_, idx) => ({
       x: Math.random(),
       y: Math.random(),
-      speed: 0.24 + Math.random() * 0.22,
-      len: 0.72 + Math.random() * 0.65
+      speed: 0.22 + Math.random() * 0.18,
+      len: 0.75 + Math.random() * 0.55,
+      rank: (idx + 0.5) / Math.max(1, RAIN_STREAK_COUNT)
     }));
 
     let isZooming = false;
@@ -2617,35 +2618,50 @@ function DisasterRadarHeatmapInner({
       const lightSegs = [];
       const modSegs = [];
       const heavySegs = [];
+      const intenseSegs = [];
       const slantRatio = 0.24; // Subtle natural tropical rain slant
 
       for (let i = 0; i < rainStreaks.length; i++) {
         const p = rainStreaks[i];
-        p.y += p.speed * dt;
-        p.x -= p.speed * slantRatio * dt;
+        const curSx = p.x * w;
+        const curSy = p.y * h;
+        const curU = (curSx - tl.x) / rectW;
+        const curV = (curSy - tl.y) / rectH;
+
+        let mm = 0;
+        if (curU >= 0 && curU < 1 && curV >= 0 && curV < 1) {
+          const gx = (curU * RAIN_FIELD_W) | 0;
+          const gy = (curV * RAIN_FIELD_H) | 0;
+          mm = mask[gy * RAIN_FIELD_W + gx];
+        }
+
+        // Brisker fall inside heavier storm cells, gentler drift in light drizzle
+        const inten = mm > 0.055 ? Math.min(1, (mm - 0.055) / 3.4) : 0;
+        const speedMult = 0.78 + inten * 0.68;
+
+        p.y += p.speed * speedMult * dt;
+        p.x -= p.speed * speedMult * slantRatio * dt;
         if (p.y > 1.03) {
           p.y -= 1.06;
           p.x = Math.random();
         }
         if (p.x < -0.03) p.x += 1.06;
 
-        const sx = p.x * w;
-        const sy = p.y * h;
-        const u = (sx - tl.x) / rectW;
-        const v = (sy - tl.y) / rectH;
-        if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
-
-        const gx = (u * RAIN_FIELD_W) | 0;
-        const gy = (v * RAIN_FIELD_H) | 0;
-        const mm = mask[gy * RAIN_FIELD_W + gx];
         if (mm < 0.055) continue;
 
-        const inten = Math.min(1, (mm - 0.055) / 2.2);
-        const dropLen = (5.5 + inten * 9.5) * p.len;
+        // Smooth intensity-gated density: ~20% in light blue drizzle up to 100% in intense storm cores (capped tastefully)
+        const densityCap = Math.min(1, 0.18 + Math.pow(Math.min(mm, 3.6) / 3.6, 0.72) * 0.82);
+        if (p.rank > densityCap) continue;
+
+        const sx = p.x * w;
+        const sy = p.y * h;
+        const dropLen = (4.8 + inten * 10.5) * p.len;
         const dx = -dropLen * slantRatio;
         const dy = dropLen;
 
-        if (mm >= 1.2) {
+        if (mm >= 2.6) {
+          intenseSegs.push(sx, sy, sx + dx, sy + dy);
+        } else if (mm >= 1.1) {
           heavySegs.push(sx, sy, sx + dx, sy + dy);
         } else if (mm >= 0.35) {
           modSegs.push(sx, sy, sx + dx, sy + dy);
@@ -2657,8 +2673,8 @@ function DisasterRadarHeatmapInner({
       sctx.lineCap = 'round';
 
       if (lightSegs.length) {
-        sctx.strokeStyle = 'rgba(224, 244, 255, 0.22)';
-        sctx.lineWidth = 0.9;
+        sctx.strokeStyle = 'rgba(224, 244, 255, 0.20)';
+        sctx.lineWidth = 0.85;
         sctx.beginPath();
         for (let i = 0; i < lightSegs.length; i += 4) {
           sctx.moveTo(lightSegs[i], lightSegs[i + 1]);
@@ -2668,8 +2684,8 @@ function DisasterRadarHeatmapInner({
       }
 
       if (modSegs.length) {
-        sctx.strokeStyle = 'rgba(232, 248, 255, 0.34)';
-        sctx.lineWidth = 1.05;
+        sctx.strokeStyle = 'rgba(232, 248, 255, 0.31)';
+        sctx.lineWidth = 1.0;
         sctx.beginPath();
         for (let i = 0; i < modSegs.length; i += 4) {
           sctx.moveTo(modSegs[i], modSegs[i + 1]);
@@ -2679,12 +2695,23 @@ function DisasterRadarHeatmapInner({
       }
 
       if (heavySegs.length) {
-        sctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-        sctx.lineWidth = 1.2;
+        sctx.strokeStyle = 'rgba(244, 251, 255, 0.42)';
+        sctx.lineWidth = 1.12;
         sctx.beginPath();
         for (let i = 0; i < heavySegs.length; i += 4) {
           sctx.moveTo(heavySegs[i], heavySegs[i + 1]);
           sctx.lineTo(heavySegs[i + 2], heavySegs[i + 3]);
+        }
+        sctx.stroke();
+      }
+
+      if (intenseSegs.length) {
+        sctx.strokeStyle = 'rgba(255, 255, 255, 0.50)';
+        sctx.lineWidth = 1.25;
+        sctx.beginPath();
+        for (let i = 0; i < intenseSegs.length; i += 4) {
+          sctx.moveTo(intenseSegs[i], intenseSegs[i + 1]);
+          sctx.lineTo(intenseSegs[i + 2], intenseSegs[i + 3]);
         }
         sctx.stroke();
       }
