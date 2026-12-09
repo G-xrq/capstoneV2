@@ -401,7 +401,8 @@ body[data-sidebar-collapsed="true"] {
 }
 
 @media (max-width: 768px) {
-  .ref-sidebar-backdrop.active {
+  .ref-sidebar-backdrop.active,
+  .ref-sidebar-backdrop.is-swiping {
     display: block;
     position: fixed;
     top: 60px;

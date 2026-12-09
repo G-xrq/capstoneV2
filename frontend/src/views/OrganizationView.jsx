@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ethers } from 'ethers';
 import { isLocalhost, API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
+import { useMobileSidebarSwipe } from '../hooks/useMobileSidebarSwipe';
 import { blurFacesInImage, preloadFaceDetector } from '../utils/facePrivacyBlur';
 import FaceBlurEditorModal from '../components/FaceBlurEditorModal';
 import LiveCounter from '../components/LiveCounter';
@@ -237,6 +238,7 @@ export default function OrganizationView({
     try { return localStorage.getItem('bbdrts_sidebar_collapsed') === 'true'; } catch (_) { return false; }
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  useMobileSidebarSwipe(mobileSidebarOpen, setMobileSidebarOpen);
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('bbdrts_mobile_sidebar_state', { detail: { open: mobileSidebarOpen } }));
     return () => {

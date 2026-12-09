@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ethers } from 'ethers';
 import { isLocalhost, API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
+import { useMobileSidebarSwipe } from '../hooks/useMobileSidebarSwipe';
 import LiveCounter from '../components/LiveCounter';
 import CampaignCard, { shortAddr, formatCampaignTitle, formatEthAmt, getCampaignCategoryInfo } from '../components/CampaignCard';
 import { ROLES, MAX_ORGANIZATIONS } from '../roleConfig';
@@ -438,6 +439,7 @@ export default function AdminView({
     try { return localStorage.getItem('bbdrts_sidebar_collapsed') === 'true'; } catch (_) { return false; }
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  useMobileSidebarSwipe(mobileSidebarOpen, setMobileSidebarOpen);
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('bbdrts_mobile_sidebar_state', { detail: { open: mobileSidebarOpen } }));
     return () => {

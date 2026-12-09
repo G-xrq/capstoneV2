@@ -22,6 +22,7 @@ import DonorBadge, { DonorTierModal, DonorProgressCard, BadgeUpgradeModal, getDo
 import GuidedTour from '../components/GuidedTour';
 import PageGuideButton from '../components/PageGuideButton';
 import SidebarToggleIcon from '../components/SidebarToggleIcon';
+import { useMobileSidebarSwipe } from '../hooks/useMobileSidebarSwipe';
 import DisbursementProofModal from '../components/DisbursementProofModal';
 import FileDisputeModal from '../components/FileDisputeModal';
 import FilterableExportModal from '../components/FilterableExportModal';
@@ -157,6 +158,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     try { return localStorage.getItem('bbdrts_sidebar_collapsed') === 'true'; } catch (_) { return false; }
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  useMobileSidebarSwipe(mobileSidebarOpen, setMobileSidebarOpen);
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('bbdrts_mobile_sidebar_state', { detail: { open: mobileSidebarOpen } }));
     return () => {
