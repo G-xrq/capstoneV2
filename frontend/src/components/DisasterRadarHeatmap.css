@@ -7665,8 +7665,7 @@ path.leaflet-interactive:active,
   pointer-events: none !important;
   user-select: none !important;
   -webkit-user-select: none !important;
-  filter: blur(2.6px) saturate(1.2);
-  opacity: 0.76;
+  opacity: 0.78;
   will-change: transform;
 }
 

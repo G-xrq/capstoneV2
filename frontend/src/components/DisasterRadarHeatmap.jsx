@@ -1841,6 +1841,9 @@ function DisasterRadarHeatmapInner({
   const rainRenderFnRef = useRef(null);
   const rainScrubberWrapRef = useRef(null);
   const rainScrubberInputRef = useRef(null);
+  const timelineDateTextRef = useRef(null);
+  const timelineTimeTextRef = useRef(null);
+  const timelineRelTagRef = useRef(null);
   const rainLastDiscreteIdxRef = useRef(RADAR_SESSION_STATE.weatherRadarFrameIdx ?? -1);
   const owmRainLayerRef = useRef(null);
   const windCanvasRef = useRef(null);
@@ -2336,6 +2339,21 @@ function DisasterRadarHeatmapInner({
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
+  // Zero-React-re-render direct DOM update for the 60 FPS timeline clock readout
+  const syncTimelineReadoutDOM = (frame) => {
+    if (!frame) return;
+    if (timelineDateTextRef.current) {
+      timelineDateTextRef.current.textContent = frame.dateLabel || 'Today';
+    }
+    if (timelineTimeTextRef.current) {
+      timelineTimeTextRef.current.textContent = frame.timeLabel || '--:--';
+    }
+    if (timelineRelTagRef.current) {
+      timelineRelTagRef.current.textContent = frame.relTag || 'NOW';
+      timelineRelTagRef.current.classList.toggle('is-now', frame.relTag === 'NOW');
+    }
+  };
+
   // Keep showWeatherRadarRef synced so Rain Radar and Wind Flow share one continuous 3-day timeline clock
   useEffect(() => {
     showWeatherRadarRef.current = showWeatherRadar;
@@ -2408,19 +2426,21 @@ function DisasterRadarHeatmapInner({
     weatherPane.appendChild(canvas);
     windCanvasRef.current = canvas;
 
+    const windCtx = canvas.getContext('2d');
+    if (!windCtx) return;
+
     let cancelled = false;
     let isZooming = false;
     let padX = 0;
     let padY = 0;
     let logicalW = 0;
     let logicalH = 0;
-    let canvasDpr = 1;
     let activeGrid = null;
     let liveGridView = null;
     let lastZoomLevel = map.getZoom();
 
-    const TRAIL_LEN = 16;
-    const PARTICLE_COUNT = reducedMotion ? 160 : 620;
+    const TRAIL_LEN = 12;
+    const PARTICLE_COUNT = reducedMotion ? 120 : 360;
     const PAR_MIN_LAT = 1.6;
     const PAR_MAX_LAT = 26.4;
     const PAR_MIN_LNG = 110.6;
@@ -2437,13 +2457,13 @@ function DisasterRadarHeatmapInner({
     // 4 speed tiers x 4 tapered alpha bands -> max 16 batched ctx.stroke() calls per frame
     const WIND_STROKE_STYLES = [
       // Tier 0: Light breeze teal (< 18 km/h)
-      'rgba(45, 212, 191, 0.14)', 'rgba(45, 212, 191, 0.30)', 'rgba(45, 212, 191, 0.54)', 'rgba(45, 212, 191, 0.82)',
+      'rgba(45, 212, 191, 0.14)', 'rgba(45, 212, 191, 0.32)', 'rgba(45, 212, 191, 0.56)', 'rgba(45, 212, 191, 0.85)',
       // Tier 1: Moderate cyan (18-31 km/h)
-      'rgba(56, 189, 248, 0.16)', 'rgba(56, 189, 248, 0.36)', 'rgba(56, 189, 248, 0.64)', 'rgba(56, 189, 248, 0.92)',
+      'rgba(56, 189, 248, 0.16)', 'rgba(56, 189, 248, 0.38)', 'rgba(56, 189, 248, 0.66)', 'rgba(56, 189, 248, 0.94)',
       // Tier 2: Strong amber (32-47 km/h)
-      'rgba(245, 158, 11, 0.18)', 'rgba(245, 158, 11, 0.40)', 'rgba(245, 158, 11, 0.70)', 'rgba(245, 158, 11, 0.95)',
+      'rgba(245, 158, 11, 0.18)', 'rgba(245, 158, 11, 0.42)', 'rgba(245, 158, 11, 0.72)', 'rgba(245, 158, 11, 0.96)',
       // Tier 3: Gale / Typhoon crimson (>= 48 km/h)
-      'rgba(244, 63, 94, 0.20)', 'rgba(244, 63, 94, 0.44)', 'rgba(244, 63, 94, 0.74)', 'rgba(244, 63, 94, 0.98)'
+      'rgba(244, 63, 94, 0.20)', 'rgba(244, 63, 94, 0.46)', 'rgba(244, 63, 94, 0.76)', 'rgba(244, 63, 94, 0.98)'
     ];
     const strokeBuckets = Array.from({ length: 16 }, () => []);
 
@@ -2472,20 +2492,22 @@ function DisasterRadarHeatmapInner({
       const dh = h + padY * 2;
       const nwLL = m.containerPointToLatLng([-padX, -padY]);
       const seLL = m.containerPointToLatLng([w + padX, h + padY]);
-      const visNwLL = m.containerPointToLatLng([0, 0]);
-      const visSeLL = m.containerPointToLatLng([w, h]);
       const originLng = nwLL.lng;
       const spanLng = seLL.lng - nwLL.lng;
       const originMercY = latToMercY(nwLL.lat);
       const seMercY = latToMercY(seLL.lat);
       const spanMercY = originMercY - seMercY;
       if (spanLng <= 1e-6 || spanMercY <= 1e-6) return null;
+      const padLngFrac = padX / dw;
+      const padMercFrac = padY / dh;
       return {
         w, h, dw, dh,
         originLng, seLng: seLL.lng,
         originMercY, seMercY,
-        visMinLng: visNwLL.lng, visMaxLng: visSeLL.lng,
-        visMaxMercY: latToMercY(visNwLL.lat), visMinMercY: latToMercY(visSeLL.lat),
+        visMinLng: originLng + spanLng * padLngFrac,
+        visMaxLng: seLL.lng - spanLng * padLngFrac,
+        visMaxMercY: originMercY - spanMercY * padMercFrac,
+        visMinMercY: seMercY + spanMercY * padMercFrac,
         pxPerDegLng: dw / spanLng,
         pxPerMercY: dh / spanMercY,
         zoom: m.getZoom()
@@ -2563,35 +2585,29 @@ function DisasterRadarHeatmapInner({
       const size = mapRef.current.getSize();
       const w = Math.max(1, Math.floor(size.x));
       const h = Math.max(1, Math.floor(size.y));
-      // 50% overscan on every side (2w x 2h) so even zooming OUT by 1 full zoom level stays 100% covered
-      padX = Math.round(w * 0.5);
-      padY = Math.round(h * 0.5);
+      // 38% overscan at 1x backing resolution -> ~3x lower GPU fill-rate while staying covered through zoom-out
+      padX = Math.round(w * 0.38);
+      padY = Math.round(h * 0.38);
       const dw = w + padX * 2;
       const dh = h + padY * 2;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const physW = Math.floor(dw * dpr);
-      const physH = Math.floor(dh * dpr);
 
-      if (canvas.width !== physW || canvas.height !== physH || logicalW !== dw || logicalH !== dh) {
-        canvas.width = physW;
-        canvas.height = physH;
+      if (canvas.width !== dw || canvas.height !== dh || logicalW !== dw || logicalH !== dh) {
+        canvas.width = dw;
+        canvas.height = dh;
         canvas.style.width = `${dw}px`;
         canvas.style.height = `${dh}px`;
         logicalW = dw;
         logicalH = dh;
-        canvasDpr = dpr;
       }
       L.DomUtil.setPosition(canvas, mapRef.current.containerPointToLayerPoint([-padX, -padY]));
-      const ctx = canvas.getContext('2d');
-      if (ctx) ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
     };
 
     const seedAllParticles = () => {
       const proj = getProjection();
       if (!proj) return;
       for (let i = 0; i < particles.length; i++) {
-        const preferInner = i < Math.floor(particles.length * 0.62);
-        const preSteps = 3 + Math.floor(Math.random() * 8);
+        const preferInner = i < Math.floor(particles.length * 0.72);
+        const preSteps = 3 + Math.floor(Math.random() * 6);
         respawnParticle(particles[i], proj, preferInner, preSteps);
         particles[i].age = Math.floor(Math.random() * Math.max(1, particles[i].maxAge - 12));
       }
@@ -2600,14 +2616,12 @@ function DisasterRadarHeatmapInner({
     const drawWindFrame = (dtScale) => {
       if (isZooming || cancelled || !canvas || !mapRef.current || !liveGridView) return;
       const m = mapRef.current;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      const ctx = windCtx;
 
       const proj = getProjection();
       if (!proj) return;
 
       L.DomUtil.setPosition(canvas, m.containerPointToLayerPoint([-padX, -padY]));
-      ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
       ctx.clearRect(0, 0, proj.dw, proj.dh);
 
       const speedOpt = rainSpeedRef.current || 1;
@@ -2616,7 +2630,7 @@ function DisasterRadarHeatmapInner({
       const speedScale = dtScale > 0
         ? Math.max(0.055, Math.min(0.22, 0.088 * Math.pow(1.12, proj.zoom - 6))) * dtScale * visualSpeedMult
         : 0;
-      const innerCutoff = Math.floor(particles.length * 0.62);
+      const innerCutoff = Math.floor(particles.length * 0.72);
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -2759,10 +2773,14 @@ function DisasterRadarHeatmapInner({
         vMatrix: grid.vMatrix
       };
       let lastStatsHour = -1;
+      let lastStatsSyncTs = 0;
+      let lastFrameSyncTs = 0;
+      let lastPlumeUpdateTs = 0;
+      let lastTooltipSyncTs = 0;
       let lastFrameTs = performance.now();
 
-      const updateTemporalField = () => {
-        if (!activeGrid || !liveGridView) return;
+      const updateTemporalField = (nowTs) => {
+        if (!activeGrid || !liveGridView) return 0;
         if (activeGrid.hourlyU && activeGrid.hourlyU.length > 1) {
           const rawT = rainAnimTimeRef.current ?? (activeGrid.nowHourIdx || 0);
           const wrappedT = ((rawT % cycleLen) + cycleLen) % cycleLen;
@@ -2797,8 +2815,14 @@ function DisasterRadarHeatmapInner({
           liveGridView.uMatrix = blendU;
           liveGridView.vMatrix = blendV;
 
-          if (displayHour !== lastStatsHour && activeGrid.hourlyStats?.[displayHour]) {
+          // Throttle React KPI state updates to ~2 Hz during playback to avoid full component re-renders
+          if (
+            displayHour !== lastStatsHour &&
+            activeGrid.hourlyStats?.[displayHour] &&
+            (!rainPlayingRef.current || nowTs - lastStatsSyncTs >= 450 || lastStatsHour === -1)
+          ) {
             lastStatsHour = displayHour;
+            lastStatsSyncTs = nowTs;
             setWindFlowStats(activeGrid.hourlyStats[displayHour]);
           }
           return displayHour;
@@ -2806,18 +2830,22 @@ function DisasterRadarHeatmapInner({
         return activeGrid.nowHourIdx || 0;
       };
 
-      // Subtly & gradually sweep volcano ashfall fan cones along the live/forecast wind direction (never instant snap)
-      const updateVolcanoPlumes = (dtSec, displayHour) => {
+      // Subtly & gradually sweep volcano ashfall fan cones (~10 FPS vector updates -> zero Leaflet canvas thrash)
+      const updateVolcanoPlumes = (nowTs, displayHour) => {
         const plumes = volcanoPlumesRef.current;
         if (!plumes.length || !liveGridView || isZooming) return;
+        if (lastPlumeUpdateTs && nowTs - lastPlumeUpdateTs < 95) return;
+        const dtPlume = lastPlumeUpdateTs ? Math.min(0.25, (nowTs - lastPlumeUpdateTs) / 1000) : 0.1;
+        lastPlumeUpdateTs = nowTs;
 
         const speedOpt = rainSpeedRef.current || 1;
-        // Gentle exponential angular damping: smooth, natural turn that scales subtly with playback speed
         const dampRate = 1.65 + Math.min(2.6, speedOpt * 0.65);
-        const alpha = 1 - Math.exp(-dtSec * dampRate);
+        const alpha = 1 - Math.exp(-dtPlume * dampRate);
         const isForecastOffset = displayHour !== (activeGrid?.nowHourIdx ?? 3);
         const deltaHrs = displayHour - (activeGrid?.nowHourIdx ?? 3);
         const relTag = deltaHrs === 0 ? 'NOW' : deltaHrs > 0 ? `+${deltaHrs}h` : `${deltaHrs}h`;
+        const canRefreshTooltip = nowTs - lastTooltipSyncTs >= 600;
+        let refreshedAnyTip = false;
 
         for (let i = 0; i < plumes.length; i++) {
           const plume = plumes[i];
@@ -2826,20 +2854,18 @@ function DisasterRadarHeatmapInner({
           const vec = interpolateWindVector(liveGridView, v.lat, v.lng);
           if (!vec) continue;
 
-          // Downwind azimuth (degrees clockwise from North) where ash drifts toward
           const targetDownwindDeg = ((Math.atan2(vec.u, vec.v) * 180) / Math.PI + 360) % 360;
           const targetLenKm = plume.isLiveActive
             ? Math.max(24, Math.min(48, 22 + vec.speed * 0.6))
             : Math.max(13, Math.min(26, 12 + vec.speed * 0.35));
 
-          // Shortest signed arc [-180, 180] so crossing 0/360 never spins the wrong way
           const deltaDeg = ((targetDownwindDeg - plume.currentDownwindDeg + 540) % 360) - 180;
           plume.currentDownwindDeg = (plume.currentDownwindDeg + deltaDeg * alpha + 360) % 360;
           plume.currentLenKm += (targetLenKm - plume.currentLenKm) * alpha;
 
           const renderedDiff = Math.abs(((plume.currentDownwindDeg - plume.renderedDownwindDeg + 540) % 360) - 180);
           const lenDiff = Math.abs(plume.currentLenKm - plume.renderedLenKm);
-          if (renderedDiff >= 0.25 || lenDiff >= 0.2) {
+          if (renderedDiff >= 0.75 || lenDiff >= 0.35) {
             const { pts } = buildAshfallConePolygon(
               v.lat,
               v.lng,
@@ -2852,27 +2878,31 @@ function DisasterRadarHeatmapInner({
             plume.renderedLenKm = plume.currentLenKm;
           }
 
-          const compass = formatWindCompass(plume.currentDownwindDeg);
-          const roundedKm = Math.round(plume.currentLenKm);
-          const roundedSpd = Math.round(vec.speed);
-          const tipKey = `${compass}|${roundedKm}|${roundedSpd}|${relTag}`;
-          if (tipKey !== plume.lastTipKey) {
-            plume.lastTipKey = tipKey;
-            plume.ashCone.setTooltipContent(
-              `<div class="radar-quake-tip">
-                <div class="radar-quake-tip-head">
-                  <span class="radar-quake-mag" style="color:${plume.isLiveActive ? '#f43f5e' : '#f59e0b'}">${escHazardHtml(v.name)} Ashfall Plume</span>
-                  <span class="radar-quake-ago">${isForecastOffset ? `WIND ${relTag}` : 'LIVE WIND'}</span>
-                </div>
-                <div class="radar-quake-place">Drifting ${compass} (${roundedKm} km sector) at ${roundedSpd} km/h</div>
-                <div class="radar-quake-depth">${isForecastOffset ? 'Synced to 3-day Open-Meteo forecast wind' : 'Computed from live Open-Meteo wind vector'}</div>
-              </div>`
-            );
+          if (canRefreshTooltip || plume.ashCone.isTooltipOpen?.()) {
+            const compass = formatWindCompass(plume.currentDownwindDeg);
+            const roundedKm = Math.round(plume.currentLenKm);
+            const roundedSpd = Math.round(vec.speed);
+            const tipKey = `${compass}|${roundedKm}|${roundedSpd}|${relTag}`;
+            if (tipKey !== plume.lastTipKey) {
+              plume.lastTipKey = tipKey;
+              refreshedAnyTip = true;
+              plume.ashCone.setTooltipContent(
+                `<div class="radar-quake-tip">
+                  <div class="radar-quake-tip-head">
+                    <span class="radar-quake-mag" style="color:${plume.isLiveActive ? '#f43f5e' : '#f59e0b'}">${escHazardHtml(v.name)} Ashfall Plume</span>
+                    <span class="radar-quake-ago">${isForecastOffset ? `WIND ${relTag}` : 'LIVE WIND'}</span>
+                  </div>
+                  <div class="radar-quake-place">Drifting ${compass} (${roundedKm} km sector) at ${roundedSpd} km/h</div>
+                  <div class="radar-quake-depth">${isForecastOffset ? 'Synced to 3-day Open-Meteo forecast wind' : 'Computed from live Open-Meteo wind vector'}</div>
+                </div>`
+              );
+            }
           }
         }
+        if (refreshedAnyTip) lastTooltipSyncTs = nowTs;
       };
 
-      updateTemporalField();
+      updateTemporalField(lastFrameTs);
       seedAllParticles();
       drawWindFrame(0);
 
@@ -2901,12 +2931,16 @@ function DisasterRadarHeatmapInner({
           if (discreteIdx !== rainLastDiscreteIdxRef.current) {
             rainLastDiscreteIdxRef.current = discreteIdx;
             RADAR_SESSION_STATE.weatherRadarFrameIdx = discreteIdx;
-            setWeatherRadarFrameIdx(discreteIdx);
+            syncTimelineReadoutDOM(windFrames[discreteIdx]);
+            if (nowTs - lastFrameSyncTs >= 450) {
+              lastFrameSyncTs = nowTs;
+              setWeatherRadarFrameIdx(discreteIdx);
+            }
           }
         }
 
-        const displayHour = updateTemporalField();
-        updateVolcanoPlumes(dtSec, displayHour);
+        const displayHour = updateTemporalField(nowTs);
+        updateVolcanoPlumes(nowTs, displayHour);
         drawWindFrame(dtScale);
 
         windAnimFrameRef.current = requestAnimationFrame(step);
@@ -3106,6 +3140,9 @@ function DisasterRadarHeatmapInner({
   // Keep rainPlayingRef & rainSpeedRef synced for zero-teardown 60 FPS playback control
   useEffect(() => {
     rainPlayingRef.current = weatherRadarPlaying;
+    if (!weatherRadarPlaying && rainLastDiscreteIdxRef.current >= 0) {
+      setWeatherRadarFrameIdx(rainLastDiscreteIdxRef.current);
+    }
   }, [weatherRadarPlaying]);
 
   useEffect(() => {
@@ -3225,7 +3262,7 @@ function DisasterRadarHeatmapInner({
     }
 
     // Pool of lightweight normalized-viewport rain droplets with deterministic rank for dramatic intensity-scaled count
-    const RAIN_STREAK_COUNT = reducedMotion ? 0 : 2200;
+    const RAIN_STREAK_COUNT = reducedMotion ? 0 : 1400;
     const rainStreaks = Array.from({ length: RAIN_STREAK_COUNT }, (_, idx) => ({
       x: Math.random(),
       y: Math.random(),
@@ -3233,6 +3270,10 @@ function DisasterRadarHeatmapInner({
       len: 0.68 + Math.random() * 0.42,
       rank: (idx + 0.5) / Math.max(1, RAIN_STREAK_COUNT)
     }));
+
+    const displayCtx = displayCanvas.getContext('2d');
+    const streaksCtx = streaksCanvas.getContext('2d');
+    const RAIN_DISPLAY_SCALE = 0.5; // Half-res backing buffer + hardware bilinear smoothing -> velvety look at 4x lower GPU cost
 
     let isZooming = false;
     let padX = 0;
@@ -3243,40 +3284,37 @@ function DisasterRadarHeatmapInner({
       const size = mapRef.current.getSize();
       const w = Math.max(1, Math.floor(size.x));
       const h = Math.max(1, Math.floor(size.y));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      // 50% overscan on every side (2w x 2h) so even zooming OUT by 1 full zoom level stays 100% edge-to-edge covered!
+      // 50% overscan on every side (2w x 2h) rendered at 0.5x backing store -> smooth & zero zoom cut-off
       padX = Math.round(w * 0.5);
       padY = Math.round(h * 0.5);
       const dw = w + padX * 2;
       const dh = h + padY * 2;
+      const bw = Math.max(1, Math.round(dw * RAIN_DISPLAY_SCALE));
+      const bh = Math.max(1, Math.round(dh * RAIN_DISPLAY_SCALE));
 
-      if (displayCanvas.width !== dw || displayCanvas.height !== dh) {
-        displayCanvas.width = dw;
-        displayCanvas.height = dh;
+      if (displayCanvas.width !== bw || displayCanvas.height !== bh) {
+        displayCanvas.width = bw;
+        displayCanvas.height = bh;
         displayCanvas.style.width = `${dw}px`;
         displayCanvas.style.height = `${dh}px`;
       }
       L.DomUtil.setPosition(displayCanvas, mapRef.current.containerPointToLayerPoint([-padX, -padY]));
 
-      const sw = Math.floor(w * dpr);
-      const sh = Math.floor(h * dpr);
-      if (streaksCanvas.width !== sw || streaksCanvas.height !== sh) {
-        streaksCanvas.width = sw;
-        streaksCanvas.height = sh;
+      // 1x backing store for thin falling raindrops -> 4x lower GPU fill-rate than dpr=2
+      if (streaksCanvas.width !== w || streaksCanvas.height !== h) {
+        streaksCanvas.width = w;
+        streaksCanvas.height = h;
         streaksCanvas.style.width = `${w}px`;
         streaksCanvas.style.height = `${h}px`;
       }
       L.DomUtil.setPosition(streaksCanvas, mapRef.current.containerPointToLayerPoint([0, 0]));
-      const sctx = streaksCanvas.getContext('2d');
-      if (sctx) sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
     const drawRainStreaks = (dt) => {
-      if (isZooming || reducedMotion || !streaksCanvas || !mapRef.current || !rainCurrentMaskRef.current) return;
+      if (isZooming || reducedMotion || !streaksCanvas || !streaksCtx || !mapRef.current || !rainCurrentMaskRef.current) return;
       const m = mapRef.current;
-      const sctx = streaksCanvas.getContext('2d');
-      if (!sctx) return;
+      const sctx = streaksCtx;
 
       const size = m.getSize();
       const w = size.x;
@@ -3328,8 +3366,8 @@ function DisasterRadarHeatmapInner({
         if (mm < 0.055) continue;
 
         // Strong exponential count scaling: super sparse in light drizzle (~3-7%), steady in green (~15-30%), pouring in yellow/red/magenta (~65-100%)
-        const normIntensity = Math.min(1, Math.max(0, (mm - 0.055) / 4.4));
-        const densityCap = Math.min(1, 0.028 + Math.pow(normIntensity, 1.35) * 0.972);
+        const normIntensity = Math.min(1, Math.max(0, (mm - 0.055) / 4.2));
+        const densityCap = Math.min(1, 0.032 + Math.pow(normIntensity, 1.32) * 0.968);
         if (p.rank > densityCap) continue;
 
         const sx = p.x * w;
@@ -3398,10 +3436,9 @@ function DisasterRadarHeatmapInner({
     };
 
     const blitOffscreenToMap = () => {
-      if (isZooming || !displayCanvas || !mapRef.current || !rainOffscreenRef.current) return;
+      if (isZooming || !displayCanvas || !displayCtx || !mapRef.current || !rainOffscreenRef.current) return;
       const m = mapRef.current;
-      const dctx = displayCanvas.getContext('2d');
-      if (!dctx) return;
+      const dctx = displayCtx;
       L.DomUtil.setPosition(displayCanvas, m.containerPointToLayerPoint([-padX, -padY]));
       const tl = m.latLngToContainerPoint([25.0, 113.0]);
       const br = m.latLngToContainerPoint([3.0, 136.0]);
@@ -3410,10 +3447,10 @@ function DisasterRadarHeatmapInner({
       dctx.imageSmoothingQuality = 'high';
       dctx.drawImage(
         rainOffscreenRef.current.canvas,
-        tl.x + padX,
-        tl.y + padY,
-        br.x - tl.x,
-        br.y - tl.y
+        (tl.x + padX) * RAIN_DISPLAY_SCALE,
+        (tl.y + padY) * RAIN_DISPLAY_SCALE,
+        (br.x - tl.x) * RAIN_DISPLAY_SCALE,
+        (br.y - tl.y) * RAIN_DISPLAY_SCALE
       );
     };
 
@@ -3578,8 +3615,10 @@ function DisasterRadarHeatmapInner({
         rainScrubberInputRef.current.value = String(Math.round(Math.min(totalHours, restoredTime) * 20));
       }
 
-      // Start locked 60/120 FPS requestAnimationFrame motion loop across all 3 forecast days
+      // Start smooth requestAnimationFrame loop: 30 FPS rain field synthesis + 60 FPS droplets + zero-re-render DOM clock
       let lastTs = performance.now();
+      let lastRainRenderTs = 0;
+      let lastFrameSyncTs = 0;
       const wrapLen = 0.85;
       const cycleLen = totalHours + wrapLen;
       const hoursPerSec = 2.4;
@@ -3591,7 +3630,11 @@ function DisasterRadarHeatmapInner({
 
         if (rainPlayingRef.current && !reducedMotion && !isZooming) {
           rainAnimTimeRef.current = (rainAnimTimeRef.current + dt * hoursPerSec * (rainSpeedRef.current || 1)) % cycleLen;
-          renderAtTime(rainAnimTimeRef.current);
+
+          if (now - lastRainRenderTs >= 32) {
+            lastRainRenderTs = now;
+            renderAtTime(rainAnimTimeRef.current);
+          }
 
           const displayHour = Math.min(totalHours, rainAnimTimeRef.current);
           RADAR_SESSION_STATE.rainAnimTime = displayHour;
@@ -3608,7 +3651,11 @@ function DisasterRadarHeatmapInner({
           if (discreteIdx !== rainLastDiscreteIdxRef.current) {
             rainLastDiscreteIdxRef.current = discreteIdx;
             RADAR_SESSION_STATE.weatherRadarFrameIdx = discreteIdx;
-            setWeatherRadarFrameIdx(discreteIdx);
+            syncTimelineReadoutDOM(builtFrames[discreteIdx]);
+            if (now - lastFrameSyncTs >= 450) {
+              lastFrameSyncTs = now;
+              setWeatherRadarFrameIdx(discreteIdx);
+            }
           }
         }
 
@@ -7429,15 +7476,16 @@ function DisasterRadarHeatmapInner({
                         title="Select forecast date"
                         aria-expanded={isRainDateMenuOpen}
                       >
-                        <span>{curFrame.dateLabel || 'Today'}</span>
+                        <span ref={timelineDateTextRef}>{curFrame.dateLabel || 'Today'}</span>
                         <span className="material-symbols-outlined radar-date-chevron">
                           {isRainDateMenuOpen ? 'expand_more' : 'expand_less'}
                         </span>
                       </button>
 
-                      <span className="radar-playback-time-slim">{curFrame.timeLabel || '--:--'}</span>
+                      <span ref={timelineTimeTextRef} className="radar-playback-time-slim">{curFrame.timeLabel || '--:--'}</span>
 
                       <button
+                        ref={timelineRelTagRef}
                         type="button"
                         className={`radar-playback-tag${isNow ? ' is-now' : ''}`}
                         onClick={() => {
