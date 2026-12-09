@@ -7669,6 +7669,16 @@ path.leaflet-interactive:active,
   will-change: transform;
 }
 
+.bbdrts-radar-command .radar-rain-streaks-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  will-change: transform;
+}
+
 .bbdrts-radar-command .radar-wind-canvas {
   position: absolute;
   top: 0;

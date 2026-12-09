@@ -1796,6 +1796,8 @@ function DisasterRadarHeatmapInner({
   const rainGridFramesRef = useRef([]);
   const rainHourlyFieldsRef = useRef(null);
   const rainCanvasRef = useRef(null);
+  const rainStreaksCanvasRef = useRef(null);
+  const rainCurrentMaskRef = useRef(null);
   const rainOffscreenRef = useRef(null);
   const rainAnimTimeRef = useRef(0);
   const rainAnimRafRef = useRef(null);
@@ -2479,6 +2481,10 @@ function DisasterRadarHeatmapInner({
         rainCanvasRef.current.parentNode.removeChild(rainCanvasRef.current);
       }
       rainCanvasRef.current = null;
+      if (rainStreaksCanvasRef.current && rainStreaksCanvasRef.current.parentNode) {
+        rainStreaksCanvasRef.current.parentNode.removeChild(rainStreaksCanvasRef.current);
+      }
+      rainStreaksCanvasRef.current = null;
       rainRenderFnRef.current = null;
       rainHourlyFieldsRef.current = null;
       if (rainOverlayRef.current && mapRef.current && mapRef.current.hasLayer(rainOverlayRef.current)) {
@@ -2532,7 +2538,14 @@ function DisasterRadarHeatmapInner({
     weatherPane.insertBefore(displayCanvas, weatherPane.firstChild);
     rainCanvasRef.current = displayCanvas;
 
-    // Reusable 160x160 offscreen raster canvas (zero per-frame heap allocations -> zero GC jank)
+    // Crisp unblurred canvas right above the blurred rain field for delicate falling-rain streaks masked inside active rain zones
+    const streaksCanvas = document.createElement('canvas');
+    streaksCanvas.className = 'radar-rain-streaks-canvas leaflet-zoom-hide';
+    streaksCanvas.setAttribute('aria-hidden', 'true');
+    weatherPane.insertBefore(streaksCanvas, displayCanvas.nextSibling);
+    rainStreaksCanvasRef.current = streaksCanvas;
+
+    // Reusable 144x144 offscreen raster canvas & live intensity mask (zero per-frame heap allocations -> zero GC jank)
     if (!rainOffscreenRef.current) {
       const offCanvas = document.createElement('canvas');
       offCanvas.width = RAIN_FIELD_W;
@@ -2542,19 +2555,139 @@ function DisasterRadarHeatmapInner({
       const buf32 = imgData ? new Uint32Array(imgData.data.buffer) : null;
       rainOffscreenRef.current = { canvas: offCanvas, ctx: offCtx, imgData, buf32 };
     }
+    if (!rainCurrentMaskRef.current) {
+      rainCurrentMaskRef.current = new Float32Array(RAIN_FIELD_W * RAIN_FIELD_H);
+    }
+
+    // Pool of lightweight normalized-viewport raindrop streaks (strictly masked where live rain mm >= 0.055)
+    const RAIN_STREAK_COUNT = reducedMotion ? 0 : 320;
+    const rainStreaks = Array.from({ length: RAIN_STREAK_COUNT }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      speed: 0.24 + Math.random() * 0.22,
+      len: 0.72 + Math.random() * 0.65
+    }));
 
     let isZooming = false;
 
     const syncDisplaySize = () => {
-      if (!displayCanvas || !mapRef.current) return;
+      if (!displayCanvas || !streaksCanvas || !mapRef.current) return;
       const size = mapRef.current.getSize();
       const w = Math.max(1, Math.floor(size.x));
       const h = Math.max(1, Math.floor(size.y));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const layerPos = mapRef.current.containerPointToLayerPoint([0, 0]);
+
       displayCanvas.width = w;
       displayCanvas.height = h;
       displayCanvas.style.width = `${w}px`;
       displayCanvas.style.height = `${h}px`;
-      L.DomUtil.setPosition(displayCanvas, mapRef.current.containerPointToLayerPoint([0, 0]));
+      L.DomUtil.setPosition(displayCanvas, layerPos);
+
+      streaksCanvas.width = Math.floor(w * dpr);
+      streaksCanvas.height = Math.floor(h * dpr);
+      streaksCanvas.style.width = `${w}px`;
+      streaksCanvas.style.height = `${h}px`;
+      L.DomUtil.setPosition(streaksCanvas, layerPos);
+      const sctx = streaksCanvas.getContext('2d');
+      if (sctx) sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const drawRainStreaks = (dt) => {
+      if (isZooming || reducedMotion || !streaksCanvas || !mapRef.current || !rainCurrentMaskRef.current) return;
+      const m = mapRef.current;
+      const sctx = streaksCanvas.getContext('2d');
+      if (!sctx) return;
+
+      const size = m.getSize();
+      const w = size.x;
+      const h = size.y;
+      if (w <= 0 || h <= 0) return;
+
+      L.DomUtil.setPosition(streaksCanvas, m.containerPointToLayerPoint([0, 0]));
+      const tl = m.latLngToContainerPoint([25.0, 113.0]);
+      const br = m.latLngToContainerPoint([3.0, 136.0]);
+      const rectW = br.x - tl.x;
+      const rectH = br.y - tl.y;
+
+      sctx.clearRect(0, 0, w, h);
+      if (rectW <= 1 || rectH <= 1) return;
+
+      const mask = rainCurrentMaskRef.current;
+      const lightSegs = [];
+      const modSegs = [];
+      const heavySegs = [];
+      const slantRatio = 0.24; // Subtle natural tropical rain slant
+
+      for (let i = 0; i < rainStreaks.length; i++) {
+        const p = rainStreaks[i];
+        p.y += p.speed * dt;
+        p.x -= p.speed * slantRatio * dt;
+        if (p.y > 1.03) {
+          p.y -= 1.06;
+          p.x = Math.random();
+        }
+        if (p.x < -0.03) p.x += 1.06;
+
+        const sx = p.x * w;
+        const sy = p.y * h;
+        const u = (sx - tl.x) / rectW;
+        const v = (sy - tl.y) / rectH;
+        if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+
+        const gx = (u * RAIN_FIELD_W) | 0;
+        const gy = (v * RAIN_FIELD_H) | 0;
+        const mm = mask[gy * RAIN_FIELD_W + gx];
+        if (mm < 0.055) continue;
+
+        const inten = Math.min(1, (mm - 0.055) / 2.2);
+        const dropLen = (5.5 + inten * 9.5) * p.len;
+        const dx = -dropLen * slantRatio;
+        const dy = dropLen;
+
+        if (mm >= 1.2) {
+          heavySegs.push(sx, sy, sx + dx, sy + dy);
+        } else if (mm >= 0.35) {
+          modSegs.push(sx, sy, sx + dx, sy + dy);
+        } else {
+          lightSegs.push(sx, sy, sx + dx, sy + dy);
+        }
+      }
+
+      sctx.lineCap = 'round';
+
+      if (lightSegs.length) {
+        sctx.strokeStyle = 'rgba(224, 244, 255, 0.22)';
+        sctx.lineWidth = 0.9;
+        sctx.beginPath();
+        for (let i = 0; i < lightSegs.length; i += 4) {
+          sctx.moveTo(lightSegs[i], lightSegs[i + 1]);
+          sctx.lineTo(lightSegs[i + 2], lightSegs[i + 3]);
+        }
+        sctx.stroke();
+      }
+
+      if (modSegs.length) {
+        sctx.strokeStyle = 'rgba(232, 248, 255, 0.34)';
+        sctx.lineWidth = 1.05;
+        sctx.beginPath();
+        for (let i = 0; i < modSegs.length; i += 4) {
+          sctx.moveTo(modSegs[i], modSegs[i + 1]);
+          sctx.lineTo(modSegs[i + 2], modSegs[i + 3]);
+        }
+        sctx.stroke();
+      }
+
+      if (heavySegs.length) {
+        sctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+        sctx.lineWidth = 1.2;
+        sctx.beginPath();
+        for (let i = 0; i < heavySegs.length; i += 4) {
+          sctx.moveTo(heavySegs[i], heavySegs[i + 1]);
+          sctx.lineTo(heavySegs[i + 2], heavySegs[i + 3]);
+        }
+        sctx.stroke();
+      }
     };
 
     const blitOffscreenToMap = () => {
@@ -2612,6 +2745,7 @@ function DisasterRadarHeatmapInner({
       const lutScale = (RAIN_LUT_SIZE - 1) / RAIN_LUT_MAX_MM;
       const buf32 = off.buf32;
       const buf8 = off.imgData.data;
+      const mask = rainCurrentMaskRef.current;
 
       // Continuous sub-pixel advection drift across the tileable noise field (zero discrete jumps)
       const driftX = tFloat * 7.2;
@@ -2634,6 +2768,7 @@ function DisasterRadarHeatmapInner({
           const baseMm = gridA[pIdx] * invFrac + gridB[pIdx] * frac;
           if (baseMm < 0.024) {
             buf32[pIdx] = 0;
+            if (mask) mask[pIdx] = 0;
             continue;
           }
 
@@ -2645,16 +2780,21 @@ function DisasterRadarHeatmapInner({
 
           if (mm < 0.035) {
             buf32[pIdx] = 0;
+            if (mask) mask[pIdx] = 0;
             continue;
           }
 
           let lutIdx = (mm * lutScale) | 0;
           if (lutIdx >= RAIN_LUT_SIZE) lutIdx = RAIN_LUT_SIZE - 1;
-          const a = (RAIN_LUT_A[lutIdx] * RAIN_EDGE_MASK[pIdx]) | 0;
+          const edgeFade = RAIN_EDGE_MASK[pIdx];
+          const a = (RAIN_LUT_A[lutIdx] * edgeFade) | 0;
           if (a <= 0) {
             buf32[pIdx] = 0;
+            if (mask) mask[pIdx] = 0;
             continue;
           }
+
+          if (mask) mask[pIdx] = mm * edgeFade;
 
           if (RAIN_IS_LE) {
             buf32[pIdx] = (a << 24) | RAIN_LUT_RGB[lutIdx];
@@ -2680,14 +2820,22 @@ function DisasterRadarHeatmapInner({
         const dctx = displayCanvas.getContext('2d');
         if (dctx) dctx.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
       }
+      if (streaksCanvas) {
+        const sctx = streaksCanvas.getContext('2d');
+        if (sctx) sctx.clearRect(0, 0, streaksCanvas.width, streaksCanvas.height);
+      }
     };
     const handleMove = () => {
-      if (!isZooming) blitOffscreenToMap();
+      if (!isZooming) {
+        blitOffscreenToMap();
+        drawRainStreaks(0);
+      }
     };
     const handleMoveEnd = () => {
       isZooming = false;
       syncDisplaySize();
       blitOffscreenToMap();
+      drawRainStreaks(0);
     };
 
     map.on('zoomstart', handleZoomStart);
@@ -2875,6 +3023,11 @@ function DisasterRadarHeatmapInner({
               rainLastDiscreteIdxRef.current = discreteIdx;
               setWeatherRadarFrameIdx(discreteIdx);
             }
+          }
+
+          // Subtle falling raindrop streaks gently animate strictly inside active colored rain zones (even when timeline is paused)
+          if (!reducedMotion && !isZooming) {
+            drawRainStreaks(dt);
           }
 
           rainAnimRafRef.current = requestAnimationFrame(tick);
