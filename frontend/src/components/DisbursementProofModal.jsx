@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
+import EvidenceLightboxModal from './EvidenceLightboxModal';
 import './DisbursementProofModal.css';
 
 const SEPOLIA_EXPLORER = 'https://sepolia.etherscan.io/tx/';
@@ -160,7 +161,7 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
     }
   }, [isOpen, campId]);
 
-  // Keyboard navigation (Escape closes lightbox first, then modal; ArrowLeft/ArrowRight cycle gallery images)
+  // Keyboard navigation (Escape closes lightbox first, then modal; ArrowUp/Down switches batches; ArrowLeft/Right cycles preview)
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e) => {
@@ -170,6 +171,14 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
           setZoomed(false);
         } else {
           onClose?.();
+        }
+      } else if (!activePreview && disbursements.length > 1) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setSelectedBatchIdx((prev) => (prev + 1) % disbursements.length);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setSelectedBatchIdx((prev) => (prev - 1 + disbursements.length) % disbursements.length);
         }
       } else if (activePreview && activePreview.items.length > 1) {
         if (e.key === 'ArrowRight') {
@@ -183,7 +192,7 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, activePreview, onClose]);
+  }, [isOpen, activePreview, disbursements.length, onClose]);
 
   useEffect(() => {
     if (!isOpen || !campId) return;
@@ -469,10 +478,7 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
                       {/* Focused Batch Header */}
                       <div className="proof-detail-head">
                         <div className="proof-card-header-left">
-                          <span className="batch-pill">
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>check_circle</span>
-                            <span>Disbursement #{batchNumber}</span>
-                          </span>
+                          <h3 className="proof-batch-heading">Disbursement #{batchNumber}</h3>
                           {aidCat && (
                             <span className="proof-aid-cat-pill">
                               <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>{aidCat.icon}</span>
@@ -492,7 +498,7 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
                             {dtParts.date}
                             {dtParts.time && (
                               <>
-                                <span className="proof-pipe-sep" aria-hidden="true">|</span>
+                                <span className="proof-pipe-sep" aria-hidden="true">·</span>
                                 {dtParts.time}
                               </>
                             )}
@@ -766,8 +772,34 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
         </div>
       </div>
 
-      {/* Portaled Full-Viewport Image / PDF Lightbox (Outside transformed/overflow-hidden modal!) */}
-      {currentPreviewItem && (
+      {/* Cinema-Grade Lightbox for Image Proofs; Dedicated Frame Viewer for PDF Proofs */}
+      {currentPreviewItem && currentPreviewItem.fileKind === 'image' && (() => {
+        const imageItems = activePreview.items.filter((it) => it.fileKind === 'image');
+        const activeImgIdx = Math.max(0, imageItems.findIndex((it) => it.pIdx === currentPreviewItem.pIdx));
+        return (
+          <EvidenceLightboxModal
+            photos={imageItems.map((it) => it.url || it.hostedUrl)}
+            activeIndex={activeImgIdx}
+            isOpen={true}
+            onClose={() => {
+              setActivePreview(null);
+              setZoomed(false);
+            }}
+            onChangeIndex={(nextImgIdx) => {
+              const targetItem = imageItems[nextImgIdx];
+              if (!targetItem) return;
+              const fullIdx = activePreview.items.findIndex((it) => it.pIdx === targetItem.pIdx);
+              if (fullIdx >= 0) {
+                setActivePreview((prev) => (prev ? { ...prev, index: fullIdx } : null));
+              }
+            }}
+            title={currentPreviewItem.title || displayTitle}
+            subtitle={`${currentPreviewItem.category || 'Verified Evidence'} · RA 10173 Privacy-Protected`}
+          />
+        );
+      })()}
+
+      {currentPreviewItem && currentPreviewItem.fileKind === 'pdf' && (
         <div
           className="bbdrts-proof-zoom-overlay"
           role="dialog"
@@ -793,19 +825,6 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
                 <div className="zoom-title" title={currentPreviewItem.title}>{currentPreviewItem.title}</div>
               </div>
               <div className="zoom-actions">
-                {currentPreviewItem.fileKind === 'image' && (
-                  <button
-                    type="button"
-                    className="zoom-action-btn"
-                    onClick={() => setZoomed((z) => !z)}
-                    title={zoomed ? 'Fit to screen' : 'Zoom in'}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
-                      {zoomed ? 'zoom_out' : 'zoom_in'}
-                    </span>
-                    <span>{zoomed ? 'Fit' : 'Zoom'}</span>
-                  </button>
-                )}
                 {currentPreviewItem.hostedUrl && (
                   <a
                     href={currentPreviewItem.hostedUrl}
@@ -829,6 +848,17 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
                 </a>
                 <button
                   type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={() => {
+                    setActivePreview(null);
+                    setZoomed(false);
+                  }}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
                   className="zoom-close-inline-btn"
                   onClick={() => {
                     setActivePreview(null);
@@ -842,54 +872,12 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
               </div>
             </div>
 
-            <div className={`zoom-img-container ${zoomed ? 'is-zoomed' : ''}`}>
-              {activePreview.items.length > 1 && (
-                <button
-                  type="button"
-                  className="zoom-nav-btn is-prev"
-                  onClick={() => {
-                    setZoomed(false);
-                    setActivePreview((prev) => prev ? { ...prev, index: (prev.index - 1 + prev.items.length) % prev.items.length } : null);
-                  }}
-                  aria-label="Previous file"
-                >
-                  <span className="material-symbols-outlined">chevron_left</span>
-                </button>
-              )}
-
-              {currentPreviewItem.fileKind === 'pdf' ? (
-                <iframe
-                  src={currentPreviewItem.hostedUrl || currentPreviewItem.url}
-                  title={currentPreviewItem.title}
-                  className="zoom-pdf-frame"
-                />
-              ) : (
-                <img
-                  src={currentPreviewItem.url}
-                  alt={currentPreviewItem.title}
-                  className={zoomed ? 'is-zoomed' : ''}
-                  onClick={() => setZoomed((z) => !z)}
-                  onError={(e) => {
-                    if (currentPreviewItem.hostedUrl && e.currentTarget.src !== currentPreviewItem.hostedUrl) {
-                      e.currentTarget.src = currentPreviewItem.hostedUrl;
-                    }
-                  }}
-                />
-              )}
-
-              {activePreview.items.length > 1 && (
-                <button
-                  type="button"
-                  className="zoom-nav-btn is-next"
-                  onClick={() => {
-                    setZoomed(false);
-                    setActivePreview((prev) => prev ? { ...prev, index: (prev.index + 1) % prev.items.length } : null);
-                  }}
-                  aria-label="Next file"
-                >
-                  <span className="material-symbols-outlined">chevron_right</span>
-                </button>
-              )}
+            <div className="zoom-img-container">
+              <iframe
+                src={currentPreviewItem.hostedUrl || currentPreviewItem.url}
+                title={currentPreviewItem.title}
+                className="zoom-pdf-frame"
+              />
             </div>
           </div>
         </div>
