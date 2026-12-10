@@ -1467,17 +1467,27 @@ export default function SettingsPanel({
 
   const donorTierInfo = (!isOrg && !isAdmin) ? getDonorTier(totalDonatedEth, totalDonatedPhp) : null;
 
+  const savedSocialLinks = (() => {
+    if (Array.isArray(userPrefs.socialLinks) && userPrefs.socialLinks.length > 0) {
+      return userPrefs.socialLinks.filter((l) => l && String(l.url || '').trim());
+    }
+    const fallback = [];
+    const w = (isOrg ? ngoWebsite : '') || userPrefs.website || currentUser?.website || '';
+    const s = (isOrg ? ngoSocialLink : '') || userPrefs.socialLink || '';
+    if (String(w).trim()) fallback.push({ platform: 'website', url: String(w).trim() });
+    if (String(s).trim() && String(s).trim() !== String(w).trim()) fallback.push({ platform: 'other', url: String(s).trim() });
+    return fallback;
+  })();
+
   const optionalFields = !isOrg
     ? [
         { key: 'occupation', label: 'Occupation', value: userPrefs.occupation || '' },
         { key: 'causes', label: 'Preferred Causes', value: userPrefs.preferredCauses || '' },
-        { key: 'website', label: 'Website', value: userPrefs.website || currentUser?.website || '', isLink: true },
-        { key: 'social', label: 'Social Profile', value: userPrefs.socialLink || '' },
+        { key: 'links', label: 'Links & Socials', value: savedSocialLinks.length > 0 ? `${savedSocialLinks.length}` : '', links: savedSocialLinks },
         { key: 'emergency', label: 'Emergency Contact', value: userPrefs.emergencyContact || '' },
       ]
     : [
-        { key: 'website', label: 'Official Website', value: ngoWebsite || userPrefs.website || currentUser?.website || '', isLink: true },
-        { key: 'social', label: 'Social Media', value: ngoSocialLink || userPrefs.socialLink || '' },
+        { key: 'links', label: 'Websites & Socials', value: savedSocialLinks.length > 0 ? `${savedSocialLinks.length}` : '', links: savedSocialLinks },
         { key: 'focus', label: 'Disaster Focus', value: ngoFocusAreas || userPrefs.focusAreas || '' },
         { key: 'landmark', label: 'HQ Landmark', value: ngoLandmark || userPrefs.hqLandmark || '' },
         { key: 'mission', label: 'Mission Statement', value: ngoMission || userPrefs.missionStatement || '' },
@@ -1755,7 +1765,61 @@ export default function SettingsPanel({
                   <div key={field.key} className="vs-kv-row">
                     <span className="vs-kv-key">{field.label}</span>
                     <span className="vs-kv-val">
-                      {field.isLink ? (
+                      {Array.isArray(field.links) ? (
+                        <div className="vs-social-pills">
+                          {field.links.map((lk, idx) => {
+                            const rawUrl = String(lk.url || '').trim();
+                            const href = /^https?:\/\//i.test(rawUrl)
+                              ? rawUrl
+                              : rawUrl.includes('.')
+                                ? `https://${rawUrl}`
+                                : null;
+                            const labelMap = {
+                              website: 'Website',
+                              facebook: 'Facebook',
+                              linkedin: 'LinkedIn',
+                              x: 'X',
+                              instagram: 'Instagram',
+                              github: 'GitHub',
+                              youtube: 'YouTube',
+                              tiktok: 'TikTok',
+                              other: 'Link'
+                            };
+                            const iconMap = {
+                              website: 'language',
+                              facebook: 'public',
+                              linkedin: 'work',
+                              x: 'alternate_email',
+                              instagram: 'photo_camera',
+                              github: 'code',
+                              youtube: 'play_circle',
+                              tiktok: 'videocam',
+                              other: 'link'
+                            };
+                            const platLabel = labelMap[lk.platform] || 'Link';
+                            const platIcon = iconMap[lk.platform] || 'link';
+                            return href ? (
+                              <a
+                                key={`${lk.platform}-${idx}`}
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="vs-social-pill"
+                                title={rawUrl}
+                              >
+                                <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>{platIcon}</span>
+                                <span>{platLabel}</span>
+                                <span className="material-symbols-outlined" style={{ fontSize: '11px', opacity: 0.65 }}>north_east</span>
+                              </a>
+                            ) : (
+                              <span key={`${lk.platform}-${idx}`} className="vs-social-pill" title={rawUrl}>
+                                <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>{platIcon}</span>
+                                <span>{platLabel}: {rawUrl}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      ) : field.isLink ? (
                         <a href={field.value} target="_blank" rel="noopener noreferrer" className="vs-ext-link">
                           <span>{field.value}</span>
                           <span className="material-symbols-outlined" style={{ fontSize: '12px' }}>north_east</span>

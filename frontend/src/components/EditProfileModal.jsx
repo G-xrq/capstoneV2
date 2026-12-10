@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import './EditProfileModal.css';
 import VercelIcon from './VercelIcon';
@@ -818,7 +818,186 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
   const [occupation, setOccupation] = useState(initialPrefs.occupation || '');
   const [socialLink, setSocialLink] = useState(initialPrefs.socialLink || '');
   const [preferredCauses, setPreferredCauses] = useState(initialPrefs.preferredCauses || '');
-  const [emergencyContact, setEmergencyContact] = useState(initialPrefs.emergencyContact || '');
+  const [customCauseDraft, setCustomCauseDraft] = useState('');
+
+  // Structured Emergency Contact (auto-hydrates from legacy "Name · Phone" string)
+  const rawEmg = String(initialPrefs.emergencyContact || '').trim();
+  const emgParts = rawEmg ? rawEmg.split(/\s*[·•|]\s*/).filter(Boolean) : [];
+  const [emergencyContactName, setEmergencyContactName] = useState(emgParts[0] || '');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState(emgParts.slice(1).join(' · ') || '');
+  const emergencyContact = [emergencyContactName.trim(), emergencyContactPhone.trim()].filter(Boolean).join(' · ');
+
+  // Multi-Profile Links & Socials Builder (auto-migrates legacy website + socialLink)
+  const SOCIAL_PLATFORMS = [
+    { id: 'website', label: 'Website', icon: 'language', placeholder: 'https://yourwebsite.com' },
+    { id: 'facebook', label: 'Facebook', icon: 'public', placeholder: 'https://facebook.com/username' },
+    { id: 'linkedin', label: 'LinkedIn', icon: 'work', placeholder: 'https://linkedin.com/in/username' },
+    { id: 'x', label: 'X / Twitter', icon: 'alternate_email', placeholder: 'https://x.com/username or @handle' },
+    { id: 'instagram', label: 'Instagram', icon: 'photo_camera', placeholder: 'https://instagram.com/username' },
+    { id: 'github', label: 'GitHub', icon: 'code', placeholder: 'https://github.com/username' },
+    { id: 'youtube', label: 'YouTube', icon: 'play_circle', placeholder: 'https://youtube.com/@channel' },
+    { id: 'tiktok', label: 'TikTok', icon: 'videocam', placeholder: 'https://tiktok.com/@username' },
+    { id: 'other', label: 'Other Link', icon: 'link', placeholder: 'https://... or @handle' }
+  ];
+
+  const detectPlatformFromUrl = (rawVal, fallback = 'other') => {
+    const v = String(rawVal || '').toLowerCase().trim();
+    if (!v) return fallback;
+    if (v.includes('facebook.com') || v.includes('fb.com')) return 'facebook';
+    if (v.includes('linkedin.com')) return 'linkedin';
+    if (v.includes('x.com') || v.includes('twitter.com')) return 'x';
+    if (v.includes('instagram.com')) return 'instagram';
+    if (v.includes('github.com')) return 'github';
+    if (v.includes('youtube.com') || v.includes('youtu.be')) return 'youtube';
+    if (v.includes('tiktok.com')) return 'tiktok';
+    if (/^https?:\/\//.test(v)) return 'website';
+    return fallback;
+  };
+
+  const [socialLinks, setSocialLinks] = useState(() => {
+    if (Array.isArray(initialPrefs.socialLinks) && initialPrefs.socialLinks.length > 0) {
+      return initialPrefs.socialLinks
+        .filter((item) => item && typeof item.url === 'string')
+        .slice(0, 6)
+        .map((item, idx) => ({
+          id: item.id || `sl-${idx}-${Date.now()}`,
+          platform: item.platform || detectPlatformFromUrl(item.url, 'website'),
+          url: item.url
+        }));
+    }
+    const seeded = [];
+    const legacyWeb = String(currentUser?.website || initialPrefs.website || '').trim();
+    const legacySoc = String(initialPrefs.socialLink || '').trim();
+    if (legacyWeb) seeded.push({ id: 'sl-web-0', platform: detectPlatformFromUrl(legacyWeb, 'website'), url: legacyWeb });
+    if (legacySoc && legacySoc !== legacyWeb) {
+      seeded.push({ id: 'sl-soc-1', platform: detectPlatformFromUrl(legacySoc, 'other'), url: legacySoc });
+    }
+    return seeded;
+  });
+
+  const handleAddSocialLink = (platformId = 'facebook') => {
+    setSocialLinks((prev) => {
+      if (prev.length >= 6) return prev;
+      return [...prev, { id: `sl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, platform: platformId, url: '' }];
+    });
+  };
+
+  const handleUpdateSocialLink = (rowId, field, value) => {
+    setSocialLinks((prev) =>
+      prev.map((row) => {
+        if (row.id !== rowId) return row;
+        if (field === 'url') {
+          const detected = detectPlatformFromUrl(value, null);
+          const nextPlatform = detected && (row.platform === 'other' || row.platform === 'website') ? detected : row.platform;
+          return { ...row, url: value, platform: nextPlatform };
+        }
+        return { ...row, [field]: value };
+      })
+    );
+  };
+
+  const handleRemoveSocialLink = (rowId) => {
+    setSocialLinks((prev) => prev.filter((row) => row.id !== rowId));
+  };
+
+  const cleanedSocialLinks = useMemo(
+    () => socialLinks.map((r) => ({ platform: r.platform || 'other', url: String(r.url || '').trim() })).filter((r) => r.url.length > 0),
+    [socialLinks]
+  );
+
+  const parsedCausesList = useMemo(
+    () => (preferredCauses || '').split(',').map((s) => s.trim()).filter(Boolean),
+    [preferredCauses]
+  );
+
+  const toggleCauseValue = (causeLabel) => {
+    const clean = String(causeLabel || '').trim();
+    if (!clean) return;
+    const exists = parsedCausesList.some((c) => c.toLowerCase() === clean.toLowerCase());
+    if (exists) {
+      setPreferredCauses(parsedCausesList.filter((c) => c.toLowerCase() !== clean.toLowerCase()).join(', '));
+    } else {
+      setPreferredCauses([...parsedCausesList, clean].join(', '));
+    }
+  };
+
+  const renderMultiLinksBuilder = (sectionTitle, sectionSubtitle) => (
+    <div className="epm2-section">
+      <div className="epm2-field-head">
+        <div>
+          <span className="epm2-field-title">{sectionTitle}</span>
+          <p className="epm2-field-sub">{sectionSubtitle}</p>
+        </div>
+        <span className="epm2-links-count-pill">{socialLinks.length} / 6</span>
+      </div>
+
+      {socialLinks.length > 0 && (
+        <div className="epm2-links-list">
+          {socialLinks.map((row) => {
+            const meta = SOCIAL_PLATFORMS.find((p) => p.id === row.platform) || SOCIAL_PLATFORMS[0];
+            return (
+              <div key={row.id} className="epm2-link-row">
+                <div className="epm2-link-platform-wrap">
+                  <span className="material-symbols-outlined epm2-link-platform-icon">{meta.icon}</span>
+                  <select
+                    className="epm2-link-platform-select"
+                    value={row.platform}
+                    onChange={(e) => handleUpdateSocialLink(row.id, 'platform', e.target.value)}
+                    aria-label="Link platform"
+                  >
+                    {SOCIAL_PLATFORMS.map((p) => (
+                      <option key={p.id} value={p.id}>{p.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <input
+                  type="text"
+                  className="epm2-input"
+                  value={row.url}
+                  onChange={(e) => handleUpdateSocialLink(row.id, 'url', e.target.value)}
+                  placeholder={meta.placeholder}
+                  maxLength={180}
+                />
+                <button
+                  type="button"
+                  className="epm2-link-remove-btn"
+                  onClick={() => handleRemoveSocialLink(row.id)}
+                  title="Remove link"
+                  aria-label="Remove link"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>close</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {socialLinks.length < 6 && (
+        <div className="epm2-links-quick-row">
+          {[
+            { id: 'website', label: 'Website' },
+            { id: 'facebook', label: 'Facebook' },
+            { id: 'linkedin', label: 'LinkedIn' },
+            { id: 'x', label: 'X / Twitter' },
+            { id: 'instagram', label: 'Instagram' },
+            { id: 'github', label: 'GitHub' },
+            { id: 'other', label: 'Other Link' }
+          ].map((quick) => (
+            <button
+              key={quick.id}
+              type="button"
+              className="epm2-link-add-chip"
+              onClick={() => handleAddSocialLink(quick.id)}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>add</span>
+              <span>{quick.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
   const [missionStatement, setMissionStatement] = useState(initialPrefs.missionStatement || '');
   const [focusAreas, setFocusAreas] = useState(initialPrefs.focusAreas || '');
   const [hqLandmark, setHqLandmark] = useState(initialPrefs.hqLandmark || '');
@@ -1681,9 +1860,10 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
             notifSmsAlerts,
             notifMilestones,
             notifReliefProof,
-            website,
+            website: (cleanedSocialLinks.find((l) => l.platform === 'website')?.url || website || '').trim(),
             occupation,
-            socialLink,
+            socialLink: (cleanedSocialLinks.find((l) => l.platform !== 'website')?.url || cleanedSocialLinks[0]?.url || socialLink || '').trim(),
+            socialLinks: cleanedSocialLinks,
             preferredCauses,
             missionStatement,
             focusAreas,
@@ -1727,9 +1907,10 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
             notifSmsAlerts,
             notifMilestones,
             notifReliefProof,
-            website,
+            website: (cleanedSocialLinks.find((l) => l.platform === 'website')?.url || '').trim(),
             occupation,
-            socialLink,
+            socialLink: (cleanedSocialLinks.find((l) => l.platform !== 'website')?.url || cleanedSocialLinks[0]?.url || '').trim(),
+            socialLinks: cleanedSocialLinks,
             preferredCauses,
             missionStatement,
             focusAreas,
@@ -2311,88 +2492,108 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                 {!isOrg && !isAdmin && activeTab === 'additional' && (
                   <div className="epm2-pane" key="epm2-additional">
 
-                    {/* Section 1: Background & Links (Balanced 2-Column Grid) */}
+                    {/* Section 1: Background & Emergency Contact */}
                     <div className="epm2-section">
                       <div className="epm2-field-head">
                         <div>
-                          <span className="epm2-field-title">Background &amp; Links</span>
-                          <p className="epm2-field-sub">Optional details to contextualize your humanitarian profile.</p>
+                          <span className="epm2-field-title">Background &amp; Emergency Contact</span>
+                          <p className="epm2-field-sub">Optional personal context and an emergency point of contact.</p>
                         </div>
+                      </div>
+
+                      <div className="epm2-field">
+                        <label htmlFor="epm2-occupation" className="epm2-label-sm">Occupation / Profession</label>
+                        <input
+                          id="epm2-occupation"
+                          type="text"
+                          className="epm2-input"
+                          value={occupation}
+                          onChange={e => setOccupation(e.target.value)}
+                          placeholder="e.g. Software Engineer, Educator, Nurse"
+                          maxLength={80}
+                        />
                       </div>
 
                       <div className="epm2-grid-2">
                         <div className="epm2-field">
-                          <label htmlFor="epm2-occupation" className="epm2-label-sm">Occupation / Profession</label>
+                          <label htmlFor="epm2-emergency-name" className="epm2-label-sm">Emergency Contact Name</label>
                           <input
-                            id="epm2-occupation"
+                            id="epm2-emergency-name"
                             type="text"
                             className="epm2-input"
-                            value={occupation}
-                            onChange={e => setOccupation(e.target.value)}
-                            placeholder="e.g. Software Engineer, Educator"
-                            maxLength={80}
+                            value={emergencyContactName}
+                            onChange={e => setEmergencyContactName(e.target.value)}
+                            placeholder="e.g. Maria Santos"
+                            maxLength={60}
                           />
                         </div>
 
                         <div className="epm2-field">
-                          <label htmlFor="epm2-website" className="epm2-label-sm">Personal Website</label>
+                          <label htmlFor="epm2-emergency-phone" className="epm2-label-sm">Contact Number</label>
                           <input
-                            id="epm2-website"
-                            type="url"
+                            id="epm2-emergency-phone"
+                            type="tel"
                             className="epm2-input"
-                            value={website}
-                            onChange={e => setWebsite(e.target.value)}
-                            placeholder="https://yourwebsite.com"
-                            maxLength={160}
-                          />
-                        </div>
-
-                        <div className="epm2-field">
-                          <label htmlFor="epm2-social" className="epm2-label-sm">Social Profile / Handle</label>
-                          <input
-                            id="epm2-social"
-                            type="text"
-                            className="epm2-input"
-                            value={socialLink}
-                            onChange={e => setSocialLink(e.target.value)}
-                            placeholder="@username or LinkedIn URL"
-                            maxLength={120}
-                          />
-                        </div>
-
-                        <div className="epm2-field">
-                          <label htmlFor="epm2-emergency" className="epm2-label-sm">Emergency Contact</label>
-                          <input
-                            id="epm2-emergency"
-                            type="text"
-                            className="epm2-input"
-                            value={emergencyContact}
-                            onChange={e => setEmergencyContact(e.target.value)}
-                            placeholder="Name · 0917 123 4567"
-                            maxLength={100}
+                            value={emergencyContactPhone}
+                            onChange={e => setEmergencyContactPhone(e.target.value)}
+                            placeholder="e.g. 0917 123 4567"
+                            maxLength={32}
                           />
                         </div>
                       </div>
                     </div>
 
-                    {/* Section 2: Preferred Relief Causes with Quick-Add Chips */}
+                    {/* Section 2: Multiple Websites & Social Profiles */}
+                    {renderMultiLinksBuilder(
+                      'Websites & Social Profiles',
+                      'Add as many personal websites or social handles as you want (auto-detects platforms).'
+                    )}
+
+                    {/* Section 3: Preferred Relief Causes with Interactive Tag Bar */}
                     <div className="epm2-section">
                       <div className="epm2-field-head">
                         <div>
                           <label htmlFor="epm2-causes" className="epm2-field-title">Preferred Relief Causes</label>
-                          <p className="epm2-field-sub">Relief sectors you prioritize supporting during emergencies.</p>
+                          <p className="epm2-field-sub">Select relief sectors you prioritize or type a custom cause and press Enter.</p>
                         </div>
                       </div>
 
-                      <input
-                        id="epm2-causes"
-                        type="text"
-                        className="epm2-input"
-                        value={preferredCauses}
-                        onChange={e => setPreferredCauses(e.target.value)}
-                        placeholder="e.g. Typhoon Relief, Flood Evacuation, Medical Aid"
-                        maxLength={120}
-                      />
+                      <div className="epm2-cause-selected-bar">
+                        {parsedCausesList.map((cause) => (
+                          <span key={cause} className="epm2-cause-tag">
+                            <span>{cause}</span>
+                            <button
+                              type="button"
+                              className="epm2-cause-tag-x"
+                              onClick={() => toggleCauseValue(cause)}
+                              aria-label={`Remove ${cause}`}
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
+                            </button>
+                          </span>
+                        ))}
+                        <input
+                          id="epm2-causes"
+                          type="text"
+                          className="epm2-cause-inline-input"
+                          value={customCauseDraft}
+                          onChange={(e) => setCustomCauseDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if ((e.key === 'Enter' || e.key === ',') && customCauseDraft.trim()) {
+                              e.preventDefault();
+                              const clean = customCauseDraft.replace(/,/g, '').trim();
+                              if (clean && !parsedCausesList.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+                                setPreferredCauses([...parsedCausesList, clean].join(', '));
+                              }
+                              setCustomCauseDraft('');
+                            } else if (e.key === 'Backspace' && !customCauseDraft && parsedCausesList.length > 0) {
+                              setPreferredCauses(parsedCausesList.slice(0, -1).join(', '));
+                            }
+                          }}
+                          placeholder={parsedCausesList.length === 0 ? 'Select below or type a custom cause...' : 'Add another cause...'}
+                          maxLength={48}
+                        />
+                      </div>
 
                       <div className="epm2-chip-row">
                         {[
@@ -2401,26 +2602,17 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                           'Medical Aid',
                           'Food & Clean Water',
                           'Shelter Rebuilding',
-                          'Education & Youth'
+                          'Education & Youth',
+                          'Earthquake Response',
+                          'Livelihood Recovery'
                         ].map((cause) => {
-                          const hasCause = (preferredCauses || '').toLowerCase().includes(cause.toLowerCase());
+                          const hasCause = parsedCausesList.some((c) => c.toLowerCase() === cause.toLowerCase());
                           return (
                             <button
                               key={cause}
                               type="button"
                               className={`epm2-chip ${hasCause ? 'is-selected' : ''}`}
-                              onClick={() => {
-                                if (hasCause) {
-                                  const next = (preferredCauses || '')
-                                    .split(',')
-                                    .map(s => s.trim())
-                                    .filter(s => s && s.toLowerCase() !== cause.toLowerCase())
-                                    .join(', ');
-                                  setPreferredCauses(next);
-                                } else {
-                                  setPreferredCauses(prev => prev ? `${prev}, ${cause}` : cause);
-                                }
-                              }}
+                              onClick={() => toggleCauseValue(cause)}
                             >
                               {hasCause ? '✓ ' : '+ '}{cause}
                             </button>
@@ -3076,43 +3268,34 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                 {isOrg && activeTab === 'org_additional' && (
                   <div className="epm2-pane" key="epm2-org-additional">
 
-                    {/* Section 1: Institutional Links & Logistics */}
+                    {/* Section 1: Headquarters Logistics */}
                     <div className="epm2-section">
                       <div className="epm2-field-head">
                         <div>
-                          <span className="epm2-field-title">Operational Details &amp; Links</span>
-                          <p className="epm2-field-sub">Public links and headquarters logistics displayed on your NGO profile.</p>
+                          <span className="epm2-field-title">Headquarters Logistics</span>
+                          <p className="epm2-field-sub">Landmark or dispatch base displayed on your public NGO profile.</p>
                         </div>
                       </div>
 
-                      <div className="epm2-grid-2">
-                        <div className="epm2-field">
-                          <label htmlFor="epm2-ngo-social" className="epm2-label-sm">Official Social Media Page</label>
-                          <input
-                            id="epm2-ngo-social"
-                            type="text"
-                            className="epm2-input"
-                            value={socialLink}
-                            onChange={e => setSocialLink(e.target.value)}
-                            placeholder="https://facebook.com/your-ngo or @handle"
-                            maxLength={140}
-                          />
-                        </div>
-
-                        <div className="epm2-field">
-                          <label htmlFor="epm2-ngo-landmark" className="epm2-label-sm">HQ Landmark / Logistics Base</label>
-                          <input
-                            id="epm2-ngo-landmark"
-                            type="text"
-                            className="epm2-input"
-                            value={hqLandmark}
-                            onChange={e => setHqLandmark(e.target.value)}
-                            placeholder="e.g. Near Provincial Capitol"
-                            maxLength={120}
-                          />
-                        </div>
+                      <div className="epm2-field">
+                        <label htmlFor="epm2-ngo-landmark" className="epm2-label-sm">HQ Landmark / Logistics Base</label>
+                        <input
+                          id="epm2-ngo-landmark"
+                          type="text"
+                          className="epm2-input"
+                          value={hqLandmark}
+                          onChange={e => setHqLandmark(e.target.value)}
+                          placeholder="e.g. Near Provincial Capitol"
+                          maxLength={120}
+                        />
                       </div>
                     </div>
+
+                    {/* Section 2: Official Websites & Social Profiles */}
+                    {renderMultiLinksBuilder(
+                      'Official Websites & Social Profiles',
+                      'Add your NGO website, Facebook page, LinkedIn, X, YouTube, or field update channels.'
+                    )}
 
                     {/* Section 2: Primary Disaster Response Focus Areas + Interactive Chips */}
                     <div className="epm2-section">
