@@ -231,7 +231,12 @@ function SearchableLocationSelect({
   useEffect(() => {
     if (!open) return;
     updateMenuPosition();
-    const handleReposition = () => updateMenuPosition();
+    const handleReposition = (e) => {
+      if (e?.type === 'scroll' && menuRef.current && (e.target === menuRef.current || menuRef.current.contains(e.target))) {
+        return;
+      }
+      updateMenuPosition();
+    };
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, true);
     return () => {
@@ -429,7 +434,12 @@ function SocialPlatformSelect({ value, options = [], onChange }) {
     const currentIdx = options.findIndex((o) => o.id === value);
     setHighlightIdx(currentIdx >= 0 ? currentIdx : 0);
     updateMenuPosition();
-    const handleReposition = () => updateMenuPosition();
+    const handleReposition = (e) => {
+      if (e?.type === 'scroll' && menuRef.current && (e.target === menuRef.current || menuRef.current.contains(e.target))) {
+        return;
+      }
+      updateMenuPosition();
+    };
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, true);
     return () => {

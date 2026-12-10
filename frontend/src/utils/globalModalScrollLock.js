@@ -36,10 +36,12 @@ const MODAL_BACKDROP_SELECTOR = [
   '.bbdrts-notif-modal-backdrop',
   '.avm-backdrop',
   '.onboarding-backdrop',
+  '.onboarding-overlay',
   '.ppm-overlay',
   '.vercel-modal-backdrop',
   '.vercel-legal-backdrop',
   '.modal-backdrop-auth',
+  '.vs-modal-backdrop',
   '.adp-modal-backdrop',
   '.fdm-backdrop',
   '.sqm-backdrop',
@@ -50,6 +52,7 @@ const MODAL_BACKDROP_SELECTOR = [
   '.bbdrts-proof-zoom-overlay',
   '.bbdrts-disb-preview-overlay',
   '.bbdrts-cropper-overlay',
+  '.bbdrts-cropper-backdrop',
   '.fdm-lightbox-backdrop'
 ].join(', ');
 
@@ -61,6 +64,7 @@ const IGNORED_OVERLAY_SELECTOR = [
   '#root',
   '.bbdrts-notif-dropdown-backdrop',
   '.gs-dd-popover',
+  '.epm2-combo-menu',
   '.donor-badge-tooltip-overlay',
   '.ntb-popover',
   '.toast-container',
@@ -182,8 +186,8 @@ export function useGlobalModalScrollLock() {
       const target = e.target;
       if (!target || target.nodeType !== 1) return;
 
-      // Allow scrolling inside portaled dropdown popovers (e.g. GeistSelect inside a modal)
-      if (target.closest('.gs-dd-popover, .leaflet-container')) return;
+      // Allow scrolling inside portaled dropdown popovers (e.g. GeistSelect, EditProfileModal comboboxes)
+      if (target.closest('.gs-dd-popover, .epm2-combo-menu, [role="listbox"], .leaflet-container, [data-scroll-lock-ignore]')) return;
 
       const activeBackdrops = findActiveModalBackdrops();
       if (activeBackdrops.length === 0) return;
