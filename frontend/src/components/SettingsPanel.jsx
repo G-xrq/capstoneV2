@@ -20,6 +20,84 @@ import { ACCENT_THEMES, normalizeAccentTheme } from '../data/accentThemes';
 import { API_URL } from '../config';
 import { notifyLocalMutation } from '../utils/realtimeSync';
 
+// Module-level + sessionStorage cache so switching pages and returning to Settings
+// never flashes "2FA Off / Disabled" or blank security lists while revalidating.
+const settingsSecurityCache = new Map();
+
+const buildSecurityCacheKey = (user) => {
+  if (!user) return 'anon';
+  const role = String(user.role || 'donor').toLowerCase();
+  const identity = user.id ?? (user.email ? String(user.email).trim().toLowerCase() : 'anon');
+  return `${role}:${identity}`;
+};
+
+const normalizeTfaStatus = (raw, fallbackEnabled = false) => ({
+  enabled: typeof raw?.enabled === 'boolean' ? raw.enabled : Boolean(fallbackEnabled),
+  remainingBackupCodes: Number.isFinite(Number(raw?.remainingBackupCodes)) ? Number(raw.remainingBackupCodes) : 0,
+  totalBackupCodes: Number.isFinite(Number(raw?.totalBackupCodes)) ? Number(raw.totalBackupCodes) : 0
+});
+
+const readCachedSecurityState = (cacheKey, user) => {
+  const fallbackEnabled = Boolean(user?.two_factor_enabled);
+  const mem = settingsSecurityCache.get(cacheKey);
+  if (mem) {
+    return {
+      tfaStatus: mem.tfaStatus
+        ? normalizeTfaStatus(mem.tfaStatus, fallbackEnabled)
+        : normalizeTfaStatus(null, fallbackEnabled),
+      activeSessions: Array.isArray(mem.activeSessions) ? mem.activeSessions : [],
+      securityEvents: Array.isArray(mem.securityEvents) ? mem.securityEvents : [],
+      pendingEmailChange: mem.pendingEmailChange ?? null
+    };
+  }
+
+  let storedTfa = null;
+  if (cacheKey && cacheKey !== 'anon') {
+    try {
+      const raw = sessionStorage.getItem(`bbdrts_tfa_status_${cacheKey}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.enabled === 'boolean') {
+          storedTfa = parsed;
+        }
+      }
+    } catch (_) {}
+  }
+
+  const hasUserFlag = typeof user?.two_factor_enabled === 'boolean';
+  const initialTfa = storedTfa && (!hasUserFlag || storedTfa.enabled === user.two_factor_enabled)
+    ? normalizeTfaStatus(storedTfa, fallbackEnabled)
+    : normalizeTfaStatus(
+        hasUserFlag
+          ? {
+              enabled: user.two_factor_enabled,
+              remainingBackupCodes: user.two_factor_enabled ? 8 : 0,
+              totalBackupCodes: user.two_factor_enabled ? 8 : 0
+            }
+          : null,
+        fallbackEnabled
+      );
+
+  return {
+    tfaStatus: initialTfa,
+    activeSessions: [],
+    securityEvents: [],
+    pendingEmailChange: null
+  };
+};
+
+const writeCachedSecurityPatch = (cacheKey, patch) => {
+  if (!cacheKey || cacheKey === 'anon') return;
+  const prev = settingsSecurityCache.get(cacheKey) || {};
+  const next = { ...prev, ...patch };
+  settingsSecurityCache.set(cacheKey, next);
+  if (patch.tfaStatus) {
+    try {
+      sessionStorage.setItem(`bbdrts_tfa_status_${cacheKey}`, JSON.stringify(patch.tfaStatus));
+    } catch (_) {}
+  }
+};
+
 export default function SettingsPanel({
   pageTitle,
   contract,
@@ -605,7 +683,10 @@ export default function SettingsPanel({
   };
 
   // ── Account Security (2FA, Active Sessions, Email Change) State & Handlers ──
-  const [tfaStatus, setTfaStatus] = useState({ enabled: false, remainingBackupCodes: 0, totalBackupCodes: 0 });
+  const securityCacheKey = buildSecurityCacheKey(currentUser);
+  const initialSecurityCache = readCachedSecurityState(securityCacheKey, currentUser);
+
+  const [tfaStatus, setTfaStatus] = useState(() => initialSecurityCache.tfaStatus);
   const [tfaLoading, setTfaLoading] = useState(false);
   const [showTfaSetupModal, setShowTfaSetupModal] = useState(false);
   const [tfaWizardStep, setTfaWizardStep] = useState(1); // 1 = Scan QR, 2 = Backup Codes, 3 = Confirm 6-Digit
@@ -621,7 +702,7 @@ export default function SettingsPanel({
   const [copiedSecret, setCopiedSecret] = useState(false);
 
   // Active Sessions State
-  const [activeSessions, setActiveSessions] = useState([]);
+  const [activeSessions, setActiveSessions] = useState(() => initialSecurityCache.activeSessions);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [revokingSessionId, setRevokingSessionId] = useState(null);
   const [revokingAllOthers, setRevokingAllOthers] = useState(false);
@@ -657,10 +738,58 @@ export default function SettingsPanel({
   const [copiedRegenCodes, setCopiedRegenCodes] = useState(false);
 
   // Security Activity Log, Pending Email Change, Trusted Devices, RA 10173 Data Export & Live System Health
-  const [securityEvents, setSecurityEvents] = useState([]);
+  const [securityEvents, setSecurityEvents] = useState(() => initialSecurityCache.securityEvents);
   const [securityEventsLoading, setSecurityEventsLoading] = useState(false);
   const [showAllSecurityEvents, setShowAllSecurityEvents] = useState(false);
-  const [pendingEmailChange, setPendingEmailChange] = useState(null);
+  const [pendingEmailChange, setPendingEmailChange] = useState(() => initialSecurityCache.pendingEmailChange);
+
+  const syncProfileTfaFlag = (enabled) => {
+    if (
+      onProfileUpdated &&
+      currentUser &&
+      Boolean(enabled) !== Boolean(currentUser.two_factor_enabled)
+    ) {
+      onProfileUpdated({ ...currentUser, two_factor_enabled: Boolean(enabled) });
+    }
+  };
+
+  const applyTfaStatus = (nextOrUpdater, { syncUser = true } = {}) => {
+    if (typeof nextOrUpdater === 'function') {
+      setTfaStatus((prev) => {
+        const normalized = normalizeTfaStatus(nextOrUpdater(prev), prev?.enabled);
+        writeCachedSecurityPatch(securityCacheKey, { tfaStatus: normalized });
+        return normalized;
+      });
+      return;
+    }
+    const normalized = normalizeTfaStatus(nextOrUpdater, tfaStatus?.enabled);
+    writeCachedSecurityPatch(securityCacheKey, { tfaStatus: normalized });
+    setTfaStatus(normalized);
+    if (syncUser) {
+      syncProfileTfaFlag(normalized.enabled);
+    }
+  };
+
+  const applyActiveSessions = (nextOrUpdater) => {
+    setActiveSessions((prev) => {
+      const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : nextOrUpdater;
+      const list = Array.isArray(next) ? next : [];
+      writeCachedSecurityPatch(securityCacheKey, { activeSessions: list });
+      return list;
+    });
+  };
+
+  const applySecurityEvents = (next) => {
+    const list = Array.isArray(next) ? next : [];
+    setSecurityEvents(list);
+    writeCachedSecurityPatch(securityCacheKey, { securityEvents: list });
+  };
+
+  const applyPendingEmailChange = (next) => {
+    const val = next || null;
+    setPendingEmailChange(val);
+    writeCachedSecurityPatch(securityCacheKey, { pendingEmailChange: val });
+  };
   const [cancellingPendingEmail, setCancellingPendingEmail] = useState(false);
   const [revokingTrustedDevices, setRevokingTrustedDevices] = useState(false);
   const [exportingData, setExportingData] = useState(false);
@@ -727,22 +856,22 @@ export default function SettingsPanel({
     await Promise.allSettled([
       fetch(`${API_URL}/api/auth/2fa/status`, { headers: authHeaders })
         .then((res) => (res.ok ? res.json() : null))
-        .then((data) => { if (data) setTfaStatus(data); })
+        .then((data) => { if (data) applyTfaStatus(data); })
         .finally(() => setTfaLoading(false)),
 
       fetch(`${API_URL}/api/auth/sessions`, { headers: authHeaders })
         .then((res) => (res.ok ? res.json() : null))
-        .then((data) => { if (data) setActiveSessions(data.sessions || []); })
+        .then((data) => { if (data) applyActiveSessions(data.sessions || []); })
         .finally(() => setSessionsLoading(false)),
 
       fetch(`${API_URL}/api/auth/security-activity`, { headers: authHeaders })
         .then((res) => (res.ok ? res.json() : null))
-        .then((data) => { if (data) setSecurityEvents(data.events || []); })
+        .then((data) => { if (data) applySecurityEvents(data.events || []); })
         .finally(() => setSecurityEventsLoading(false)),
 
       fetch(`${API_URL}/api/auth/pending-email-change`, { headers: authHeaders })
         .then((res) => (res.ok ? res.json() : null))
-        .then((data) => { if (data) setPendingEmailChange(data.pending || null); })
+        .then((data) => { if (data) applyPendingEmailChange(data.pending || null); })
     ]);
   };
 
@@ -791,8 +920,9 @@ export default function SettingsPanel({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to regenerate backup codes.');
       setRegenNewCodes(data.recoveryCodes || []);
-      setTfaStatus((prev) => ({
+      applyTfaStatus((prev) => ({
         ...prev,
+        enabled: true,
         remainingBackupCodes: data.remainingBackupCodes ?? 8,
         totalBackupCodes: data.totalBackupCodes ?? 8
       }));
@@ -814,7 +944,7 @@ export default function SettingsPanel({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to cancel pending email change.');
-      setPendingEmailChange(null);
+      applyPendingEmailChange(null);
       showSuccess(data.message || 'Pending email change cancelled.', 'Cancelled');
     } catch (err) {
       showError(err.message, 'Cancel Failed');
@@ -873,6 +1003,12 @@ export default function SettingsPanel({
   };
 
   useEffect(() => {
+    const cached = readCachedSecurityState(securityCacheKey, currentUser);
+    setTfaStatus(cached.tfaStatus);
+    setActiveSessions(cached.activeSessions);
+    setSecurityEvents(cached.securityEvents);
+    setPendingEmailChange(cached.pendingEmailChange);
+
     let active = true;
     const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');
     if (!token) return;
@@ -881,11 +1017,11 @@ export default function SettingsPanel({
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (active && data) setTfaStatus(data);
+        if (active && data) applyTfaStatus(data);
       })
       .catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [securityCacheKey]);
 
   useEffect(() => {
     if (activeTab === 'security') {
@@ -1033,8 +1169,11 @@ export default function SettingsPanel({
       if (!res.ok) throw new Error(data.error || 'Failed to enable 2FA');
       showSuccess(data.message || 'Two-Factor Authentication enabled successfully!', '2FA Active');
       setShowTfaSetupModal(false);
+      const totalCodes = Array.isArray(tfaSetupData?.recoveryCodes) && tfaSetupData.recoveryCodes.length > 0
+        ? tfaSetupData.recoveryCodes.length
+        : 8;
+      applyTfaStatus({ enabled: true, remainingBackupCodes: totalCodes, totalBackupCodes: totalCodes });
       loadSecurityData();
-      if (onProfileUpdated) onProfileUpdated({ ...currentUser, two_factor_enabled: true });
     } catch (err) {
       showError(err.message, 'Verification Failed');
     } finally {
@@ -1070,8 +1209,8 @@ export default function SettingsPanel({
       setTfaDisableUseBackup(false);
       setTfaDisablePassword('');
       setTfaDisableCode('');
+      applyTfaStatus({ enabled: false, remainingBackupCodes: 0, totalBackupCodes: 0 });
       loadSecurityData();
-      if (onProfileUpdated) onProfileUpdated({ ...currentUser, two_factor_enabled: false });
     } catch (err) {
       showError(err.message, 'Failed to Disable');
     } finally {
@@ -1094,7 +1233,7 @@ export default function SettingsPanel({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to terminate session');
       showSuccess('Session terminated successfully.', 'Session Revoked');
-      setActiveSessions(prev => prev.filter(s => s.sessionId !== sessionId));
+      applyActiveSessions(prev => prev.filter(s => s.sessionId !== sessionId));
     } catch (err) {
       showError(err.message, 'Revoke Failed');
     } finally {
@@ -1124,7 +1263,7 @@ export default function SettingsPanel({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to log out other sessions');
       showSuccess('All other sessions have been logged out and their 30-day trusted device status was reset.', 'Sessions & Device Trust Cleared');
-      setActiveSessions(prev => prev.filter(s => s.isCurrent));
+      applyActiveSessions(prev => prev.filter(s => s.isCurrent));
     } catch (err) {
       showError(err.message, 'Action Failed');
     } finally {
@@ -1167,7 +1306,7 @@ export default function SettingsPanel({
       if (!res.ok) throw new Error(data.error || 'Failed to initiate email change');
       setEmailChangeSuccess(true);
       setEmailChangeStep(1);
-      setPendingEmailChange({ newEmail: newEmailInput.trim().toLowerCase(), expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
+      applyPendingEmailChange({ newEmail: newEmailInput.trim().toLowerCase(), expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
       showSuccess(data.message || 'Verification link sent to ' + newEmailInput, 'Verification Sent');
     } catch (err) {
       showError(err.message, 'Email Change Error');
@@ -3793,7 +3932,7 @@ export default function SettingsPanel({
             </div>
 
             <div className="vs-sessions-list">
-              {sessionsLoading ? (
+              {sessionsLoading && activeSessions.length === 0 ? (
                 <div className="vs-empty-note">Loading active sessions...</div>
               ) : activeSessions.length === 0 ? (
                 <div className="vs-empty-note">No active session records found.</div>
@@ -3871,7 +4010,7 @@ export default function SettingsPanel({
             </div>
 
             <div className={`vs-sessions-list vs-activity-list ${showAllSecurityEvents ? 'is-expanded' : ''}`}>
-              {securityEventsLoading ? (
+              {securityEventsLoading && securityEvents.length === 0 ? (
                 <div className="vs-empty-note">Loading security log...</div>
               ) : securityEvents.length === 0 ? (
                 <div className="vs-empty-note">No recent security events recorded for this account yet.</div>
@@ -3904,7 +4043,7 @@ export default function SettingsPanel({
               )}
             </div>
 
-            {!securityEventsLoading && securityEvents.length > 3 && (
+            {securityEvents.length > 3 && (
               <button
                 type="button"
                 className="vs-card-foot-action"
