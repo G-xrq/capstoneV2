@@ -960,9 +960,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     const effectiveTotal = Math.max(totalDonatedPhp || 0, running);
     const prevBefore30d = Math.max(0, effectiveTotal - last30dPhp);
 
-    let deltaLabel = `${sorted.length} ${sorted.length === 1 ? 'gift' : 'gifts'}`;
+    let deltaLabel = `${sorted.length} ${sorted.length === 1 ? 'donation' : 'donations'}`;
     let isPositiveDelta = false;
-    let tooltip = `${sorted.length} verified ${sorted.length === 1 ? 'contribution' : 'contributions'} · Cumulative giving curve`;
+    let tooltip = `${sorted.length} verified ${sorted.length === 1 ? 'donation' : 'donations'} · Cumulative giving curve`;
 
     if (last30dPhp > 0) {
       isPositiveDelta = true;
@@ -978,7 +978,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
           deltaLabel = `+${Math.round(pct)}% · 30d`;
         }
       }
-      tooltip = `Last 30 days: +₱${Math.round(last30dPhp).toLocaleString('en-US')} (${deltaLabel.replace(' · 30d', '')} growth) across ${sorted.length} verified gifts`;
+      tooltip = `Last 30 days: +₱${Math.round(last30dPhp).toLocaleString('en-US')} (${deltaLabel.replace(' · 30d', '')} growth) across ${sorted.length} verified ${sorted.length === 1 ? 'donation' : 'donations'}`;
     }
 
     return {

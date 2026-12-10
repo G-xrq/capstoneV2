@@ -3570,7 +3570,7 @@
 
 @media (min-width: 1241px) {
   .dbo-bare-stats:has(.dbo-bare-stat--spark) {
-    grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.65fr) repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -3585,7 +3585,6 @@
 }
 
 .dbo-bare-stat--spark .dbo-bare-val {
-  font-size: clamp(1.12rem, 1.45vw, 1.48rem);
   white-space: nowrap;
 }
 
