@@ -6083,9 +6083,10 @@ function DisasterRadarHeatmapInner({
         pinMarker.setZIndexOffset(100000);
       }
 
-      // 4-Way Smart Placement & Viewport Clamping:
-      // Guarantees the tactical HUD card NEVER gets clipped by top/bottom/side edges
-      // or covered by the top-left province pill or bottom Legend/Hazards dock.
+      // Collision-Aware 4-Way Smart Placement (Left / Right / Above / Below) & Viewport Clamping:
+      // Evaluates all 4 sides around the beacon, picking the side that fits cleanly inside the
+      // map canvas (clear of edges, top-left province pill, and bottom dock) while covering the
+      // fewest neighboring beacons.
       const updateCardBounds = () => {
         if (!mapRef.current) return;
         const el = pinMarker.getElement();
@@ -6103,6 +6104,8 @@ function DisasterRadarHeatmapInner({
         const BOTTOM_DOCK_PAD = 74; // Keep clear of floating Legend / Hazards / Terrain dock
         const TOP_PILL_CLEAR_Y = 58; // Keep clear of top-left province pill when overlapping left zone
         const TOP_PILL_CLEAR_X = 275;
+        const bottomSafeY = size.y - BOTTOM_DOCK_PAD;
+        const anchorViewportY = pt.y - 34; // Center of circular pin disc head
 
         // Reset placement classes & CSS offsets before computing
         inner.classList.remove('card-flip-down', 'card-place-right', 'card-place-left', 'card-align-left', 'card-align-right');
@@ -6110,54 +6113,106 @@ function DisasterRadarHeatmapInner({
         inner.style.removeProperty('--hud-shift-y');
         inner.style.removeProperty('--hud-caret-y');
 
-        const calcHorizontalShift = () => {
-          const idealLeft = pt.x - cardW / 2;
-          const minLeft = EDGE_PAD;
-          const maxLeft = Math.max(EDGE_PAD, size.x - EDGE_PAD - cardW);
-          const clampedLeft = Math.min(Math.max(idealLeft, minLeft), maxLeft);
-          return { clampedLeft, shiftX: Math.round(clampedLeft - idealLeft) };
+        // Gather screen coordinates of all other visible beacons to avoid covering neighbors
+        const otherPinPts = [];
+        pinsGroup.eachLayer((otherMarker) => {
+          if (otherMarker !== pinMarker && typeof otherMarker.getLatLng === 'function') {
+            otherPinPts.push(mapRef.current.latLngToContainerPoint(otherMarker.getLatLng()));
+          }
+        });
+
+        const countCollisions = (rect) => {
+          let hits = 0;
+          for (let i = 0; i < otherPinPts.length; i += 1) {
+            const op = otherPinPts[i];
+            if (
+              op.x + 20 > rect.left &&
+              op.x - 20 < rect.right &&
+              op.y + 4 > rect.top &&
+              op.y - 50 < rect.bottom
+            ) {
+              hits += 1;
+            }
+          }
+          return hits;
         };
 
-        const { clampedLeft, shiftX } = calcHorizontalShift();
-        const overlapsTopLeftPill = clampedLeft < TOP_PILL_CLEAR_X;
-        const topSafeY = overlapsTopLeftPill ? TOP_PILL_CLEAR_Y : EDGE_PAD;
-        const bottomSafeY = size.y - BOTTOM_DOCK_PAD;
+        // Shared clamped X for above / below placements
+        const idealLeft = pt.x - cardW / 2;
+        const clampedLeft = Math.min(Math.max(idealLeft, EDGE_PAD), Math.max(EDGE_PAD, size.x - EDGE_PAD - cardW));
+        const shiftX = Math.round(clampedLeft - idealLeft);
+        const abTopSafe = clampedLeft < TOP_PILL_CLEAR_X ? TOP_PILL_CLEAR_Y : EDGE_PAD;
 
-        const spaceAbove = (pt.y - 58) - topSafeY;
-        const spaceBelow = bottomSafeY - (pt.y + 8);
+        const buildSideCandidate = (side) => {
+          const isRight = side === 'right';
+          const left = isRight ? (pt.x + 26) : (pt.x - 26 - cardW);
+          const right = left + cardW;
+          const topSafe = left < TOP_PILL_CLEAR_X ? TOP_PILL_CLEAR_Y : EDGE_PAD;
+          const maxTop = Math.max(topSafe, bottomSafeY - cardH);
+          const clampedTop = Math.min(Math.max(anchorViewportY - cardH / 2, topSafe), maxTop);
+          const bottom = clampedTop + cardH;
+          const overflowX = Math.max(0, EDGE_PAD - left) + Math.max(0, right - (size.x - EDGE_PAD));
+          const overflowY = Math.max(0, topSafe - clampedTop) + Math.max(0, bottom - bottomSafeY);
+          return {
+            side,
+            rect: { left, top: clampedTop, right, bottom },
+            overflow: overflowX + overflowY,
+            shiftY: Math.round(clampedTop - anchorViewportY),
+            caretY: Math.min(Math.max(Math.round(anchorViewportY - clampedTop), 18), Math.max(18, cardH - 18))
+          };
+        };
 
-        if (spaceAbove >= cardH) {
-          // Fits cleanly ABOVE the beacon
-          inner.style.setProperty('--hud-shift-x', `${shiftX}px`);
-        } else if (spaceBelow >= cardH) {
-          // Fits cleanly BELOW the beacon
-          inner.classList.add('card-flip-down');
-          inner.style.setProperty('--hud-shift-x', `${shiftX}px`);
-        } else {
-          // Middle of viewport: place BESIDE the beacon (right or left) and clamp vertically
-          const spaceRight = size.x - EDGE_PAD - (pt.x + 26);
-          const spaceLeft = (pt.x - 26) - EDGE_PAD;
-          const placeRight = spaceRight >= cardW || spaceRight >= spaceLeft;
+        const aboveTop = pt.y - 58 - cardH;
+        const belowTop = pt.y + 8;
 
-          if (placeRight) {
-            inner.classList.add('card-place-right');
-          } else {
-            inner.classList.add('card-place-left');
+        const candidates = [
+          buildSideCandidate('left'),
+          buildSideCandidate('right'),
+          {
+            side: 'above',
+            rect: { left: clampedLeft, top: aboveTop, right: clampedLeft + cardW, bottom: pt.y - 58 },
+            overflow: Math.max(0, abTopSafe - aboveTop),
+            shiftX
+          },
+          {
+            side: 'below',
+            rect: { left: clampedLeft, top: belowTop, right: clampedLeft + cardW, bottom: belowTop + cardH },
+            overflow: Math.max(0, (belowTop + cardH) - bottomSafeY),
+            shiftX
           }
+        ];
 
-          const cardLeft = placeRight ? (pt.x + 26) : (pt.x - 26 - cardW);
-          const sideTopSafe = cardLeft < TOP_PILL_CLEAR_X ? TOP_PILL_CLEAR_Y : EDGE_PAD;
-          const sideMaxTop = Math.max(sideTopSafe, bottomSafeY - cardH);
+        const preferLeft = pt.x >= size.x * 0.5;
+        const tieBias = preferLeft
+          ? { left: 0, above: 8, right: 12, below: 16 }
+          : { right: 0, above: 8, left: 12, below: 16 };
 
-          // Anchor point inside .exact-campaign-tactical-pin is top: 18px => viewport y = pt.y - 34 (pin head center)
-          const anchorViewportY = pt.y - 34;
-          const idealTop = anchorViewportY - cardH / 2;
-          const clampedTop = Math.min(Math.max(idealTop, sideTopSafe), sideMaxTop);
-          const shiftY = Math.round(clampedTop - anchorViewportY);
-          const caretY = Math.min(Math.max(Math.round(anchorViewportY - clampedTop), 18), Math.max(18, cardH - 18));
+        let best = candidates[0];
+        let bestScore = Infinity;
 
-          inner.style.setProperty('--hud-shift-y', `${shiftY}px`);
-          inner.style.setProperty('--hud-caret-y', `${caretY}px`);
+        for (let i = 0; i < candidates.length; i += 1) {
+          const c = candidates[i];
+          const collisions = countCollisions(c.rect);
+          const score = (c.overflow > 0 ? 10000 + c.overflow * 10 : 0) + collisions * 200 + (tieBias[c.side] ?? 10);
+          if (score < bestScore) {
+            bestScore = score;
+            best = c;
+          }
+        }
+
+        if (best.side === 'left') {
+          inner.classList.add('card-place-left');
+          inner.style.setProperty('--hud-shift-y', `${best.shiftY}px`);
+          inner.style.setProperty('--hud-caret-y', `${best.caretY}px`);
+        } else if (best.side === 'right') {
+          inner.classList.add('card-place-right');
+          inner.style.setProperty('--hud-shift-y', `${best.shiftY}px`);
+          inner.style.setProperty('--hud-caret-y', `${best.caretY}px`);
+        } else if (best.side === 'below') {
+          inner.classList.add('card-flip-down');
+          inner.style.setProperty('--hud-shift-x', `${best.shiftX}px`);
+        } else {
+          inner.style.setProperty('--hud-shift-x', `${best.shiftX}px`);
         }
       };
 
