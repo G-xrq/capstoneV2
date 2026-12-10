@@ -1606,7 +1606,7 @@ export default function SettingsPanel({
                   {currentUser?.avatar_url && (currentUser.avatar_url.startsWith('data:') || currentUser.avatar_url.startsWith('http')) ? (
                     <img src={currentUser.avatar_url} alt="Profile Avatar" />
                   ) : currentUser?.avatar_url && currentUser.avatar_url.length < 30 ? (
-                    <span className="material-symbols-outlined" style={{ fontSize: '26px' }}>{currentUser.avatar_url}</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: '26px', color: 'var(--ui-accent, #10b981)' }}>{currentUser.avatar_url}</span>
                   ) : (
                     userInitials
                   )}

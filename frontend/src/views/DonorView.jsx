@@ -1224,7 +1224,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                         {currentUser?.avatar_url && (currentUser.avatar_url.startsWith('data:') || currentUser.avatar_url.startsWith('http')) ? (
                           <img src={currentUser.avatar_url} alt="Profile" />
                         ) : currentUser?.avatar_url && currentUser.avatar_url.length < 30 ? (
-                          <span className="material-symbols-outlined" style={{ fontSize: '24px', color: 'var(--text-primary)' }}>{currentUser.avatar_url}</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '24px', color: 'var(--ui-accent, #10b981)' }}>{currentUser.avatar_url}</span>
                         ) : (
                           userInitials
                         )}

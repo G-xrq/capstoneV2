@@ -651,7 +651,7 @@ export default function Header({
                       {dbUser?.avatar_url && (dbUser.avatar_url.startsWith('data:') || dbUser.avatar_url.startsWith('http')) ? (
                         <img src={dbUser.avatar_url} alt="Avatar" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
                       ) : dbUser?.avatar_url && dbUser.avatar_url.length < 30 ? (
-                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>{dbUser.avatar_url}</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '15px', color: 'var(--ui-accent, #10b981)' }}>{dbUser.avatar_url}</span>
                       ) : (
                         userInitials
                       )}
