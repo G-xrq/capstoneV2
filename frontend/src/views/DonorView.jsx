@@ -886,70 +886,110 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     return 0;
   }, [totalDonatedPhp]);
 
-  // Real-data 7-point momentum sparkline & delta for Dashboard Overview Total Contributed
+  // Accurate cumulative giving sparkline & real 30-day growth delta for Dashboard Overview Total Contributed
   const contributionSparkline = useMemo(() => {
     const list = Array.isArray(myDonations) ? myDonations : [];
     if (list.length === 0) {
-      return { hasData: false, deltaPct: 0, linePath: '', areaPath: '', peakX: 0, peakY: 0 };
+      return {
+        hasData: false,
+        deltaLabel: '',
+        isPositiveDelta: false,
+        tooltip: '',
+        linePath: '',
+        areaPath: '',
+        endX: 0,
+        endY: 0
+      };
     }
+
     const sorted = [...list]
-      .map(d => ({
+      .map((d) => ({
         ts: d.createdAt ? new Date(d.createdAt).getTime() : Date.now(),
-        php: Number(d.phpAmount || d.amountPhp) || Math.round((parseFloat(d.amount || d.Amount || 0) || 0) * 170000)
+        php: Math.max(0, Number(d.phpAmount || d.amountPhp) || Math.round((parseFloat(d.amount || d.Amount || 0) || 0) * 170000))
       }))
       .sort((a, b) => a.ts - b.ts);
 
-    // Take last 7 donations (or pad cleanly if fewer) to plot recent giving momentum
-    const recent = sorted.slice(-7);
-    const vals = recent.map(r => Math.max(1, r.php));
-    while (vals.length < 4) vals.unshift(Math.round(vals[0] * 0.6));
+    // Build real monotonically rising cumulative series (zero synthetic padding)
+    let running = 0;
+    const cumulative = sorted.map((item) => {
+      running += item.php;
+      return running;
+    });
 
-    const maxV = Math.max(...vals, 1);
-    const minV = Math.min(...vals, 0);
+    let series = [];
+    if (cumulative.length === 1) {
+      series = [0, cumulative[0]];
+    } else if (cumulative.length <= 10) {
+      series = [0, ...cumulative];
+    } else {
+      // Sample up to 10 evenly spaced real checkpoints ending at current cumulative total
+      const step = (cumulative.length - 1) / 9;
+      for (let i = 0; i < 10; i += 1) {
+        const idx = i === 9 ? cumulative.length - 1 : Math.round(i * step);
+        series.push(cumulative[idx]);
+      }
+    }
+
+    const maxV = Math.max(...series, 1);
+    const minV = Math.min(...series);
     const span = Math.max(maxV - minV, 1);
-    const w = 68;
+    const w = 64;
     const h = 22;
     const padX = 3;
     const padY = 4;
 
-    const pts = vals.map((v, i) => ({
-      x: padX + (i / (vals.length - 1)) * (w - padX * 2),
+    const pts = series.map((v, i) => ({
+      x: padX + (i / Math.max(1, series.length - 1)) * (w - padX * 2),
       y: padY + (1 - (v - minV) / span) * (h - padY * 2)
     }));
 
+    // Smooth monotonic path clamped strictly inside [padY, h - padY] so curves never overshoot
     let line = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[Math.max(0, i - 1)];
+    for (let i = 0; i < pts.length - 1; i += 1) {
       const p1 = pts[i];
       const p2 = pts[i + 1];
-      const p3 = pts[Math.min(pts.length - 1, i + 2)];
-      const cp1x = p1.x + (p2.x - p0.x) / 6;
-      const cp1y = p1.y + (p2.y - p0.y) / 6;
-      const cp2x = p2.x - (p3.x - p1.x) / 6;
-      const cp2y = p2.y - (p3.y - p1.y) / 6;
-      line += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+      const midX = ((p1.x + p2.x) / 2).toFixed(1);
+      line += ` C ${midX} ${p1.y.toFixed(1)}, ${midX} ${p2.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
     }
-    const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${h} L ${pts[0].x.toFixed(1)} ${h} Z`;
+    const lastPt = pts[pts.length - 1];
+    const area = `${line} L ${lastPt.x.toFixed(1)} ${h} L ${pts[0].x.toFixed(1)} ${h} Z`;
 
-    // Growth delta: latest contribution share of cumulative total (bounded cleanly 1% - 99%)
-    const lastPhp = sorted[sorted.length - 1]?.php || 0;
-    const prevTotal = Math.max(1, totalDonatedPhp - lastPhp);
-    const rawDelta = Math.round((lastPhp / prevTotal) * 100);
-    const deltaPct = Math.max(1, Math.min(99, rawDelta));
+    // Honest 30-day cumulative growth calculation
+    const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const last30dPhp = sorted.reduce((sum, item) => (item.ts >= thirtyDaysAgo ? sum + item.php : sum), 0);
+    const effectiveTotal = Math.max(totalDonatedPhp || 0, running);
+    const prevBefore30d = Math.max(0, effectiveTotal - last30dPhp);
 
-    let peakIdx = pts.length - 1;
-    let lowestY = Infinity;
-    pts.forEach((p, idx) => {
-      if (p.y <= lowestY) { lowestY = p.y; peakIdx = idx; }
-    });
+    let deltaLabel = `${sorted.length} ${sorted.length === 1 ? 'gift' : 'gifts'}`;
+    let isPositiveDelta = false;
+    let tooltip = `${sorted.length} verified ${sorted.length === 1 ? 'contribution' : 'contributions'} · Cumulative giving curve`;
+
+    if (last30dPhp > 0) {
+      isPositiveDelta = true;
+      if (prevBefore30d <= 0) {
+        deltaLabel = '+100% · 30d';
+      } else {
+        const pct = (last30dPhp / prevBefore30d) * 100;
+        if (pct < 0.1) {
+          deltaLabel = '+<0.1% · 30d';
+        } else if (pct < 10) {
+          deltaLabel = `+${pct.toFixed(1)}% · 30d`;
+        } else {
+          deltaLabel = `+${Math.round(pct)}% · 30d`;
+        }
+      }
+      tooltip = `Last 30 days: +₱${Math.round(last30dPhp).toLocaleString('en-US')} (${deltaLabel.replace(' · 30d', '')} growth) across ${sorted.length} verified gifts`;
+    }
 
     return {
       hasData: true,
-      deltaPct,
+      deltaLabel,
+      isPositiveDelta,
+      tooltip,
       linePath: line,
       areaPath: area,
-      peakX: pts[peakIdx].x,
-      peakY: pts[peakIdx].y
+      endX: lastPt.x,
+      endY: lastPt.y
     };
   }, [myDonations, totalDonatedPhp]);
 
@@ -1329,22 +1369,20 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                         <span className="dbo-bare-lbl">{wt.metricTotalContributed}</span>
                       </span>
                       {contributionSparkline.hasData && (
-                        <span className="dbo-spark-wrap" aria-hidden="true">
-                          <span className="dbo-spark-delta">↑ +{contributionSparkline.deltaPct}%</span>
-                          <svg className="dbo-spark-svg" viewBox="0 0 68 22" fill="none">
+                        <span className="dbo-spark-wrap" title={contributionSparkline.tooltip}>
+                          <span className={`dbo-spark-delta${contributionSparkline.isPositiveDelta ? '' : ' is-neutral'}`}>
+                            {contributionSparkline.deltaLabel}
+                          </span>
+                          <svg className="dbo-spark-svg" viewBox="0 0 64 22" fill="none" aria-hidden="true">
                             <defs>
-                              <linearGradient id="dboSparkStroke" x1="0" y1="0" x2="1" y2="0">
-                                <stop offset="0%" stopColor="#0d9488" />
-                                <stop offset="100%" stopColor="#10b981" />
-                              </linearGradient>
                               <linearGradient id="dboSparkFill" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
-                                <stop offset="100%" stopColor="#0d9488" stopOpacity="0" />
+                                <stop offset="0%" stopColor="var(--ui-accent, #10b981)" stopOpacity="0.28" />
+                                <stop offset="100%" stopColor="var(--ui-accent, #10b981)" stopOpacity="0" />
                               </linearGradient>
                             </defs>
                             <path d={contributionSparkline.areaPath} fill="url(#dboSparkFill)" />
-                            <path d={contributionSparkline.linePath} stroke="url(#dboSparkStroke)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                            <circle cx={contributionSparkline.peakX} cy={contributionSparkline.peakY} r="2.2" fill="#10b981" />
+                            <path d={contributionSparkline.linePath} stroke="var(--ui-accent, #10b981)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                            <circle cx={contributionSparkline.endX} cy={contributionSparkline.endY} r="2.3" fill="var(--ui-accent, #10b981)" />
                           </svg>
                         </span>
                       )}

@@ -3568,8 +3568,25 @@
    Vercel Geist Obsidian / Light + #0d9488 -> #10b981 Teal-Emerald
    ============================================================ */
 
+@media (min-width: 1241px) {
+  .dbo-bare-stats:has(.dbo-bare-stat--spark) {
+    grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr));
+  }
+}
+
 .dbo-bare-stat--spark {
   justify-content: flex-start;
+  gap: 12px;
+}
+
+.dbo-bare-stat--spark .dbo-bare-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dbo-bare-stat--spark .dbo-bare-val {
+  font-size: clamp(1.12rem, 1.45vw, 1.48rem);
+  white-space: nowrap;
 }
 
 .dbo-spark-wrap {
@@ -3577,32 +3594,37 @@
   display: inline-flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  gap: 3px;
   flex-shrink: 0;
-  padding-left: 6px;
+  padding-left: 10px;
 }
 
 .dbo-spark-delta {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #0d9488;
+  color: var(--ui-accent-deep, #047857);
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  white-space: nowrap;
 }
 
 [data-theme="dark"] .dbo-spark-delta {
-  color: #10b981;
+  color: var(--ui-accent-light, #34d399);
+}
+
+.dbo-spark-delta.is-neutral {
+  color: var(--text-muted, #71717a);
 }
 
 .dbo-spark-svg {
-  width: 68px;
+  width: 64px;
   height: 22px;
   display: block;
   overflow: visible;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1240px) {
   .dbo-spark-wrap {
     display: none;
   }
