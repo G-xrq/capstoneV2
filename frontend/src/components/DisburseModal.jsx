@@ -165,22 +165,20 @@ export default function DisburseModal({ camp, isOpen, onClose, onDisbursed }) {
     wasOpenRef.current = Boolean(isOpen);
   }, [isOpen, campId, camp, availablePhp]);
 
-  // Close on Escape (respecting nested face-blur / proof preview overlays)
+  // Close on Escape (respecting nested FaceBlurEditorModal when open)
   useEffect(() => {
     if (!isOpen) return;
     const handleEsc = (e) => {
       if (e.key !== 'Escape') return;
-      if (faceBlurTargetId) return; // FaceBlurEditorModal handles its own Escape
-      e.preventDefault();
-      if (previewProofId) {
-        setPreviewProofId(null);
-      } else if (!submitting) {
+      if (previewProofId) return; // FaceBlurEditorModal handles its own Escape
+      if (!submitting) {
+        e.preventDefault();
         onClose?.();
       }
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [isOpen, previewProofId, faceBlurTargetId, submitting, onClose]);
+  }, [isOpen, previewProofId, submitting, onClose]);
 
   if (!isOpen || !camp) return null;
 
