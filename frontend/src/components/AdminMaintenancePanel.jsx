@@ -114,7 +114,7 @@ function formatFriendlyDateTime(val) {
   return `${datePart} | ${timePart}`;
 }
 
-export default function AdminMaintenancePanel({ onMaintenanceStateChange, forcedSection = null, onOpenBroadcast }) {
+export default function AdminMaintenancePanel({ onMaintenanceStateChange, forcedSection = null }) {
   const { showSuccess, showError, showWarning } = useToast();
   const [internalSection, setInternalSection] = useState('backups'); // 'backups' | 'maintenance'
   const activeSection = forcedSection || internalSection;
@@ -572,18 +572,7 @@ export default function AdminMaintenancePanel({ onMaintenanceStateChange, forced
               <span>{creatingBackup ? 'Creating Snapshot...' : 'Create Snapshot'}</span>
             </button>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              {typeof onOpenBroadcast === 'function' && (
-                <button
-                  type="button"
-                  className="admin-header-btn secondary"
-                  onClick={onOpenBroadcast}
-                  title="Publish an advance notice banner in Broadcast Alerts"
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#f59e0b' }}>campaign</span>
-                  <span>Broadcast Notice</span>
-                </button>
-              )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <button
                 type="button"
                 className="admin-header-btn secondary"

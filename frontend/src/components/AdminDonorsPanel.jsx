@@ -70,9 +70,7 @@ export default function AdminDonorsPanel({
   apiUrl,
   getAdminToken,
   onRefresh,
-  onToast,
-  onViewAuditLogs,
-  onViewDonorLedger
+  onToast
 }) {
   const [filterMode, setFilterMode] = useState('ALL'); // ALL | ACTIVE | LOCKED | TFA | DELETION
   const [searchQuery, setSearchQuery] = useState('');
@@ -302,12 +300,7 @@ export default function AdminDonorsPanel({
     <div className="adp-root">
       {/* KPI Strip */}
       <div className="admin-metric-strip">
-        <div
-          className="admin-metric-strip-item clickable"
-          onClick={() => setFilterMode('ALL')}
-          style={{ cursor: 'pointer' }}
-          title="Show all registered donor accounts"
-        >
+        <div className="admin-metric-strip-item">
           <div className="admin-metric-label">
             <span>Registered Donors</span>
             <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#38bdf8' }}>group</span>
@@ -333,15 +326,7 @@ export default function AdminDonorsPanel({
           </div>
         </div>
 
-        <div
-          className="admin-metric-strip-item clickable"
-          onClick={() => setFilterMode((prev) => (prev === 'TFA' ? 'ALL' : 'TFA'))}
-          style={{
-            cursor: 'pointer',
-            background: filterMode === 'TFA' ? 'rgba(192, 132, 252, 0.06)' : undefined
-          }}
-          title="Filter 2FA-protected donor accounts"
-        >
+        <div className="admin-metric-strip-item">
           <div className="admin-metric-label">
             <span>2FA Protected</span>
             <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#c084fc' }}>verified_user</span>
@@ -359,15 +344,13 @@ export default function AdminDonorsPanel({
           onClick={() => {
             if (stats.lockedCount > 0) {
               setFilterMode((prev) => (prev === 'LOCKED' ? 'ALL' : 'LOCKED'));
-            } else if (stats.deletionCount > 0) {
-              setFilterMode((prev) => (prev === 'DELETION' ? 'ALL' : 'DELETION'));
             }
           }}
           style={{
             background: stats.lockedCount > 0 ? 'rgba(239, 68, 68, 0.05)' : undefined,
-            cursor: (stats.lockedCount > 0 || stats.deletionCount > 0) ? 'pointer' : 'default'
+            cursor: stats.lockedCount > 0 ? 'pointer' : 'default'
           }}
-          title={stats.lockedCount > 0 ? 'Click to filter locked donor accounts' : stats.deletionCount > 0 ? 'Click to filter accounts scheduled for deletion' : 'No locked accounts'}
+          title={stats.lockedCount > 0 ? 'Click to filter locked donor accounts' : 'No locked accounts'}
         >
           <div className="admin-metric-label" style={{ color: stats.lockedCount > 0 ? '#ef4444' : undefined }}>
             <span>Locked / Recovery Needed</span>
@@ -460,22 +443,8 @@ export default function AdminDonorsPanel({
             Showing <strong>{pageRows.length}</strong> of {filteredDonors.length} donor accounts
           </span>
         </div>
-        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-          <span>All administrative password resets are logged in the</span>
-          {typeof onViewAuditLogs === 'function' ? (
-            <button
-              type="button"
-              onClick={onViewAuditLogs}
-              style={{
-                background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-                color: 'var(--ui-accent, #10b981)', fontSize: '0.74rem', fontWeight: 600
-              }}
-            >
-              System Activity Audit Trail →
-            </button>
-          ) : (
-            <span>System Activity Audit Trail</span>
-          )}
+        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+          All administrative password resets are logged in the System Activity Audit Trail
         </div>
       </div>
 
@@ -487,20 +456,8 @@ export default function AdminDonorsPanel({
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Loading registered donor accounts...</div>
           </div>
         ) : filteredDonors.length === 0 ? (
-          <div style={{ padding: '56px 24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
-            <div>No donor accounts match your current search or filter.</div>
-            {(filterMode !== 'ALL' || searchQuery.trim() !== '') && (
-              <button
-                type="button"
-                className="adp-reset-btn"
-                onClick={() => {
-                  setFilterMode('ALL');
-                  setSearchQuery('');
-                }}
-              >
-                Reset Filters
-              </button>
-            )}
+          <div style={{ padding: '56px 24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            No donor accounts match your current search or filter.
           </div>
         ) : (
           <>
@@ -605,23 +562,10 @@ export default function AdminDonorsPanel({
                           <div className="adp-contrib-val">
                             ₱{Number(donor.totalOnChainPhp || 0).toLocaleString()}
                           </div>
-                          {typeof onViewDonorLedger === 'function' && Number(donor.onChainTxCount || 0) > 0 ? (
-                            <button
-                              type="button"
-                              className="adp-contrib-sub"
-                              onClick={() => onViewDonorLedger(donor)}
-                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--ui-accent, #10b981)', fontWeight: 500 }}
-                              title={`Inspect ${donor.displayName || donor.email}'s receipts in Financial Ledger`}
-                            >
-                              {Number(donor.onChainTxCount || 0)}{' '}
-                              {Number(donor.onChainTxCount || 0) === 1 ? 'verified gift' : 'verified gifts'} →
-                            </button>
-                          ) : (
-                            <div className="adp-contrib-sub">
-                              {Number(donor.onChainTxCount || 0)}{' '}
-                              {Number(donor.onChainTxCount || 0) === 1 ? 'verified gift' : 'verified gifts'}
-                            </div>
-                          )}
+                          <div className="adp-contrib-sub">
+                            {Number(donor.onChainTxCount || 0)}{' '}
+                            {Number(donor.onChainTxCount || 0) === 1 ? 'verified gift' : 'verified gifts'}
+                          </div>
                         </td>
 
                         <td style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>

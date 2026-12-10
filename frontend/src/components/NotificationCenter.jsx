@@ -606,67 +606,51 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
     }
   };
 
-  // Action button configuration for Detail Card Modal & inline quick-jump (context-aware for NGO, Donor, Admin)
-  const getCardActionButton = (targetNotif = selectedNotif) => {
-    if (!targetNotif) return null;
+  // Action button configuration for Detail Card Modal (context-aware for NGO, Donor, Admin)
+  const getCardActionButton = () => {
+    if (!selectedNotif) return null;
     const role = (dbUser?.role || 'donor').toLowerCase();
-    const type = (targetNotif.type || '').toUpperCase();
-    const refType = (targetNotif.referenceType || '').toUpperCase();
-    const isDispute = refType === 'DISPUTE' || /dispute/i.test(String(targetNotif.title || '')) || /dispute/i.test(String(targetNotif.link || ''));
+    const type = (selectedNotif.type || '').toUpperCase();
 
-    if (isDispute) {
-      return {
-        icon: 'gavel',
-        label: role === 'admin' ? 'Review Dispute' : (role === 'organization' ? 'Open Disputed Entry' : 'View Dispute & Receipt'),
-        shortLabel: role === 'admin' ? 'Review' : 'View Dispute'
-      };
-    }
     if (type === 'DONATION' || type === 'WITHDRAWAL') {
       return {
         icon: 'receipt_long',
-        label: role === 'donor' ? 'View My Donations' : 'View Financial Ledger',
-        shortLabel: role === 'donor' ? 'Receipt' : 'Ledger'
+        label: role === 'donor' ? 'View My Donations' : 'View Financial Ledger'
       };
     }
     if (type === 'CAMPAIGN') {
       return {
         icon: 'campaign',
-        label: role === 'organization' ? 'Manage My Campaigns' : 'View Relief Campaigns',
-        shortLabel: 'Campaign'
+        label: role === 'organization' ? 'Manage My Campaigns' : 'View Relief Campaigns'
       };
     }
     if (type === 'DISBURSEMENT' || type === 'MILESTONE' || type === 'RELIEF_PROOF') {
       return {
         icon: 'volunteer_activism',
-        label: role === 'admin' ? 'Audit Disbursements' : (role === 'organization' ? 'View Campaigns & Proofs' : 'View Relief Proofs'),
-        shortLabel: 'Proofs'
+        label: role === 'admin' ? 'Audit Disbursements' : (role === 'organization' ? 'View Campaigns & Proofs' : 'View Relief Proofs')
       };
     }
     if (type === 'VERIFICATION' || type === 'KYC') {
       return {
         icon: 'verified_user',
-        label: role === 'admin' ? 'Review KYC Approvals' : (role === 'organization' ? 'View SEC Accreditation' : 'View Relief Drives'),
-        shortLabel: role === 'admin' ? 'Review KYC' : 'Open'
+        label: role === 'admin' ? 'Review KYC Approvals' : (role === 'organization' ? 'View SEC Accreditation' : 'View Accredited NGOs')
       };
     }
     if (type === 'SECURITY') {
       return {
         icon: 'shield',
-        label: 'Security Settings',
-        shortLabel: 'Security'
+        label: 'Security Settings'
       };
     }
     if (type === 'EMERGENCY' || type === 'BROADCAST') {
       return {
         icon: 'podcasts',
-        label: role === 'admin' ? 'Manage Broadcasts' : 'View Relief Radar',
-        shortLabel: role === 'admin' ? 'Broadcasts' : 'Radar'
+        label: role === 'admin' ? 'Manage Broadcasts' : 'View Relief Radar'
       };
     }
     return {
       icon: 'open_in_new',
-      label: role === 'admin' ? 'View Activity Logs' : 'View Dashboard',
-      shortLabel: 'Open'
+      label: role === 'admin' ? 'View Activity Logs' : 'View Dashboard'
     };
   };
 
@@ -791,22 +775,6 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
                       Mark all read
                     </button>
                   )}
-
-                  <button
-                    type="button"
-                    className="bbdrts-notif-trash-toggle-btn"
-                    onClick={() => {
-                      setIsOpen(false);
-                      setActiveMenuId(null);
-                      window.dispatchEvent(new CustomEvent('bbdrts_navigate_tab', { detail: { tab: 'settings', subTab: 'preferences' } }));
-                      window.dispatchEvent(new CustomEvent('bbdrts_settings_subtab', { detail: { subTab: 'preferences' } }));
-                    }}
-                    title="Notification Preferences"
-                    aria-label="Notification Preferences"
-                    style={{ padding: '4px 6px' }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>tune</span>
-                  </button>
 
                   <button
                     type="button"
@@ -960,43 +928,6 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
                               Ref: #{String(n.referenceId).substring(0, 16)}
                             </span>
                           )}
-                          {!inTrash && (() => {
-                            const quickCfg = getCardActionButton(n);
-                            if (!quickCfg) return null;
-                            return (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (!n.isRead) handleToggleReadStatus(e, n);
-                                  const type = (n?.type || '').toUpperCase();
-                                  if (type === 'DISBURSEMENT' || type === 'MILESTONE' || type === 'RELIEF_PROOF') {
-                                    handleViewProofs(n);
-                                    return;
-                                  }
-                                  setIsOpen(false);
-                                  if (onSelectNotificationAction) onSelectNotificationAction(n);
-                                }}
-                                style={{
-                                  marginLeft: 'auto',
-                                  background: 'none',
-                                  border: 'none',
-                                  padding: '1px 4px',
-                                  color: 'var(--ui-accent, #10b981)',
-                                  fontSize: '0.68rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '2px'
-                                }}
-                                title={quickCfg.label}
-                              >
-                                <span>{quickCfg.shortLabel || 'Open'}</span>
-                                <span className="material-symbols-outlined" style={{ fontSize: '12px' }}>arrow_forward</span>
-                              </button>
-                            );
-                          })()}
                         </div>
                       </div>
 
@@ -1196,38 +1127,23 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
                   {formatExactDate(selectedNotif.createdAt)}
                 </span>
                 {selectedNotif.referenceId && (
-                  <>
-                    <span
-                      className="bbdrts-notif-card-meta-item ref"
-                      title={`Click to copy: ${selectedNotif.referenceId}`}
-                      onClick={() => {
-                        navigator.clipboard?.writeText(selectedNotif.referenceId);
-                        showSuccess('Reference hash copied to clipboard!', 'Copied');
-                      }}
-                      style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-                    >
-                      <span className="material-symbols-outlined">tag</span>
-                      <span>
-                        Ref: {selectedNotif.referenceId.length > 22
-                          ? `${selectedNotif.referenceId.slice(0, 10)}...${selectedNotif.referenceId.slice(-8)}`
-                          : selectedNotif.referenceId}
-                      </span>
-                      <span className="material-symbols-outlined" style={{ fontSize: '13px', opacity: 0.7 }}>content_copy</span>
+                  <span
+                    className="bbdrts-notif-card-meta-item ref"
+                    title={`Click to copy: ${selectedNotif.referenceId}`}
+                    onClick={() => {
+                      navigator.clipboard?.writeText(selectedNotif.referenceId);
+                      showSuccess('Reference hash copied to clipboard!', 'Copied');
+                    }}
+                    style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                  >
+                    <span className="material-symbols-outlined">tag</span>
+                    <span>
+                      Ref: {selectedNotif.referenceId.length > 22
+                        ? `${selectedNotif.referenceId.slice(0, 10)}...${selectedNotif.referenceId.slice(-8)}`
+                        : selectedNotif.referenceId}
                     </span>
-                    {/^0x[a-fA-F0-9]{16,}$/.test(String(selectedNotif.referenceId).trim()) && (
-                      <a
-                        href={`https://sepolia.etherscan.io/tx/${String(selectedNotif.referenceId).trim()}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="bbdrts-notif-card-meta-item ref"
-                        style={{ textDecoration: 'none', color: 'var(--ui-accent, #10b981)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-                        title="Verify transaction on Sepolia Etherscan"
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>open_in_new</span>
-                        <span>Etherscan</span>
-                      </a>
-                    )}
-                  </>
+                    <span className="material-symbols-outlined" style={{ fontSize: '13px', opacity: 0.7 }}>content_copy</span>
+                  </span>
                 )}
               </div>
 

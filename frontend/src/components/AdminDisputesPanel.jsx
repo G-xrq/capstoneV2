@@ -23,8 +23,7 @@ export default function AdminDisputesPanel({
   apiUrl,
   getAdminToken,
   onRefresh,
-  onToast,
-  onInspectLedger
+  onToast
 }) {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -208,15 +207,7 @@ export default function AdminDisputesPanel({
           </div>
         </div>
 
-        <div
-          className="admin-metric-strip-item clickable"
-          onClick={() => setStatusFilter((prev) => (prev === 'UNDER_REVIEW' ? 'ALL' : 'UNDER_REVIEW'))}
-          style={{
-            cursor: 'pointer',
-            background: statusFilter === 'UNDER_REVIEW' ? 'rgba(245, 158, 11, 0.06)' : undefined
-          }}
-          title="Filter disputes under investigation"
-        >
+        <div className="admin-metric-strip-item">
           <div className="admin-metric-label">
             <span>Under Investigation</span>
             <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#f59e0b' }}>policy</span>
@@ -227,15 +218,7 @@ export default function AdminDisputesPanel({
           <div className="admin-metric-sub">Side-by-side evidence reviews</div>
         </div>
 
-        <div
-          className="admin-metric-strip-item clickable"
-          onClick={() => setStatusFilter((prev) => (prev === 'RESOLVED' ? 'ALL' : 'RESOLVED'))}
-          style={{
-            cursor: 'pointer',
-            background: statusFilter === 'RESOLVED' ? 'rgba(16, 185, 129, 0.06)' : undefined
-          }}
-          title="Filter resolved dispute tickets"
-        >
+        <div className="admin-metric-strip-item">
           <div className="admin-metric-label">
             <span>Resolved Tickets</span>
             <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10b981' }}>task_alt</span>
@@ -326,20 +309,8 @@ export default function AdminDisputesPanel({
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Loading audit disputes...</div>
           </div>
         ) : filtered.length === 0 ? (
-          <div style={{ padding: '56px 24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
-            <div>No donation audit disputes found for this filter.</div>
-            {(statusFilter !== 'ALL' || searchQuery.trim() !== '') && (
-              <button
-                type="button"
-                className="fdm-btn-sec"
-                onClick={() => {
-                  setStatusFilter('ALL');
-                  setSearchQuery('');
-                }}
-              >
-                Reset Filters
-              </button>
-            )}
+          <div style={{ padding: '56px 24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            No donation audit disputes found for this filter.
           </div>
         ) : (
           <div className="adp-table-wrap">
@@ -785,22 +756,6 @@ export default function AdminDisputesPanel({
                 </div>
 
                 <div className="fdm-footer">
-                  {typeof onInspectLedger === 'function' && (selectedDispute?.referenceNumber || selectedDispute?.txHash) && (
-                    <button
-                      type="button"
-                      className="fdm-btn-sec"
-                      style={{ marginRight: 'auto' }}
-                      onClick={() => {
-                        const ref = selectedDispute.referenceNumber || selectedDispute.txHash;
-                        setSelectedDispute(null);
-                        onInspectLedger(ref);
-                      }}
-                      title="Open underlying transaction in Multi-Rail Financial Ledger"
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
-                      <span>Inspect in Ledger</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     className="fdm-btn-sec"

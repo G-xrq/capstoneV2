@@ -564,11 +564,6 @@ export default function AdminView({
         setActiveTab('finance');
         setFinanceSubTab('disbursements');
         break;
-      case 'disputes':
-      case 'audit-disputes':
-        setActiveTab('finance');
-        setFinanceSubTab('disputes');
-        break;
       case 'campaigns':
       case 'my-campaigns':
       case 'all-campaigns':
@@ -634,11 +629,11 @@ export default function AdminView({
       dashboard: 'Governance Overview',
       analytics: 'Platform Analytics & Institutional Reports',
       monitoring: monitoringSubTab === 'audit-logs' ? 'System Activity Logs & Governance Audit Trail' : 'Live Active Users & Real-Time Presence',
-      finance: financeSubTab === 'disbursements' ? 'Fund Disbursements & Procurement Audit' : financeSubTab === 'disputes' ? 'Donation Audit Disputes' : 'Multi-Rail Financial Ledger',
+      finance: financeSubTab === 'disbursements' ? 'Fund Disbursements & Procurement Audit' : 'Multi-Rail Financial Ledger',
       'campaigns-hub': campaignsSubTab === 'radar' ? 'Disaster Heatmap Operations' : 'All Campaigns & Relief Operations',
       'ngo-governance': ngoSubTab === 'moderators' ? 'Accredited Partner Organizations' : 'Organization Regulatory KYC',
       donors: 'Donor Accounts & Credential Recovery',
-      'system-hub': systemSubTab === 'maintenance' ? 'System Maintenance Mode' : systemSubTab === 'backups' ? 'Database Backups & Operations' : 'Broadcast Announcements & Alerts',
+      'system-hub': systemSubTab === 'operations' ? 'System Operations, Backups & Maintenance' : 'Broadcast Announcements & Alerts',
       settings: 'Platform & Security Settings'
     };
     const sectionLabel = labelMap[activeTab] || activeTab;
@@ -661,9 +656,6 @@ export default function AdminView({
     const handleTabNav = (e) => {
       const targetTab = e?.detail?.tab;
       if (!targetTab) return;
-      if (e?.detail?.searchQuery && ['campaigns', 'all-campaigns', 'my-campaigns'].includes(String(targetTab).toLowerCase())) {
-        setSearchQueryCampaigns(String(e.detail.searchQuery));
-      }
       navigateAdminTab(targetTab);
     };
 
@@ -1570,8 +1562,7 @@ export default function AdminView({
         name: getOrgName(org),
         email: getOrgEmail(org),
         verified: true,
-        isOnChain: true,
-        rawOrg: org
+        isOnChain: true
       }));
   }, [organizations]);
 
@@ -1791,19 +1782,11 @@ export default function AdminView({
               type="button"
               className={`ref-nav-item ${activeTab === 'finance' ? 'active' : ''}`}
               onClick={() => { setActiveTab('finance'); setMobileSidebarOpen(false); }}
-              title="Multi-Rail Financial Ledger, Disbursements & Audit Disputes"
+              title="Multi-Rail Financial Ledger & Relief Disbursements"
             >
               <span className="material-symbols-outlined">receipt_long</span>
               <span>Finance &amp; Audit</span>
-              {openDisputesCount > 0 ? (
-                <span
-                  className="ref-nav-count tab-count"
-                  style={{ background: '#ef4444', color: '#ffffff', fontWeight: 800 }}
-                  title={`${openDisputesCount} open audit ${openDisputesCount === 1 ? 'dispute' : 'disputes'} requiring adjudication`}
-                >
-                  {openDisputesCount}
-                </span>
-              ) : (ledgerData.onChain.length + ledgerData.manual.length) > 0 && (
+              {(ledgerData.onChain.length + ledgerData.manual.length) > 0 && (
                 <span className="ref-nav-count tab-count">
                   {ledgerData.onChain.length + ledgerData.manual.length}
                 </span>
@@ -1970,16 +1953,6 @@ export default function AdminView({
                 <div className="admin-page-header-actions">
                   <button
                     type="button"
-                    onClick={() => navigateAdminTab('broadcast')}
-                    className="admin-header-btn secondary"
-                    title="Publish a platform-wide emergency or operational alert"
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#f59e0b' }}>campaign</span>
-                    <span>Broadcast Alert</span>
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={() => navigateAdminTab('analytics')}
                     className="admin-header-btn secondary"
                     title="View charts, trends & formatted Excel/PDF reports"
@@ -1987,6 +1960,8 @@ export default function AdminView({
                     <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#10b981' }}>analytics</span>
                     <span>Analytics &amp; Reports</span>
                   </button>
+
+                  {/* Maintenance controls live in System & Alerts (no MetaMask wallet required) */}
 
                   <a
                     href={`https://sepolia.etherscan.io/address/${contract?.target || CONTRACT_ADDRESS}`}
@@ -2001,58 +1976,9 @@ export default function AdminView({
                 </div>
               </div>
 
-              {/* Conditional Governance Attention Strip (Disputes / Maintenance) */}
-              {(openDisputesCount > 0 || maintenanceActive) && (
-                <div className="dbo-pending-banner" style={{ marginBottom: '2px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                    <span className="material-symbols-outlined" style={{ color: openDisputesCount > 0 ? '#ef4444' : '#f59e0b', fontSize: '19px', flexShrink: 0 }}>
-                      {openDisputesCount > 0 ? 'gavel' : 'construction'}
-                    </span>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)' }}>
-                      {openDisputesCount > 0 && (
-                        <>
-                          <strong>{openDisputesCount} open audit {openDisputesCount === 1 ? 'dispute' : 'disputes'}</strong> awaiting governance adjudication
-                          {maintenanceActive ? ' · ' : '.'}
-                        </>
-                      )}
-                      {maintenanceActive && (
-                        <><strong>Maintenance Mode is active</strong> for public portals.</>
-                      )}
-                    </div>
-                  </div>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                    {maintenanceActive && (
-                      <button
-                        type="button"
-                        className="admin-header-btn secondary"
-                        onClick={() => navigateAdminTab('maintenance')}
-                        style={{ padding: '4px 10px', fontSize: '0.74rem' }}
-                      >
-                        <span>Manage Maintenance</span>
-                      </button>
-                    )}
-                    {openDisputesCount > 0 && (
-                      <button
-                        type="button"
-                        className="admin-header-btn primary"
-                        onClick={() => navigateAdminTab('disputes')}
-                        style={{ padding: '4px 12px', fontSize: '0.74rem' }}
-                      >
-                        <span>Adjudicate Disputes ({openDisputesCount})</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>arrow_forward</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
               {/* Unified Executive Metrics Strip (Vercel Style) */}
               <div className="admin-metric-strip" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))" }}>
-                <div
-                  onClick={() => navigateAdminTab('financial-ledger')}
-                  className="admin-metric-strip-item clickable"
-                  title="Inspect Multi-Rail Financial Ledger"
-                >
+                <div className="admin-metric-strip-item">
                   <div className="admin-metric-label">
                     <span>Total Aid Mobilized</span>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10b981' }}>payments</span>
@@ -2100,10 +2026,7 @@ export default function AdminView({
                 </div>
 
                 <div
-                  onClick={() => {
-                    if (pendingOrgsCount > 0) setOrgStatusFilter('PENDING');
-                    navigateAdminTab('approvals');
-                  }}
+                  onClick={() => navigateAdminTab('approvals')}
                   className="admin-metric-strip-item clickable"
                   style={{
                     background: pendingOrgsCount > 0 ? 'rgba(245, 158, 11, 0.04)' : undefined
@@ -2310,11 +2233,7 @@ export default function AdminView({
                         key={log.id}
                         className="admin-list-item-box"
                         style={{ cursor: 'pointer' }}
-                        onClick={() => {
-                          setSelectedAuditLog(log);
-                          navigateAdminTab('audit-logs');
-                        }}
-                        title="Open full activity log entry"
+                        onClick={() => setSelectedAuditLog(log)}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
                           <span style={{
@@ -2382,14 +2301,7 @@ export default function AdminView({
               </div>
 
               {monitoringSubTab === 'active-users' && (
-                <AdminActiveUsersPanel
-                  onPresenceSummaryChange={setLiveUsersSummary}
-                  onViewUserAuditLogs={(emailOrName) => {
-                    if (emailOrName) setAuditSearchQuery(String(emailOrName));
-                    setMonitoringSubTab('audit-logs');
-                    loadAuditLogs(1);
-                  }}
-                />
+                <AdminActiveUsersPanel onPresenceSummaryChange={setLiveUsersSummary} />
               )}
 
               {monitoringSubTab === 'audit-logs' && (
@@ -2440,16 +2352,7 @@ export default function AdminView({
               {/* 2. KPI Summary Cards Strip (Vercel Style, Unboxed) */}
               <div className="admin-metric-strip">
                 {/* Total Activities */}
-                <div
-                  className="admin-metric-strip-item clickable"
-                  onClick={() => {
-                    setAuditCategoryFilter('ALL');
-                    setAuditRoleFilter('ALL');
-                    setAuditDateRange('all');
-                    setAuditSearchQuery('');
-                  }}
-                  title="Show all persistent activity logs"
-                >
+                <div className="admin-metric-strip-item">
                   <div className="admin-metric-label">
                     <span>Total Activities</span>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#38bdf8' }}>history</span>
@@ -2463,14 +2366,7 @@ export default function AdminView({
                 </div>
 
                 {/* Today's Activities */}
-                <div
-                  className="admin-metric-strip-item clickable"
-                  onClick={() => setAuditDateRange(prev => (prev === 'today' ? 'all' : 'today'))}
-                  style={{
-                    background: auditDateRange === 'today' ? 'rgba(16, 185, 129, 0.06)' : undefined
-                  }}
-                  title="Filter logs to today (24h PHT)"
-                >
+                <div className="admin-metric-strip-item">
                   <div className="admin-metric-label">
                     <span>Today's Activities</span>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10b981' }}>today</span>
@@ -2479,16 +2375,12 @@ export default function AdminView({
                     {(auditLogsSummary.todayActivities || 0).toLocaleString()}
                   </div>
                   <div className="admin-metric-sub">
-                    {auditDateRange === 'today' ? 'Filtered to today · Click to reset' : 'Within 24h PHT cycle'}
+                    Within 24h PHT cycle
                   </div>
                 </div>
 
                 {/* Active Accounts */}
-                <div
-                  className="admin-metric-strip-item clickable"
-                  onClick={() => setMonitoringSubTab('active-users')}
-                  title="Inspect currently active user sessions"
-                >
+                <div className="admin-metric-strip-item">
                   <div className="admin-metric-label">
                     <span>Active Accounts</span>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#a855f7' }}>group</span>
@@ -2497,19 +2389,14 @@ export default function AdminView({
                     {(auditLogsSummary.activeUsers || 0).toLocaleString()}
                   </div>
                   <div className="admin-metric-sub">
-                    Inspect live sessions →
+                    Unique interacting actors
                   </div>
                 </div>
 
                 {/* Security Events */}
-                <div
-                  className="admin-metric-strip-item clickable"
-                  onClick={() => setAuditCategoryFilter(prev => (prev === 'ADMIN_SECURITY' ? 'ALL' : 'ADMIN_SECURITY'))}
-                  style={{
-                    background: (auditCategoryFilter === 'ADMIN_SECURITY' || auditLogsSummary.securityEvents > 0) ? 'rgba(244, 63, 94, 0.06)' : undefined
-                  }}
-                  title="Filter to security and flagged events"
-                >
+                <div className="admin-metric-strip-item" style={{
+                  background: auditLogsSummary.securityEvents > 0 ? 'rgba(244, 63, 94, 0.04)' : undefined
+                }}>
                   <div className="admin-metric-label" style={{ color: auditLogsSummary.securityEvents > 0 ? '#f43f5e' : undefined }}>
                     <span>Security / Flagged</span>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px', color: auditLogsSummary.securityEvents > 0 ? '#f43f5e' : '#10b981' }}>
@@ -2520,7 +2407,7 @@ export default function AdminView({
                     {(auditLogsSummary.securityEvents || 0).toLocaleString()}
                   </div>
                   <div className="admin-metric-sub">
-                    {auditCategoryFilter === 'ADMIN_SECURITY' ? 'Filtered · Click to show all' : 'Failed logins & rejections'}
+                    Failed logins & rejections
                   </div>
                 </div>
               </div>
@@ -4232,10 +4119,6 @@ export default function AdminView({
                     getAdminToken={getAdminToken}
                     onRefresh={loadDisputes}
                     onToast={(msg) => showSuccess(msg)}
-                    onInspectLedger={(refOrHash) => {
-                      if (refOrHash) setLedgerSearchQuery(String(refOrHash));
-                      setFinanceSubTab('ledger');
-                    }}
                   />
                 </div>
               )}
@@ -4547,26 +4430,12 @@ export default function AdminView({
                     Real-time geographic distribution of active typhoon, flood, and seismic relief appeals across all 17 Philippine regions.
                   </p>
                 </div>
-                <div className="admin-page-header-actions">
-                  <button
-                    type="button"
-                    className="admin-header-btn secondary"
-                    onClick={() => navigateAdminTab('broadcast')}
-                    title="Publish a regional disaster broadcast alert"
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#f59e0b' }}>campaign</span>
-                    <span>Broadcast Alert</span>
-                  </button>
-                </div>
               </div>
 
               <div className="vercel-admin-card" style={{ overflow: 'hidden' }}>
                 <DisasterRadarHeatmap
                   campaigns={campaigns}
-                  onSelectCampaign={(camp) => {
-                    if (camp?.title) setSearchQueryCampaigns(camp.title);
-                    setCampaignsSubTab('campaigns');
-                  }}
+                  onSelectCampaign={() => setCampaignsSubTab('campaigns')}
                   theme={theme}
                 />
               </div>
@@ -4600,14 +4469,6 @@ export default function AdminView({
                 getAdminToken={getAdminToken}
                 onRefresh={loadDonors}
                 onToast={(msg) => showSuccess(msg)}
-                onViewAuditLogs={() => {
-                  setAuditCategoryFilter('USER_MANAGEMENT');
-                  navigateAdminTab('audit-logs');
-                }}
-                onViewDonorLedger={(donor) => {
-                  setLedgerSearchQuery(donor?.email || donor?.displayName || '');
-                  navigateAdminTab('ledger');
-                }}
               />
             </div>
           )}
@@ -4985,21 +4846,9 @@ export default function AdminView({
                       {dedupedAccreditedList.length === 0 ? (
                         <tr>
                           <td colSpan="4" style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
                               <span className="material-symbols-outlined" style={{ fontSize: '32px', color: 'var(--text-muted)' }}>corporate_fare</span>
                               <div>No accredited non-profit organizations registered yet. Approve organizations in KYC Approvals.</div>
-                              <button
-                                type="button"
-                                className="admin-header-btn secondary"
-                                onClick={() => {
-                                  setOrgStatusFilter('PENDING');
-                                  setNgoSubTab('approvals');
-                                }}
-                                style={{ padding: '6px 14px', fontSize: '0.76rem' }}
-                              >
-                                <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>verified_user</span>
-                                <span>Review KYC Approvals</span>
-                              </button>
                             </div>
                           </td>
                         </tr>
@@ -5039,32 +4888,7 @@ export default function AdminView({
                             </td>
 
                             <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                                {item.rawOrg && (
-                                  <button
-                                    type="button"
-                                    className="admin-header-btn secondary"
-                                    style={{ padding: '4px 9px', fontSize: '0.72rem' }}
-                                    onClick={() => setApprovalModal({ show: true, org: item.rawOrg })}
-                                    title={`Inspect ${item.name} SEC dossier`}
-                                  >
-                                    <span>Dossier</span>
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="admin-header-btn secondary"
-                                  style={{ padding: '4px 9px', fontSize: '0.72rem' }}
-                                  onClick={() => {
-                                    setSearchQueryCampaigns(item.name || '');
-                                    navigateAdminTab('campaigns');
-                                  }}
-                                  title={`View campaigns by ${item.name}`}
-                                >
-                                  <span>Campaigns</span>
-                                  <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
-                                </button>
-                              </div>
+                              <span style={{ fontSize: '0.74rem', color: '#10b981', fontWeight: 600 }}>Authorized</span>
                             </td>
                           </tr>
                         ))
@@ -5127,11 +4951,7 @@ export default function AdminView({
               )}
 
               {systemSubTab === 'maintenance' && (
-                <AdminMaintenancePanel
-                  forcedSection="maintenance"
-                  onMaintenanceStateChange={setMaintenanceActive}
-                  onOpenBroadcast={() => setSystemSubTab('broadcast')}
-                />
+                <AdminMaintenancePanel forcedSection="maintenance" onMaintenanceStateChange={setMaintenanceActive} />
               )}
             </div>
           )}
@@ -5427,26 +5247,9 @@ export default function AdminView({
               borderTop: '1px solid var(--border, #1f1f1f)',
               padding: '14px 22px',
               display: 'flex',
-              justifyContent: selectedTx?.Campaign_Title ? 'space-between' : 'flex-end',
-              alignItems: 'center',
-              gap: '10px'
+              justifyContent: 'flex-end',
+              alignItems: 'center'
             }}>
-              {selectedTx?.Campaign_Title && (
-                <button
-                  type="button"
-                  className="admin-header-btn secondary"
-                  onClick={() => {
-                    const campTitle = selectedTx.Campaign_Title;
-                    setSelectedTx(null);
-                    setSearchQueryCampaigns(campTitle);
-                    navigateAdminTab('campaigns');
-                  }}
-                  style={{ padding: '7px 14px', fontSize: '0.78rem' }}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>campaign</span>
-                  <span>View Campaign</span>
-                </button>
-              )}
               <button
                 type="button"
                 className="admin-header-btn primary"
@@ -5619,42 +5422,16 @@ export default function AdminView({
                       : `${rubricCount} / 4 Checks Met`}
                   </span>
                 </div>
-                <div
-                  className="ngo-dossier-strip-cell"
-                  role={orgCamps.length > 0 ? 'button' : undefined}
-                  tabIndex={orgCamps.length > 0 ? 0 : undefined}
-                  style={orgCamps.length > 0 ? { cursor: 'pointer' } : undefined}
-                  title={orgCamps.length > 0 ? `View campaigns by ${getOrgName(org)}` : undefined}
-                  onClick={() => {
-                    if (orgCamps.length === 0) return;
-                    setSearchQueryCampaigns(getOrgName(org) || '');
-                    setApprovalModal({ show: false, org: null });
-                    navigateAdminTab('campaigns');
-                  }}
-                >
+                <div className="ngo-dossier-strip-cell">
                   <span className="ngo-dossier-strip-k">Relief Operations</span>
-                  <span className="ngo-dossier-strip-v" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span>{orgCamps.length} {orgCamps.length === 1 ? 'Campaign' : 'Campaigns'}</span>
-                    {orgCamps.length > 0 && <span className="material-symbols-outlined" style={{ fontSize: '13px', opacity: 0.65 }}>arrow_forward</span>}
+                  <span className="ngo-dossier-strip-v">
+                    {orgCamps.length} {orgCamps.length === 1 ? 'Campaign' : 'Campaigns'}
                   </span>
                 </div>
-                <div
-                  className="ngo-dossier-strip-cell"
-                  role={orgRaisedPhp > 0 ? 'button' : undefined}
-                  tabIndex={orgRaisedPhp > 0 ? 0 : undefined}
-                  style={orgRaisedPhp > 0 ? { cursor: 'pointer' } : undefined}
-                  title={orgRaisedPhp > 0 ? `Inspect disbursements for ${getOrgName(org)}` : undefined}
-                  onClick={() => {
-                    if (orgRaisedPhp <= 0) return;
-                    setDisbursementSearch(getOrgName(org) || '');
-                    setApprovalModal({ show: false, org: null });
-                    navigateAdminTab('disbursements');
-                  }}
-                >
+                <div className="ngo-dossier-strip-cell">
                   <span className="ngo-dossier-strip-k">Total Verified Raised</span>
-                  <span className="ngo-dossier-strip-v" style={{ color: '#10b981', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span>₱{orgRaisedPhp.toLocaleString('en-US')} PHP</span>
-                    {orgRaisedPhp > 0 && <span className="material-symbols-outlined" style={{ fontSize: '13px', opacity: 0.75 }}>arrow_forward</span>}
+                  <span className="ngo-dossier-strip-v" style={{ color: '#10b981' }}>
+                    ₱{orgRaisedPhp.toLocaleString('en-US')} PHP
                   </span>
                 </div>
               </div>

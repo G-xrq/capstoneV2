@@ -210,14 +210,7 @@ export default function AdminBroadcastPanel({ onActiveCountChange }) {
           <span className="stat-hint">Live across public and authenticated views</span>
         </div>
 
-        <div
-          className="bbdrts-b-stat-card"
-          role="button"
-          tabIndex={0}
-          style={{ cursor: 'pointer' }}
-          onClick={() => setFilterSeverity((prev) => (prev === 'EMERGENCY' ? 'ALL' : 'EMERGENCY'))}
-          title="Filter emergency disaster alerts"
-        >
+        <div className="bbdrts-b-stat-card">
           <div className="stat-label-line">
             <span>EMERGENCY DISASTER ALERTS</span>
             <span className="material-symbols-outlined icon text-red">warning</span>
@@ -226,14 +219,7 @@ export default function AdminBroadcastPanel({ onActiveCountChange }) {
           <span className="stat-hint">High priority severe weather warnings</span>
         </div>
 
-        <div
-          className="bbdrts-b-stat-card"
-          role="button"
-          tabIndex={0}
-          style={{ cursor: 'pointer' }}
-          onClick={() => setFilterSeverity('ALL')}
-          title="Show all published announcements"
-        >
+        <div className="bbdrts-b-stat-card">
           <div className="stat-label-line">
             <span>TOTAL PUBLISHED</span>
             <span className="material-symbols-outlined icon">archive</span>
@@ -319,31 +305,7 @@ export default function AdminBroadcastPanel({ onActiveCountChange }) {
                 <td colSpan="6" className="table-empty">
                   <span className="material-symbols-outlined empty-icon">campaign</span>
                   <strong>No broadcast announcements found</strong>
-                  <span className="sub">
-                    {filterSeverity !== 'ALL'
-                      ? 'No announcements match the selected severity filter.'
-                      : 'Publish a disaster advisory or platform notice to alert users in real time.'}
-                  </span>
-                  <div style={{ marginTop: '10px', display: 'inline-flex', gap: '8px' }}>
-                    {filterSeverity !== 'ALL' ? (
-                      <button
-                        type="button"
-                        className="bbdrts-btn-refresh"
-                        onClick={() => setFilterSeverity('ALL')}
-                      >
-                        <span>Show All</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="admin-header-btn"
-                        onClick={() => setShowModal(true)}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>add</span>
-                        <span>New Broadcast</span>
-                      </button>
-                    )}
-                  </div>
+                  <span className="sub">Click &quot;New Broadcast Announcement&quot; to publish a disaster advisory or platform notice.</span>
                 </td>
               </tr>
             )}
