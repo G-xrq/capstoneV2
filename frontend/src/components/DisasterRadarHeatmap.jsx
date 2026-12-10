@@ -8484,7 +8484,7 @@ function DisasterRadarHeatmapInner({
         isOpen={activeLightboxIdx !== null && lightboxPhotos.length > 0 && Boolean(lightboxPhotos[activeLightboxIdx])}
         onClose={() => setActiveLightboxIdx(null)}
         onChangeIndex={(nextIdx) => setActiveLightboxIdx(nextIdx)}
-        title={selectedBeacon?.title || focusedProvince || 'Field Evidence Photo'}
+        title={selectedBeaconCampaign?.title || focusedProvince || 'Field Evidence Photo'}
       />
     </>
   );
