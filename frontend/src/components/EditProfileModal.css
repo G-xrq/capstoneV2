@@ -4092,9 +4092,9 @@
    ============================================================ */
 
 .bbdrts-edit-profile-backdrop {
-  background: rgba(0, 0, 0, 0.72) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  backdrop-filter: blur(8px) !important;
+  background: var(--modal-backdrop-bg, rgba(0, 0, 0, 0.76)) !important;
+  -webkit-backdrop-filter: var(--modal-backdrop-blur, blur(10px)) !important;
+  backdrop-filter: var(--modal-backdrop-blur, blur(10px)) !important;
 }
 
 .bbdrts-profile-studio-modal {
@@ -5568,9 +5568,9 @@
 
 /* ── Vercel Geist Adjust Image / Cropper Modal ── */
 .bbdrts-cropper-backdrop {
-  background: rgba(0, 0, 0, 0.78) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  backdrop-filter: blur(8px) !important;
+  background: var(--modal-backdrop-bg, rgba(0, 0, 0, 0.76)) !important;
+  -webkit-backdrop-filter: var(--modal-backdrop-blur, blur(10px)) !important;
+  backdrop-filter: var(--modal-backdrop-blur, blur(10px)) !important;
 }
 
 .bbdrts-cropper-modal {

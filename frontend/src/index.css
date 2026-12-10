@@ -2889,10 +2889,12 @@ path.leaflet-interactive:focus-visible,
 .bbdrts-notif-modal-backdrop,
 .avm-backdrop,
 .onboarding-backdrop,
+.onboarding-overlay,
 .ppm-overlay,
 .vercel-modal-backdrop,
 .vercel-legal-backdrop,
 .modal-backdrop-auth,
+.vs-modal-backdrop,
 .adp-modal-backdrop,
 .fdm-backdrop,
 .sqm-backdrop,
@@ -2938,10 +2940,12 @@ html:has(
   .bbdrts-notif-modal-backdrop,
   .avm-backdrop,
   .onboarding-backdrop,
+  .onboarding-overlay,
   .ppm-overlay,
   .vercel-modal-backdrop,
   .vercel-legal-backdrop,
   .modal-backdrop-auth,
+  .vs-modal-backdrop,
   .adp-modal-backdrop,
   .fdm-backdrop,
   .sqm-backdrop,
@@ -2963,6 +2967,7 @@ body.bbdrts-modal-scroll-locked {
 }
 
 /* Guarantee lower-z-index modals always cover the sticky header (z-index: 10000) cleanly */
+.vs-modal-backdrop,
 .adp-modal-backdrop,
 .vercel-modal-backdrop,
 .fdm-backdrop,
@@ -2976,6 +2981,7 @@ body.bbdrts-modal-scroll-locked {
 .bbdrts-proof-zoom-overlay,
 .bbdrts-disb-preview-overlay,
 .bbdrts-cropper-overlay,
+.bbdrts-cropper-backdrop,
 .fdm-lightbox-backdrop {
   -webkit-backdrop-filter: blur(10px) !important;
   backdrop-filter: blur(10px) !important;

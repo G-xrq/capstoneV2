@@ -4951,10 +4951,10 @@
 .vs-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10050;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  z-index: 99999;
+  background: var(--modal-backdrop-bg, rgba(0, 0, 0, 0.76));
+  backdrop-filter: var(--modal-backdrop-blur, blur(10px));
+  -webkit-backdrop-filter: var(--modal-backdrop-blur, blur(10px));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4965,7 +4965,7 @@
 }
 
 [data-theme="light"] .vs-modal-backdrop {
-  background: rgba(9, 9, 11, 0.44);
+  background: var(--modal-backdrop-bg, rgba(9, 9, 11, 0.46));
 }
 
 @keyframes vsModalBackdropIn {
