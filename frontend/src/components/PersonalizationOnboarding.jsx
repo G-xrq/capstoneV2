@@ -204,8 +204,7 @@ export default function PersonalizationOnboarding({
     compact: 'Compact',
     comfortable: 'Standard',
     normal: 'Standard',
-    large: 'Large',
-    'extra-large': 'Extra Large'
+    large: 'Large'
   };
 
   const handleNext = () => {

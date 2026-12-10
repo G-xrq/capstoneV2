@@ -460,12 +460,11 @@ export default function SettingsPanel({
     showSuccess('Appearance, language, and accessibility preferences restored to defaults.', 'Preferences Reset');
   };
 
-  // Typography Scale Options
+  // Typography Scale Options (3-tier parity with Workspace Personalization Live Preview)
   const TEXT_SIZE_OPTIONS = [
     { id: 'compact', name: 'Compact', scale: '90%', icon: 'density_small', desc: 'Higher density for large tables and records.' },
     { id: 'normal', name: 'Standard', scale: '100%', icon: 'density_medium', desc: 'Balanced hierarchy for everyday usage.' },
-    { id: 'large', name: 'Large', scale: '110%', icon: 'density_large', desc: 'Enhanced size for relaxed reading comfort.' },
-    { id: 'extra-large', name: 'Extra Large', scale: '120%', icon: 'zoom_in', desc: 'Maximum accessibility and visibility.' }
+    { id: 'large', name: 'Large', scale: '110%', icon: 'density_large', desc: 'Enhanced size for relaxed reading comfort.' }
   ];
 
   const activeTextSize = textSize || 'normal';

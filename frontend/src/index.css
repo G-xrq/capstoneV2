@@ -840,10 +840,6 @@ html[data-dashboard-active="true"][data-text-size="large"] {
   font-size: 17.5px;
 }
 
-html[data-dashboard-active="true"][data-text-size="extra-large"] {
-  font-size: 19px;
-}
-
 /* ── Reduced Motion Dashboard-Scoped Accessibility Mode ── */
 .dashboard-enter-reveal[data-reduced-motion="true"] *,
 .dashboard-enter-reveal[data-reduced-motion="true"] *::before,

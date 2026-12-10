@@ -332,7 +332,8 @@ export default function App() {
 
   const normalizeTextSize = (rawSize) => {
     if (rawSize === 'comfortable') return 'normal';
-    if (['compact', 'normal', 'large', 'extra-large'].includes(rawSize)) return rawSize;
+    if (rawSize === 'extra-large') return 'large';
+    if (['compact', 'normal', 'large'].includes(rawSize)) return rawSize;
     return 'normal';
   };
 
