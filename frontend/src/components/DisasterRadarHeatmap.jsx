@@ -6083,32 +6083,81 @@ function DisasterRadarHeatmapInner({
         pinMarker.setZIndexOffset(100000);
       }
 
-      // Adaptive Bounds & Flip Logic: Ensures card NEVER gets cut off by the top border
+      // 4-Way Smart Placement & Viewport Clamping:
+      // Guarantees the tactical HUD card NEVER gets clipped by top/bottom/side edges
+      // or covered by the top-left province pill or bottom Legend/Hazards dock.
       const updateCardBounds = () => {
         if (!mapRef.current) return;
         const el = pinMarker.getElement();
         const inner = el?.querySelector('.exact-campaign-tactical-pin');
+        const cardEl = inner?.querySelector('.hud-expanded-view');
         if (!inner) return;
 
         const pt = mapRef.current.latLngToContainerPoint([lat, lng]);
         const size = mapRef.current.getSize();
 
-        // If beacon is within 225px of the top edge of map container, FLIP DOWN
-        if (pt.y < 225) {
-          inner.classList.add('card-flip-down');
-        } else {
-          inner.classList.remove('card-flip-down');
-        }
+        const cardW = (cardEl && cardEl.offsetWidth > 0) ? cardEl.offsetWidth : 288;
+        const cardH = (cardEl && cardEl.offsetHeight > 0) ? cardEl.offsetHeight : (firstPinPhoto ? 348 : 244);
 
-        // Horizontal boundary checks: card width is ~264px (132px each side)
-        if (pt.x < 140) {
-          inner.classList.add('card-align-left');
-          inner.classList.remove('card-align-right');
-        } else if (pt.x > size.x - 140) {
-          inner.classList.add('card-align-right');
-          inner.classList.remove('card-align-left');
+        const EDGE_PAD = 12;
+        const BOTTOM_DOCK_PAD = 74; // Keep clear of floating Legend / Hazards / Terrain dock
+        const TOP_PILL_CLEAR_Y = 58; // Keep clear of top-left province pill when overlapping left zone
+        const TOP_PILL_CLEAR_X = 275;
+
+        // Reset placement classes & CSS offsets before computing
+        inner.classList.remove('card-flip-down', 'card-place-right', 'card-place-left', 'card-align-left', 'card-align-right');
+        inner.style.removeProperty('--hud-shift-x');
+        inner.style.removeProperty('--hud-shift-y');
+        inner.style.removeProperty('--hud-caret-y');
+
+        const calcHorizontalShift = () => {
+          const idealLeft = pt.x - cardW / 2;
+          const minLeft = EDGE_PAD;
+          const maxLeft = Math.max(EDGE_PAD, size.x - EDGE_PAD - cardW);
+          const clampedLeft = Math.min(Math.max(idealLeft, minLeft), maxLeft);
+          return { clampedLeft, shiftX: Math.round(clampedLeft - idealLeft) };
+        };
+
+        const { clampedLeft, shiftX } = calcHorizontalShift();
+        const overlapsTopLeftPill = clampedLeft < TOP_PILL_CLEAR_X;
+        const topSafeY = overlapsTopLeftPill ? TOP_PILL_CLEAR_Y : EDGE_PAD;
+        const bottomSafeY = size.y - BOTTOM_DOCK_PAD;
+
+        const spaceAbove = (pt.y - 58) - topSafeY;
+        const spaceBelow = bottomSafeY - (pt.y + 8);
+
+        if (spaceAbove >= cardH) {
+          // Fits cleanly ABOVE the beacon
+          inner.style.setProperty('--hud-shift-x', `${shiftX}px`);
+        } else if (spaceBelow >= cardH) {
+          // Fits cleanly BELOW the beacon
+          inner.classList.add('card-flip-down');
+          inner.style.setProperty('--hud-shift-x', `${shiftX}px`);
         } else {
-          inner.classList.remove('card-align-left', 'card-align-right');
+          // Middle of viewport: place BESIDE the beacon (right or left) and clamp vertically
+          const spaceRight = size.x - EDGE_PAD - (pt.x + 26);
+          const spaceLeft = (pt.x - 26) - EDGE_PAD;
+          const placeRight = spaceRight >= cardW || spaceRight >= spaceLeft;
+
+          if (placeRight) {
+            inner.classList.add('card-place-right');
+          } else {
+            inner.classList.add('card-place-left');
+          }
+
+          const cardLeft = placeRight ? (pt.x + 26) : (pt.x - 26 - cardW);
+          const sideTopSafe = cardLeft < TOP_PILL_CLEAR_X ? TOP_PILL_CLEAR_Y : EDGE_PAD;
+          const sideMaxTop = Math.max(sideTopSafe, bottomSafeY - cardH);
+
+          // Anchor point inside .exact-campaign-tactical-pin is top: 18px => viewport y = pt.y - 34 (pin head center)
+          const anchorViewportY = pt.y - 34;
+          const idealTop = anchorViewportY - cardH / 2;
+          const clampedTop = Math.min(Math.max(idealTop, sideTopSafe), sideMaxTop);
+          const shiftY = Math.round(clampedTop - anchorViewportY);
+          const caretY = Math.min(Math.max(Math.round(anchorViewportY - clampedTop), 18), Math.max(18, cardH - 18));
+
+          inner.style.setProperty('--hud-shift-y', `${shiftY}px`);
+          inner.style.setProperty('--hud-caret-y', `${caretY}px`);
         }
       };
 
@@ -6140,12 +6189,13 @@ function DisasterRadarHeatmapInner({
           }
         });
 
-        updateCardBounds();
         pinMarker.setZIndexOffset(100000);
         const el = pinMarker.getElement();
         if (el) el.classList.add('is-marker-hovered');
         const inner = el?.querySelector('.exact-campaign-tactical-pin');
         if (inner) inner.classList.add('is-card-hovered');
+        // Compute exact bounds AFTER card becomes display:flex so offsetHeight is accurate
+        updateCardBounds();
       });
 
       // Mouseout: hide card and restore normal z-index unless moving within this exact pin or pinned open
@@ -6192,12 +6242,12 @@ function DisasterRadarHeatmapInner({
       updatePinIsolationStyles(selectedBeaconRef.current);
     }
 
-    // Re-check positioning of any pinned card when the map moves or zooms
+    // Re-check positioning of any pinned or hovered card when the map moves or zooms
     const handleMoveForPinnedCards = () => {
       pinsGroup.eachLayer(m => {
         if (typeof m._updateCardBounds === 'function') {
           const el = m.getElement();
-          if (el && el.querySelector('.exact-campaign-tactical-pin.is-card-pinned')) {
+          if (el && el.querySelector('.exact-campaign-tactical-pin.is-card-pinned, .exact-campaign-tactical-pin.is-card-hovered')) {
             m._updateCardBounds();
           }
         }
@@ -6222,10 +6272,12 @@ function DisasterRadarHeatmapInner({
 
     const map = mapRef.current;
     map.on('move', handleMoveForPinnedCards);
+    map.on('zoomend', handleMoveForPinnedCards);
     map.on('mousemove', handleMapMouseMove);
 
     return () => {
       map.off('move', handleMoveForPinnedCards);
+      map.off('zoomend', handleMoveForPinnedCards);
       map.off('mousemove', handleMapMouseMove);
     };
   }, [focusedProvince, activeCampaigns, showCampaigns]);
