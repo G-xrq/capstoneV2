@@ -96,14 +96,25 @@ export default function SmartQrUploadModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            className="sqm-close-btn"
-            onClick={() => !isCropping && onClose()}
-            aria-label="Close modal"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
-          </button>
+          <div className="bbdrts-modal-head-actions">
+            <button
+              type="button"
+              className="bbdrts-kbd-btn"
+              onClick={() => !isCropping && onClose()}
+              title="Press Esc to close"
+            >
+              ESC
+            </button>
+            <button
+              type="button"
+              className="sqm-close-btn"
+              onClick={() => !isCropping && onClose()}
+              aria-label="Close modal"
+              title="Close (Esc)"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
+            </button>
+          </div>
         </div>
 
         {/* Hidden Shared File Input */}

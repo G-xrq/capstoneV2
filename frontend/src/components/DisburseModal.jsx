@@ -165,6 +165,23 @@ export default function DisburseModal({ camp, isOpen, onClose, onDisbursed }) {
     wasOpenRef.current = Boolean(isOpen);
   }, [isOpen, campId, camp, availablePhp]);
 
+  // Close on Escape (respecting nested face-blur / proof preview overlays)
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e) => {
+      if (e.key !== 'Escape') return;
+      if (faceBlurTargetId) return; // FaceBlurEditorModal handles its own Escape
+      e.preventDefault();
+      if (previewProofId) {
+        setPreviewProofId(null);
+      } else if (!submitting) {
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, previewProofId, faceBlurTargetId, submitting, onClose]);
+
   if (!isOpen || !camp) return null;
 
   // Calculate sum of itemized procurement
@@ -613,15 +630,25 @@ export default function DisburseModal({ camp, isOpen, onClose, onDisbursed }) {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            className="bbdrts-disb-close-btn"
-            onClick={onClose}
-            aria-label="Close dialog"
-            title="Close (Esc)"
-          >
-            <span className="material-symbols-outlined">close</span>
-          </button>
+          <div className="bbdrts-modal-head-actions">
+            <button
+              type="button"
+              className="bbdrts-kbd-btn"
+              onClick={onClose}
+              title="Press Esc to close"
+            >
+              ESC
+            </button>
+            <button
+              type="button"
+              className="bbdrts-disb-close-btn"
+              onClick={onClose}
+              aria-label="Close dialog"
+              title="Close (Esc)"
+            >
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
         </div>
 
         {/* ── 2. Financial Escrow Summary Strip ── */}

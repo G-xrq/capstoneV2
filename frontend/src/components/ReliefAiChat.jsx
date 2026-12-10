@@ -636,6 +636,33 @@ export default function ReliefAiChat({
     }
   }, [messages, isLoading, isOpen]);
 
+  // Keyboard shortcuts: Alt+A toggles ReliefAI drawer, Escape closes it
+  useEffect(() => {
+    const handleToggle = () => {
+      setIsOpen((prev) => {
+        const next = !prev;
+        if (next) {
+          setTimeout(() => textareaRef.current?.focus(), 60);
+        }
+        return next;
+      });
+    };
+    window.addEventListener('bbdrts_toggle_relief_ai', handleToggle);
+    return () => window.removeEventListener('bbdrts_toggle_relief_ai', handleToggle);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen]);
+
   // Lock background page scroll while full-screen mobile chatbox is open
   useEffect(() => {
     if (!isOpen || typeof window === 'undefined') return;
@@ -854,6 +881,7 @@ export default function ReliefAiChat({
           className="bbdrts-copilot-trigger-btn"
           onClick={() => setIsOpen(true)}
           aria-label="Open ReliefAI Assistant"
+          title="Open ReliefAI Assistant (Alt+A)"
         >
           <div className="bbdrts-copilot-trigger-icon-wrap">
             <BbdrtsLogo size={22} />
@@ -918,9 +946,18 @@ export default function ReliefAiChat({
                 </span>
               </button>
               <button
+                type="button"
+                className="bbdrts-kbd-btn"
+                onClick={() => setIsOpen(false)}
+                title="Press Esc to close"
+                style={{ marginLeft: '2px' }}
+              >
+                ESC
+              </button>
+              <button
                 className="bbdrts-copilot-icon-btn close-btn"
                 onClick={() => setIsOpen(false)}
-                title="Close ReliefAI"
+                title="Close ReliefAI (Esc)"
                 aria-label="Close ReliefAI"
               >
                 <span className="material-symbols-outlined">close</span>

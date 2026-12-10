@@ -4,6 +4,7 @@ import { ethers } from 'ethers';
 import { isLocalhost, API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import { useMobileSidebarSwipe } from '../hooks/useMobileSidebarSwipe';
+import { getSearchShortcutLabel } from '../utils/keyboardShortcuts';
 import { blurFacesInImage, preloadFaceDetector } from '../utils/facePrivacyBlur';
 import FaceBlurEditorModal from '../components/FaceBlurEditorModal';
 import LiveCounter from '../components/LiveCounter';
@@ -3631,6 +3632,7 @@ export default function OrganizationView({
                         if (e.key === 'Escape') e.target.blur();
                       }}
                       className="filter-search-input-ref"
+                      data-shortcut-search="true"
                     />
                     {searchQueryAll && (
                       <button
@@ -3642,7 +3644,7 @@ export default function OrganizationView({
                         <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
                       </button>
                     )}
-                    <kbd className="filter-search-shortcut-badge" title="Press Ctrl+K or ⌘K to focus search">⌘ K</kbd>
+                    <kbd className="filter-search-shortcut-badge" title="Press Ctrl+K or / to focus search">{getSearchShortcutLabel()}</kbd>
                   </div>
 
                   {/* Sort Filter */}
@@ -3952,6 +3954,7 @@ export default function OrganizationView({
                         if (e.key === 'Escape') e.target.blur();
                       }}
                       className="filter-search-input-ref"
+                      data-shortcut-search="true"
                     />
                     {searchQueryMy && (
                       <button
@@ -3963,7 +3966,7 @@ export default function OrganizationView({
                         <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
                       </button>
                     )}
-                    <kbd className="filter-search-shortcut-badge" title="Press Ctrl+K or ⌘K to focus search">⌘ K</kbd>
+                    <kbd className="filter-search-shortcut-badge" title="Press Ctrl+K or / to focus search">{getSearchShortcutLabel()}</kbd>
                   </div>
 
                   {/* Sort Filter */}

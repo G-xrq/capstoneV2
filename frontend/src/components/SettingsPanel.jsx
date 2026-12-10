@@ -794,11 +794,34 @@ export default function SettingsPanel({
     if (isAnyModalOpen) {
       const prevOverflow = document.documentElement.style.overflow;
       document.documentElement.style.overflow = 'hidden';
+
+      const handleModalEsc = (e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        if (previewQrModal) {
+          setPreviewQrModal(null);
+        } else if (showDeleteAccountModal && !deleteSubmitting) {
+          setShowDeleteAccountModal(false);
+        } else if (showEmailChangeModal && !emailChangeSubmitting) {
+          setShowEmailChangeModal(false);
+        } else if (showRegenCodesModal && !regenSubmitting) {
+          setShowRegenCodesModal(false);
+        } else if (showPasswordTfaModal && !savingPassword) {
+          setShowPasswordTfaModal(false);
+        } else if (showTfaDisableModal && !tfaSubmitting) {
+          setShowTfaDisableModal(false);
+        } else if (showTfaSetupModal && !tfaSubmitting) {
+          setShowTfaSetupModal(false);
+        }
+      };
+      window.addEventListener('keydown', handleModalEsc);
+
       return () => {
         document.documentElement.style.overflow = prevOverflow;
+        window.removeEventListener('keydown', handleModalEsc);
       };
     }
-  }, [showTfaSetupModal, showTfaDisableModal, showRegenCodesModal, showPasswordTfaModal, showEmailChangeModal, showDeleteAccountModal, showAddQrModal, previewQrModal]);
+  }, [showTfaSetupModal, showTfaDisableModal, showRegenCodesModal, showPasswordTfaModal, showEmailChangeModal, showDeleteAccountModal, showAddQrModal, previewQrModal, tfaSubmitting, regenSubmitting, savingPassword, emailChangeSubmitting, deleteSubmitting]);
 
   const loadSystemHealth = async () => {
     setHealthLoading(true);
@@ -2779,13 +2802,24 @@ export default function SettingsPanel({
                   {previewQrModal.payment_method} Verified Receiving Channel
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewQrModal(null)}
-                style={{ background: 'transparent', border: 'none', color: '#888888', cursor: 'pointer', fontSize: '24px' }}
-              >
-                ×
-              </button>
+              <div className="bbdrts-modal-head-actions">
+                <button
+                  type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={() => setPreviewQrModal(null)}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewQrModal(null)}
+                  style={{ background: 'transparent', border: 'none', color: '#888888', cursor: 'pointer', fontSize: '24px' }}
+                  title="Close (Esc)"
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
             <div style={{ background: '#ffffff', borderRadius: '10px', padding: '16px', display: 'inline-block', border: '1px solid #262626' }}>
@@ -4094,14 +4128,24 @@ export default function SettingsPanel({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                className="vs-modal-close"
-                onClick={() => setShowTfaSetupModal(false)}
-                title="Close"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
-              </button>
+              <div className="bbdrts-modal-head-actions">
+                <button
+                  type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={() => setShowTfaSetupModal(false)}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
+                  className="vs-modal-close"
+                  onClick={() => setShowTfaSetupModal(false)}
+                  title="Close (Esc)"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
+                </button>
+              </div>
             </div>
 
             {tfaWizardStep === 1 && (
@@ -4340,14 +4384,24 @@ export default function SettingsPanel({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                className="vs-modal-close"
-                onClick={() => setShowTfaDisableModal(false)}
-                title="Close"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
-              </button>
+              <div className="bbdrts-modal-head-actions">
+                <button
+                  type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={() => setShowTfaDisableModal(false)}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
+                  className="vs-modal-close"
+                  onClick={() => setShowTfaDisableModal(false)}
+                  title="Close (Esc)"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
+                </button>
+              </div>
             </div>
 
             {tfaDisableStep === 1 ? (
@@ -4538,14 +4592,24 @@ export default function SettingsPanel({
                   <p className="vs-modal-sub">Confirm your 6-digit code to save your new password</p>
                 </div>
               </div>
-              <button
-                type="button"
-                className="vs-modal-close"
-                onClick={() => setShowPasswordTfaModal(false)}
-                title="Close"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
-              </button>
+              <div className="bbdrts-modal-head-actions">
+                <button
+                  type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={() => setShowPasswordTfaModal(false)}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
+                  className="vs-modal-close"
+                  onClick={() => setShowPasswordTfaModal(false)}
+                  title="Close (Esc)"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleChangePassword} className="vs-modal-form">
@@ -4628,14 +4692,24 @@ export default function SettingsPanel({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                className="vs-modal-close"
-                onClick={() => setShowRegenCodesModal(false)}
-                title="Close"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
-              </button>
+              <div className="bbdrts-modal-head-actions">
+                <button
+                  type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={() => setShowRegenCodesModal(false)}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
+                  className="vs-modal-close"
+                  onClick={() => setShowRegenCodesModal(false)}
+                  title="Close (Esc)"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
+                </button>
+              </div>
             </div>
 
             {regenNewCodes.length > 0 ? (
@@ -4842,14 +4916,24 @@ export default function SettingsPanel({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                className="vs-modal-close"
-                onClick={() => setShowEmailChangeModal(false)}
-                title="Close"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
-              </button>
+              <div className="bbdrts-modal-head-actions">
+                <button
+                  type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={() => setShowEmailChangeModal(false)}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
+                  className="vs-modal-close"
+                  onClick={() => setShowEmailChangeModal(false)}
+                  title="Close (Esc)"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
+                </button>
+              </div>
             </div>
 
             {emailChangeSuccess ? (
@@ -5055,14 +5139,24 @@ export default function SettingsPanel({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                className="vs-modal-close"
-                onClick={() => setShowDeleteAccountModal(false)}
-                title="Close"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
-              </button>
+              <div className="bbdrts-modal-head-actions">
+                <button
+                  type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={() => setShowDeleteAccountModal(false)}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
+                  className="vs-modal-close"
+                  onClick={() => setShowDeleteAccountModal(false)}
+                  title="Close (Esc)"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
+                </button>
+              </div>
             </div>
 
             {deleteWizardStep === 1 ? (

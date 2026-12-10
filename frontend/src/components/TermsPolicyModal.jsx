@@ -124,12 +124,13 @@ export default function TermsPolicyModal({ isOpen, onClose, initialTab = 'agreem
               <VercelIcon name="feed" size={15} />
               <span>Print / Save PDF</span>
             </button>
-            <span className="vercel-legal-esc-kbd" title="Press ESC to close">ESC</span>
+            <button type="button" className="bbdrts-kbd-btn" onClick={onClose} title="Press Esc to close">ESC</button>
             <button
               type="button"
               className="vercel-legal-close-btn"
               onClick={onClose}
               aria-label="Close legal terms modal"
+              title="Close (Esc)"
             >
               <VercelIcon name="close" size={16} />
             </button>

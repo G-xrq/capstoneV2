@@ -214,14 +214,25 @@ export default function FileDisputeModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="fdm-close"
-            onClick={() => !submitting && onClose()}
-            aria-label="Close dispute dialog"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>close</span>
-          </button>
+          <div className="bbdrts-modal-head-actions">
+            <button
+              type="button"
+              className="bbdrts-kbd-btn"
+              onClick={() => !submitting && onClose()}
+              title="Press Esc to close"
+            >
+              ESC
+            </button>
+            <button
+              type="button"
+              className="fdm-close"
+              onClick={() => !submitting && onClose()}
+              aria-label="Close dispute dialog"
+              title="Close (Esc)"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>close</span>
+            </button>
+          </div>
         </div>
 
         {activeTicket ? (

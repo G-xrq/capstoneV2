@@ -21,6 +21,13 @@ import ReliefAiChat from './components/ReliefAiChat';
 import GlobalBroadcastBanner from './components/GlobalBroadcastBanner';
 import MaintenanceGuardModal from './components/MaintenanceGuardModal';
 import PersonalizationOnboarding from './components/PersonalizationOnboarding';
+import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
+import {
+  isEditableTarget,
+  hasOpenModalOverlay,
+  focusActiveSearchInput,
+  getNavigationChordsForRole
+} from './utils/keyboardShortcuts';
 import { useLivePresence } from './hooks/useLivePresence';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { useToast } from './context/ToastContext';
@@ -780,6 +787,133 @@ export default function App() {
       window.removeEventListener('bbdrts_sidebar_changed', handleSidebarChange);
     };
   }, [Boolean(dbUser)]);
+
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const [gChordActive, setGChordActive] = useState(false);
+  const gChordTimerRef = useRef(null);
+  const toggleThemeRef = useRef(null);
+  toggleThemeRef.current = toggleTheme;
+
+  // Global Keyboard Shortcuts Engine (?, Ctrl+K / /, Alt+N, Alt+A, Alt+T, G+<key> chords, Ctrl+Enter modal submit)
+  useEffect(() => {
+    const clearChord = () => {
+      if (gChordTimerRef.current) {
+        clearTimeout(gChordTimerRef.current);
+        gChordTimerRef.current = null;
+      }
+      setGChordActive(false);
+    };
+
+    const handleOpenShortcuts = () => setShowShortcutsModal(true);
+
+    const handleGlobalShortcuts = (e) => {
+      if (e.defaultPrevented) return;
+      const isMod = e.ctrlKey || e.metaKey;
+      const editable = isEditableTarget(e.target);
+
+      // 1. Ctrl+K / Cmd+K -> Focus active page search bar
+      if (isMod && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K' || e.code === 'KeyK')) {
+        if (focusActiveSearchInput()) {
+          e.preventDefault();
+          clearChord();
+        }
+        return;
+      }
+
+      // 2. Ctrl+Enter / Cmd+Enter -> Submit active modal form (even while typing inside inputs/textareas)
+      if (isMod && !e.altKey && e.key === 'Enter') {
+        const active = document.activeElement;
+        const modalForm =
+          active?.closest?.('.vs-modal-dialog form, .bbdrts-edit-profile-modal form, .cdm-card form, .ddm-card form, .fdm-card form, .bbdrts-disb-modal form') ||
+          document.querySelector('.vs-modal-dialog form, .bbdrts-edit-profile-modal form');
+        if (modalForm && typeof modalForm.requestSubmit === 'function') {
+          e.preventDefault();
+          modalForm.requestSubmit();
+        }
+        return;
+      }
+
+      // Remaining shortcuts pause when typing in an input/textarea/select
+      if (editable) return;
+
+      // 3. '?' (Shift + /) -> Toggle Keyboard Shortcuts guide
+      if (e.key === '?' && !isMod && !e.altKey) {
+        e.preventDefault();
+        clearChord();
+        setShowShortcutsModal((prev) => !prev);
+        return;
+      }
+
+      // 4. Alt+T -> Toggle Dark / Light Theme
+      if (e.altKey && !isMod && (e.key === 't' || e.key === 'T' || e.code === 'KeyT')) {
+        e.preventDefault();
+        clearChord();
+        toggleThemeRef.current?.();
+        return;
+      }
+
+      // 5. Logged-in global drawer toggles (Alt+N Notifications, Alt+A ReliefAI)
+      if (dbUser && e.altKey && !isMod) {
+        if (e.key === 'n' || e.key === 'N' || e.code === 'KeyN') {
+          e.preventDefault();
+          clearChord();
+          window.dispatchEvent(new CustomEvent('bbdrts_toggle_notifications'));
+          return;
+        }
+        if (e.key === 'a' || e.key === 'A' || e.code === 'KeyA') {
+          e.preventDefault();
+          clearChord();
+          window.dispatchEvent(new CustomEvent('bbdrts_toggle_relief_ai'));
+          return;
+        }
+      }
+
+      // Skip single-key shortcuts while a blocking modal is open
+      if (hasOpenModalOverlay()) {
+        clearChord();
+        return;
+      }
+
+      // 6. '/' -> Focus active page search bar
+      if (e.key === '/' && !isMod && !e.altKey && !e.shiftKey) {
+        if (focusActiveSearchInput()) {
+          e.preventDefault();
+          clearChord();
+        }
+        return;
+      }
+
+      // 7. G + <key> portal navigation chords (logged-in users)
+      if (dbUser && !isMod && !e.altKey && !e.shiftKey) {
+        const k = String(e.key || '').toLowerCase();
+        if (gChordTimerRef.current) {
+          const chords = getNavigationChordsForRole(dbUser.role);
+          const match = chords.find((c) => c.key === k);
+          clearChord();
+          if (match) {
+            e.preventDefault();
+            window.dispatchEvent(new CustomEvent('bbdrts_navigate_tab', { detail: { tab: match.tab } }));
+          }
+          return;
+        }
+        if (k === 'g') {
+          setGChordActive(true);
+          gChordTimerRef.current = setTimeout(() => {
+            gChordTimerRef.current = null;
+            setGChordActive(false);
+          }, 1100);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalShortcuts);
+    window.addEventListener('bbdrts_open_shortcuts_modal', handleOpenShortcuts);
+    return () => {
+      clearChord();
+      window.removeEventListener('keydown', handleGlobalShortcuts);
+      window.removeEventListener('bbdrts_open_shortcuts_modal', handleOpenShortcuts);
+    };
+  }, [dbUser]);
 
   /* ── 2. Actions ─────────────────────────────────────── */
 
@@ -1591,6 +1725,30 @@ export default function App() {
           onClose={() => setDeepLinkProofCamp(null)}
           theme={theme}
         />
+      )}
+
+      {/* ── Global Keyboard Shortcuts Cheatsheet Modal (?) ── */}
+      <KeyboardShortcutsModal
+        isOpen={showShortcutsModal}
+        onClose={() => setShowShortcutsModal(false)}
+        userRole={dbUser?.role || 'donor'}
+        isLoggedIn={Boolean(dbUser)}
+      />
+
+      {/* ── Floating G-Chord Navigation Indicator ── */}
+      {gChordActive && dbUser && createPortal(
+        <div className="bbdrts-chord-toast" role="status" aria-live="polite">
+          <span className="bbdrts-chord-toast-dot" />
+          <kbd className="bbdrts-kbd">G</kbd>
+          <span>Go to:</span>
+          {getNavigationChordsForRole(dbUser.role).slice(0, 5).map((item) => (
+            <span key={item.key} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', opacity: 0.85 }}>
+              <kbd className="bbdrts-kbd">{item.key.toUpperCase()}</kbd>
+              <span style={{ fontSize: '11px' }}>{item.label.split(' ')[0]}</span>
+            </span>
+          ))}
+        </div>,
+        document.body
       )}
 
       {/* ── Modern Institutional 4-Column Mega Footer ── */}

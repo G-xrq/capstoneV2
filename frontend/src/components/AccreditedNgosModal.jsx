@@ -152,14 +152,25 @@ export default function AccreditedNgosModal({ isOpen, onClose, onSelectNgo, them
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            className="bbdrts-ngo-dir-close"
-            onClick={onClose}
-            aria-label="Close directory"
-          >
-            <span className="material-symbols-outlined">close</span>
-          </button>
+          <div className="bbdrts-modal-head-actions">
+            <button
+              type="button"
+              className="bbdrts-kbd-btn"
+              onClick={onClose}
+              title="Press Esc to close"
+            >
+              ESC
+            </button>
+            <button
+              type="button"
+              className="bbdrts-ngo-dir-close"
+              onClick={onClose}
+              aria-label="Close directory"
+              title="Close (Esc)"
+            >
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
         </div>
 
         {/* Summary Strip + Search & Sort Controls */}

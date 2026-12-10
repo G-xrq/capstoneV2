@@ -552,14 +552,25 @@ export default function EditCampaignModal({ camp, isOpen, onClose, onSaved }) {
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            className="bbdrts-edit-close-btn"
-            onClick={onClose}
-            aria-label="Close dialog"
-          >
-            <span className="material-symbols-outlined">close</span>
-          </button>
+          <div className="bbdrts-modal-head-actions">
+            <button
+              type="button"
+              className="bbdrts-kbd-btn"
+              onClick={onClose}
+              title="Press Esc to close"
+            >
+              ESC
+            </button>
+            <button
+              type="button"
+              className="bbdrts-edit-close-btn"
+              onClick={onClose}
+              aria-label="Close dialog"
+              title="Close (Esc)"
+            >
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
         </div>
 
         {/* ── 2. EVM Cryptographic Lock Strip ── */}

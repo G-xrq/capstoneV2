@@ -210,16 +210,27 @@ export default function DeclareDirectDepositModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="ddm-close-btn"
-            disabled={submitting}
-            onClick={() => onClose?.()}
-            aria-label="Close modal"
-            title="Close (Esc)"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-          </button>
+          <div className="bbdrts-modal-head-actions">
+            <button
+              type="button"
+              className="bbdrts-kbd-btn"
+              disabled={submitting}
+              onClick={() => onClose?.()}
+              title="Press Esc to close"
+            >
+              ESC
+            </button>
+            <button
+              type="button"
+              className="ddm-close-btn"
+              disabled={submitting}
+              onClick={() => onClose?.()}
+              aria-label="Close modal"
+              title="Close (Esc)"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+            </button>
+          </div>
         </div>
 
         {/* Form */}

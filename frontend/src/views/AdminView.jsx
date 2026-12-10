@@ -4,6 +4,7 @@ import { ethers } from 'ethers';
 import { isLocalhost, API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import { useMobileSidebarSwipe } from '../hooks/useMobileSidebarSwipe';
+import { getSearchShortcutLabel } from '../utils/keyboardShortcuts';
 import LiveCounter from '../components/LiveCounter';
 import CampaignCard, { shortAddr, formatCampaignTitle, formatEthAmt, getCampaignCategoryInfo } from '../components/CampaignCard';
 import { ROLES, MAX_ORGANIZATIONS } from '../roleConfig';
@@ -2467,8 +2468,12 @@ export default function AdminView({
                         placeholder="Search user, email, description, target..."
                         value={auditSearchQuery}
                         onChange={(e) => setAuditSearchQuery(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') loadAuditLogs(1); }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') loadAuditLogs(1);
+                          if (e.key === 'Escape') e.target.blur();
+                        }}
                         className="filter-search-input-ref"
+                        data-shortcut-search="true"
                       />
                       {auditSearchQuery && (
                         <button
@@ -2480,7 +2485,7 @@ export default function AdminView({
                           <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
                         </button>
                       )}
-                      <kbd className="filter-search-shortcut-badge">⌘ K</kbd>
+                      <kbd className="filter-search-shortcut-badge" title="Press Ctrl+K or / to focus search">{getSearchShortcutLabel()}</kbd>
                     </div>
 
                     <button
@@ -3580,7 +3585,9 @@ export default function AdminView({
                         placeholder="Search donor, campaign, reference, hash..."
                         value={ledgerSearchQuery}
                         onChange={(e) => setLedgerSearchQuery(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Escape') e.target.blur(); }}
                         className="filter-search-input-ref"
+                        data-shortcut-search="true"
                       />
                       {ledgerSearchQuery && (
                         <button
@@ -3592,7 +3599,7 @@ export default function AdminView({
                           <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
                         </button>
                       )}
-                      <kbd className="filter-search-shortcut-badge">⌘ K</kbd>
+                      <kbd className="filter-search-shortcut-badge" title="Press Ctrl+K or / to focus search">{getSearchShortcutLabel()}</kbd>
                     </div>
 
                     <button
@@ -3900,7 +3907,9 @@ export default function AdminView({
                         placeholder="Search campaign, operating NGO, impact category..."
                         value={disbursementSearch}
                         onChange={(e) => setDisbursementSearch(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Escape') e.target.blur(); }}
                         className="filter-search-input-ref"
+                        data-shortcut-search="true"
                       />
                       {disbursementSearch && (
                         <button
@@ -3912,7 +3921,7 @@ export default function AdminView({
                           <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
                         </button>
                       )}
-                      <kbd className="filter-search-shortcut-badge">⌘ K</kbd>
+                      <kbd className="filter-search-shortcut-badge" title="Press Ctrl+K or / to focus search">{getSearchShortcutLabel()}</kbd>
                     </div>
 
                     <button
@@ -4224,7 +4233,9 @@ export default function AdminView({
                         placeholder="Search title, location, or NGO..."
                         value={searchQueryCampaigns}
                         onChange={(e) => setSearchQueryCampaigns(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Escape') e.target.blur(); }}
                         className="filter-search-input-ref"
+                        data-shortcut-search="true"
                       />
                       {searchQueryCampaigns && (
                         <button
@@ -4236,7 +4247,7 @@ export default function AdminView({
                           <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
                         </button>
                       )}
-                      <kbd className="filter-search-shortcut-badge">⌘ K</kbd>
+                      <kbd className="filter-search-shortcut-badge" title="Press Ctrl+K or / to focus search">{getSearchShortcutLabel()}</kbd>
                     </div>
 
                     {/* Sort Custom Dropdown Popover */}
@@ -4569,7 +4580,9 @@ export default function AdminView({
                         placeholder="Search by Org Name, SEC Registration No, or Email..."
                         value={searchQueryOrgs}
                         onChange={(e) => setSearchQueryOrgs(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Escape') e.target.blur(); }}
                         className="filter-search-input-ref"
+                        data-shortcut-search="true"
                       />
                       {searchQueryOrgs && (
                         <button
@@ -4581,7 +4594,7 @@ export default function AdminView({
                           <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
                         </button>
                       )}
-                      <kbd className="filter-search-shortcut-badge">⌘ K</kbd>
+                      <kbd className="filter-search-shortcut-badge" title="Press Ctrl+K or / to focus search">{getSearchShortcutLabel()}</kbd>
                     </div>
 
                     <button

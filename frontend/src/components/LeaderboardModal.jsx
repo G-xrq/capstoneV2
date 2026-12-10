@@ -367,9 +367,14 @@ export default function LeaderboardModal({
             </div>
           </div>
 
-          <button type="button" className="lbv-close-btn" onClick={onClose} title="Close (Esc)" aria-label="Close">
-            <span className="material-symbols-outlined">close</span>
-          </button>
+          <div className="bbdrts-modal-head-actions">
+            <button type="button" className="bbdrts-kbd-btn" onClick={onClose} title="Press Esc to close">
+              ESC
+            </button>
+            <button type="button" className="lbv-close-btn" onClick={onClose} title="Close (Esc)" aria-label="Close">
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
         </div>
 
         {/* ── COMPACT 4-COLUMN HAIRLINE TELEMETRY STRIP ── */}

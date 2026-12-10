@@ -233,15 +233,25 @@ export default function ConfirmDonationModal({
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="cdm-close-btn"
-                onClick={onClose}
-                title="Close"
-                aria-label="Close modal"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-              </button>
+              <div className="bbdrts-modal-head-actions">
+                <button
+                  type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={onClose}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
+                  className="cdm-close-btn"
+                  onClick={onClose}
+                  title="Close (Esc)"
+                  aria-label="Close modal"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                </button>
+              </div>
             </div>
 
             {/* Body */}

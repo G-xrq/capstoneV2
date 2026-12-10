@@ -336,6 +336,35 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
     return () => window.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen, selectedNotif]);
 
+  // Keyboard shortcuts: Escape closes detail modal / dropdown; Alt+N toggles inbox
+  useEffect(() => {
+    const handleToggleNotif = () => {
+      setIsOpen((prev) => !prev);
+      setActiveMenuId(null);
+    };
+    window.addEventListener('bbdrts_toggle_notifications', handleToggleNotif);
+    return () => window.removeEventListener('bbdrts_toggle_notifications', handleToggleNotif);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen && !selectedNotif) return;
+    const handleEsc = (e) => {
+      if (e.key !== 'Escape') return;
+      if (selectedNotif) {
+        e.preventDefault();
+        setSelectedNotif(null);
+      } else if (activeMenuId) {
+        e.preventDefault();
+        setActiveMenuId(null);
+      } else if (isOpen) {
+        e.preventDefault();
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, selectedNotif, activeMenuId]);
+
   // Mark all notifications as read for current user
   const handleMarkAllAsRead = async () => {
     const token = localStorage.getItem('bbdrts_token');
@@ -722,7 +751,7 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
           setIsOpen(prev => !prev);
           setActiveMenuId(null);
         }}
-        title="Protocol Notifications & Alerts"
+        title="Protocol Notifications & Alerts (Alt+N)"
         aria-label="Notifications"
       >
         <span className="material-symbols-outlined bbdrts-notif-icon">notifications</span>
@@ -1100,14 +1129,25 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
                 )}
               </div>
 
-              <button
-                type="button"
-                className="bbdrts-notif-card-close-btn"
-                onClick={() => setSelectedNotif(null)}
-                aria-label="Close"
-              >
-                <span className="material-symbols-outlined">close</span>
-              </button>
+              <div className="bbdrts-modal-head-actions">
+                <button
+                  type="button"
+                  className="bbdrts-kbd-btn"
+                  onClick={() => setSelectedNotif(null)}
+                  title="Press Esc to close"
+                >
+                  ESC
+                </button>
+                <button
+                  type="button"
+                  className="bbdrts-notif-card-close-btn"
+                  onClick={() => setSelectedNotif(null)}
+                  aria-label="Close"
+                  title="Close (Esc)"
+                >
+                  <span className="material-symbols-outlined">close</span>
+                </button>
+              </div>
             </div>
 
             {/* Modal Body */}

@@ -1,0 +1,329 @@
+/* Keyboard Shortcuts Cheatsheet Modal (Vercel / Geist Theme Parity) */
+
+.kb-shortcuts-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--modal-backdrop-bg, rgba(0, 0, 0, 0.72));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: kbShortcutsFadeIn 0.16s ease-out;
+}
+
+@keyframes kbShortcutsFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.kb-shortcuts-modal {
+  width: 100%;
+  max-width: 620px;
+  max-height: min(82vh, 680px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: #0a0a0a;
+  border: 1px solid #262626;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  color: #ededed;
+}
+
+[data-theme="light"] .kb-shortcuts-modal {
+  background: #ffffff;
+  border-color: #e4e4e7;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18);
+  color: #09090b;
+}
+
+.kb-shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid #1f1f1f;
+}
+
+[data-theme="light"] .kb-shortcuts-head {
+  border-bottom-color: #f1f5f9;
+}
+
+.kb-shortcuts-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kb-shortcuts-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--ui-accent-rgb, 16, 185, 129), 0.12);
+  border: 1px solid rgba(var(--ui-accent-rgb, 16, 185, 129), 0.25);
+  color: var(--ui-accent, #10b981);
+  flex-shrink: 0;
+}
+
+.kb-shortcuts-icon .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.kb-shortcuts-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #fafafa;
+}
+
+[data-theme="light"] .kb-shortcuts-title {
+  color: #09090b;
+}
+
+.kb-shortcuts-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #888888;
+}
+
+[data-theme="light"] .kb-shortcuts-sub {
+  color: #71717a;
+}
+
+.kb-shortcuts-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #888888;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.kb-shortcuts-close:hover {
+  background: #1a1a1a;
+  border-color: #2e2e2e;
+  color: #fafafa;
+}
+
+[data-theme="light"] .kb-shortcuts-close:hover {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
+  color: #09090b;
+}
+
+.kb-shortcuts-close .material-symbols-outlined {
+  font-size: 17px;
+}
+
+.kb-shortcuts-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid #1a1a1a;
+  background: #0d0d0d;
+}
+
+[data-theme="light"] .kb-shortcuts-search-wrap {
+  background: #fafafa;
+  border-bottom-color: #f1f5f9;
+}
+
+.kb-shortcuts-search-icon {
+  position: absolute;
+  left: 31px;
+  font-size: 16px;
+  color: #666666;
+  pointer-events: none;
+}
+
+.kb-shortcuts-search {
+  width: 100%;
+  height: 36px;
+  padding: 0 34px 0 34px;
+  border-radius: 8px;
+  border: 1px solid #262626;
+  background: #0a0a0a;
+  color: #ededed;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.kb-shortcuts-search:focus {
+  border-color: var(--ui-accent, #10b981);
+}
+
+[data-theme="light"] .kb-shortcuts-search {
+  background: #ffffff;
+  border-color: #e4e4e7;
+  color: #09090b;
+}
+
+.kb-shortcuts-clear {
+  position: absolute;
+  right: 28px;
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  color: #777777;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.kb-shortcuts-clear:hover {
+  color: #fafafa;
+  background: #1f1f1f;
+}
+
+[data-theme="light"] .kb-shortcuts-clear:hover {
+  color: #09090b;
+  background: #e4e4e7;
+}
+
+.kb-shortcuts-clear .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.kb-shortcuts-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.kb-shortcuts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kb-shortcuts-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #888888;
+}
+
+.kb-shortcuts-sec-title .material-symbols-outlined {
+  font-size: 14px;
+  color: var(--ui-accent, #10b981);
+}
+
+.kb-shortcuts-list {
+  border: 1px solid #1f1f1f;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0d0d0d;
+}
+
+[data-theme="light"] .kb-shortcuts-list {
+  border-color: #e4e4e7;
+  background: #fafafa;
+}
+
+.kb-shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid #181818;
+  font-size: 13px;
+}
+
+.kb-shortcuts-row:last-child {
+  border-bottom: none;
+}
+
+[data-theme="light"] .kb-shortcuts-row {
+  border-bottom-color: #efefef;
+}
+
+.kb-shortcuts-label {
+  color: #d4d4d8;
+}
+
+[data-theme="light"] .kb-shortcuts-label {
+  color: #27272a;
+}
+
+.kb-shortcuts-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.kb-shortcuts-sep {
+  font-size: 10px;
+  color: #666666;
+  font-weight: 500;
+}
+
+.kb-shortcuts-empty {
+  text-align: center;
+  padding: 28px 16px;
+  font-size: 13px;
+  color: #777777;
+}
+
+.kb-shortcuts-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid #1f1f1f;
+  background: #080808;
+  font-size: 11.5px;
+  color: #777777;
+}
+
+[data-theme="light"] .kb-shortcuts-foot {
+  background: #fafafa;
+  border-top-color: #f1f5f9;
+  color: #71717a;
+}
+
+.kb-shortcuts-foot-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .kb-shortcuts-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

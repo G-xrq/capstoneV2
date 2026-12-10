@@ -2153,8 +2153,8 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
             </p>
           </div>
           <div className="epm2-header-right">
-            <span className="epm2-kbd" title="Press ESC to close">ESC</span>
-            <button type="button" className="epm2-close-btn" onClick={handleAttemptClose} aria-label="Close">
+            <button type="button" className="bbdrts-kbd-btn" onClick={handleAttemptClose} title="Press Esc to close">ESC</button>
+            <button type="button" className="epm2-close-btn" onClick={handleAttemptClose} aria-label="Close" title="Close (Esc)">
               <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>close</span>
             </button>
           </div>

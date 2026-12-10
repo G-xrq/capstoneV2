@@ -23,6 +23,7 @@ import GuidedTour from '../components/GuidedTour';
 import PageGuideButton from '../components/PageGuideButton';
 import SidebarToggleIcon from '../components/SidebarToggleIcon';
 import { useMobileSidebarSwipe } from '../hooks/useMobileSidebarSwipe';
+import { getSearchShortcutLabel } from '../utils/keyboardShortcuts';
 import DisbursementProofModal from '../components/DisbursementProofModal';
 import FileDisputeModal from '../components/FileDisputeModal';
 import FilterableExportModal from '../components/FilterableExportModal';
@@ -1778,6 +1779,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                         }
                       }}
                       className="ec-search-input"
+                      data-shortcut-search="true"
                     />
                     {searchQuery && (
                       <button
@@ -1790,7 +1792,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                         <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>close</span>
                       </button>
                     )}
-                    <kbd className="ec-search-kbd" title="Press Ctrl+K or ⌘K to focus search">⌘K</kbd>
+                    <kbd className="ec-search-kbd" title="Press Ctrl+K or / to focus search">{getSearchShortcutLabel()}</kbd>
                   </div>
 
                   {/* Layout & Sync Utilities */}

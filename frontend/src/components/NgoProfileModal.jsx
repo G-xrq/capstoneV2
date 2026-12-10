@@ -425,12 +425,13 @@ export default function NgoProfileModal({ orgId, orgData, onClose, onSelectCampa
           </div>
 
           <div className="ngp-topbar-right">
-            <span className="ngp-esc">ESC</span>
+            <button type="button" className="bbdrts-kbd-btn" onClick={onClose} title="Press Esc to close">ESC</button>
             <button
               type="button"
               className="ngp-close-btn"
               onClick={onClose}
               aria-label="Close organization profile"
+              title="Close (Esc)"
             >
               <span className="material-symbols-outlined">close</span>
             </button>

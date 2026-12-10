@@ -100,14 +100,25 @@ export default function OfficialAuditVoucherModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="avm-close-btn"
-            onClick={onClose}
-            aria-label="Close Official Audit Voucher"
-          >
-            <span className="material-symbols-outlined">close</span>
-          </button>
+          <div className="bbdrts-modal-head-actions">
+            <button
+              type="button"
+              className="bbdrts-kbd-btn"
+              onClick={onClose}
+              title="Press Esc to close"
+            >
+              ESC
+            </button>
+            <button
+              type="button"
+              className="avm-close-btn"
+              onClick={onClose}
+              aria-label="Close Official Audit Voucher"
+              title="Close (Esc)"
+            >
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
         </div>
 
         {/* ── 2. Amount & Verification Hero Surface ── */}

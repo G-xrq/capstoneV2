@@ -409,9 +409,19 @@ export default function FilterableExportModal({
               <div className="fem-sub">{subtitle}</div>
             </div>
           </div>
-          <button type="button" className="fem-close" onClick={onClose} aria-label="Close export modal">
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-          </button>
+          <div className="bbdrts-modal-head-actions">
+            <button
+              type="button"
+              className="bbdrts-kbd-btn"
+              onClick={onClose}
+              title="Press Esc to close"
+            >
+              ESC
+            </button>
+            <button type="button" className="fem-close" onClick={onClose} aria-label="Close export modal" title="Close (Esc)">
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+            </button>
+          </div>
         </div>
 
         {/* Filter Controls */}

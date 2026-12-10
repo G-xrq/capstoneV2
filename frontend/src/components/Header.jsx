@@ -573,7 +573,7 @@ export default function Header({
                 type="button"
                 className="bbdrts-icon-btn"
                 onClick={toggleTheme}
-                title={`Switch Theme (Current: ${theme === 'light' ? 'Light' : 'Dark'})`}
+                title={`Switch Theme (Alt+T · Current: ${theme === 'light' ? 'Light' : 'Dark'})`}
                 aria-label="Toggle Theme"
               >
                 <span className={`material-symbols-outlined bbdrts-theme-icon ${theme === 'dark' ? 'is-dark' : 'is-light'}`} style={{ fontSize: '18px' }}>
@@ -763,6 +763,23 @@ export default function Header({
                       <a href={`https://sepolia.etherscan.io/address/${contractAddress}`} target="_blank" rel="noopener noreferrer" className="bbdrts-dropdown-link">
                         <span className="material-symbols-outlined bbdrts-dropdown-item-icon">receipt_long</span>
                         <span>{isSimplified ? wt.publicProof : wt.headerSepoliaEtherscan} ↗</span>
+                      </a>
+
+                      <a
+                        href="#"
+                        className="bbdrts-dropdown-link"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setIsProfileOpen(false);
+                          window.dispatchEvent(new CustomEvent('bbdrts_open_shortcuts_modal'));
+                        }}
+                        style={{ justifyContent: 'space-between' }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                          <span className="material-symbols-outlined bbdrts-dropdown-item-icon">keyboard</span>
+                          <span>Keyboard Shortcuts</span>
+                        </span>
+                        <kbd className="bbdrts-kbd">?</kbd>
                       </a>
 
                       <div className="bbdrts-dropdown-divider" />
