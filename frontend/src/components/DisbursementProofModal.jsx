@@ -142,6 +142,7 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
   const [campaignDetails, setCampaignDetails] = useState(null);
   const [copiedKey, setCopiedKey] = useState(null);
   const [selectedBatchIdx, setSelectedBatchIdx] = useState(0);
+  const [selectedMediaIdx, setSelectedMediaIdx] = useState(0);
 
   const campId = camp?.id || camp?.Campaign_ID || camp?.campaignId;
 
@@ -156,12 +157,17 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
   useEffect(() => {
     if (isOpen) {
       setSelectedBatchIdx(0);
+      setSelectedMediaIdx(0);
       setActivePreview(null);
       setZoomed(false);
     }
   }, [isOpen, campId]);
 
-  // Keyboard navigation (Escape closes lightbox first, then modal; ArrowUp/Down switches batches; ArrowLeft/Right cycles preview)
+  useEffect(() => {
+    setSelectedMediaIdx(0);
+  }, [selectedBatchIdx]);
+
+  // Keyboard navigation (Escape closes lightbox first, then modal; ArrowLeft/Right or Up/Down switches batches when lightbox closed)
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e) => {
@@ -173,10 +179,10 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
           onClose?.();
         }
       } else if (!activePreview && disbursements.length > 1) {
-        if (e.key === 'ArrowDown') {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
           e.preventDefault();
           setSelectedBatchIdx((prev) => (prev + 1) % disbursements.length);
-        } else if (e.key === 'ArrowUp') {
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
           e.preventDefault();
           setSelectedBatchIdx((prev) => (prev - 1 + disbursements.length) % disbursements.length);
         }
@@ -289,486 +295,475 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
     <>
       <div className="bbdrts-modal-overlay" onClick={onClose} role="dialog" aria-modal="true" data-theme={currentTheme}>
         <div
-          className={`bbdrts-proof-modal ${parsedBatches.length > 1 ? 'has-rail' : ''}`}
+          className="dpm-modal"
           onClick={(e) => e.stopPropagation()}
           data-theme={currentTheme}
         >
-          {/* Compact Executive Header + Inline Summary Metrics */}
-          <div className="bbdrts-proof-header">
-            <div className="bbdrts-proof-title-cluster">
-              <div className="bbdrts-proof-icon-wrap" aria-hidden="true">
+          {/* ── 1. Clean Single-Row Executive Header ── */}
+          <header className="dpm-header">
+            <div className="dpm-header-left">
+              <div className="dpm-header-icon" aria-hidden="true">
                 <span className="material-symbols-outlined">verified</span>
               </div>
-              <div className="bbdrts-proof-title-copy">
-                <div className="bbdrts-proof-eyebrow-row">
-                  <span className="bbdrts-proof-tag">Audited Relief Delivery Proofs</span>
-                  <span className="bbdrts-proof-sep">·</span>
-                  <span className="bbdrts-proof-org-inline" title={displayOrg}>{displayOrg}</span>
-                  {totalProofFiles > 0 && (
-                    <span className="bbdrts-proof-count-chip">
-                      {totalProofFiles} {totalProofFiles === 1 ? 'File' : 'Files'}
-                    </span>
+              <div className="dpm-header-copy">
+                <h2 className="dpm-title" title={displayTitle}>{displayTitle}</h2>
+                <div className="dpm-subtitle-row">
+                  <span className="dpm-sub-org" title={displayOrg}>{displayOrg}</span>
+                  {!loading && disbursements.length > 0 && (
+                    <>
+                      <span className="dpm-dot-sep">·</span>
+                      <span className="dpm-sub-stat">
+                        <strong className="is-accent">₱{totalDisbursedPhp.toLocaleString('en-US')}</strong> disbursed
+                      </span>
+                      {totalBeneficiaries > 0 && (
+                        <>
+                          <span className="dpm-dot-sep">·</span>
+                          <span className="dpm-sub-stat">
+                            <strong>{totalBeneficiaries.toLocaleString('en-US')}</strong> reached
+                          </span>
+                        </>
+                      )}
+                      {totalProofFiles > 0 && (
+                        <>
+                          <span className="dpm-dot-sep">·</span>
+                          <span className="dpm-sub-stat">
+                            {totalProofFiles} {totalProofFiles === 1 ? 'proof file' : 'proof files'}
+                          </span>
+                        </>
+                      )}
+                    </>
                   )}
                 </div>
-                <h2 className="bbdrts-proof-title" title={displayTitle}>{displayTitle}</h2>
               </div>
             </div>
 
-            <div className="bbdrts-proof-header-right">
-              {!loading && disbursements.length > 0 && (
-                <div className="bbdrts-header-kpis">
-                  <div className="bbdrts-hkpi">
-                    <span className="hkpi-lbl">Total Disbursed</span>
-                    <strong className="hkpi-val is-emerald">₱{totalDisbursedPhp.toLocaleString('en-US')}</strong>
-                  </div>
-                  <div className="bbdrts-hkpi">
-                    <span className="hkpi-lbl">Reached</span>
-                    <strong className="hkpi-val">
-                      {totalBeneficiaries > 0 ? `${totalBeneficiaries.toLocaleString('en-US')}` : 'Community'}
-                    </strong>
-                  </div>
-                  <div className="bbdrts-hkpi">
-                    <span className="hkpi-lbl">Batches</span>
-                    <strong className="hkpi-val">{disbursements.length}</strong>
-                  </div>
-                </div>
-              )}
-
-              <div className="bbdrts-modal-head-actions">
-                <button type="button" className="bbdrts-kbd-btn" onClick={onClose} title="Press Esc to close">
-                  ESC
-                </button>
-                <button type="button" className="bbdrts-proof-close-btn" onClick={onClose} aria-label="Close modal" title="Close (Esc)">
-                  <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>close</span>
-                </button>
-              </div>
+            <div className="bbdrts-modal-head-actions">
+              <button type="button" className="bbdrts-kbd-btn" onClick={onClose} title="Press Esc to close">
+                ESC
+              </button>
+              <button type="button" className="dpm-close-btn" onClick={onClose} aria-label="Close modal" title="Close (Esc)">
+                <span className="material-symbols-outlined">close</span>
+              </button>
             </div>
-          </div>
+          </header>
 
-          {/* Main Workspace: Master-Detail Split when 2+ batches, clean single pane when 1 */}
-          <div className={`bbdrts-proof-workspace ${parsedBatches.length > 1 ? 'is-split' : ''}`}>
+          {/* ── 2. Horizontal Batch Switcher Strip (only when 2+ batches exist) ── */}
+          {!loading && parsedBatches.length > 1 && (
+            <div className="dpm-batch-bar" role="tablist" aria-label="Disbursement batches">
+              <div className="dpm-batch-tabs">
+                {parsedBatches.map(({ d, idx, batchNumber, proofData }) => {
+                  const isSelected = safeBatchIdx === idx;
+                  const isLiveOnChain = proofData.onChain === true || Boolean(proofData.explorerUrl);
+                  return (
+                    <button
+                      key={d.id || idx}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      className={`dpm-batch-tab${isSelected ? ' is-active' : ''}`}
+                      onClick={() => setSelectedBatchIdx(idx)}
+                    >
+                      {isLiveOnChain && <span className="dpm-batch-dot" aria-hidden="true" />}
+                      <span className="dpm-batch-tab-title">Batch #{batchNumber}</span>
+                      <span className="dpm-batch-tab-amt">₱{parseFloat(d.amountPhp || 0).toLocaleString('en-US')}</span>
+                      <span className="dpm-batch-tab-date">{formatShortDate(d.disbursedAt)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="dpm-batch-counter">
+                {safeBatchIdx + 1} / {parsedBatches.length}
+              </span>
+            </div>
+          )}
+
+          {/* ── 3. Main Content Area ── */}
+          <div className="dpm-workspace">
             {loading ? (
-              <div className="bbdrts-proof-loading">
-                <div className="spinner-border text-primary" role="status" style={{ width: '1.7rem', height: '1.7rem' }} />
+              <div className="dpm-state-box">
+                <div className="spinner-border text-primary" role="status" style={{ width: '1.6rem', height: '1.6rem' }} />
                 <span>Fetching live cryptographic distribution records…</span>
               </div>
             ) : disbursements.length === 0 ? (
-              <div className="bbdrts-proof-empty">
-                <div className="empty-icon-wrap">
-                  <span className="material-symbols-outlined empty-icon">pending_actions</span>
+              <div className="dpm-state-box">
+                <div className="dpm-empty-icon">
+                  <span className="material-symbols-outlined">pending_actions</span>
                 </div>
                 <h3>No Disbursements Recorded Yet</h3>
                 <p>
                   The NGO is currently procuring supplies and mobilizing logistics for this operation. Audited receipts and distribution photos will appear here automatically once aid is released.
                 </p>
               </div>
-            ) : (
-              <>
-                {/* Left Batch Navigator Rail (only shown when 2+ batches exist) */}
-                {parsedBatches.length > 1 && (
-                  <aside className="bbdrts-batch-rail" aria-label="Disbursement batches">
-                    <div className="bbdrts-batch-rail-head">
-                      <span>Disbursement Batches</span>
-                      <span className="rail-count">{parsedBatches.length}</span>
-                    </div>
-                    <div className="bbdrts-batch-rail-list" role="tablist" aria-orientation="vertical">
-                      {parsedBatches.map(({ d, idx, batchNumber, proofData }) => {
-                        const isSelected = safeBatchIdx === idx;
-                        const aidCat = proofData.aidCategory ? AID_CATEGORY_MAP[proofData.aidCategory] : null;
-                        const isLiveOnChain = proofData.onChain === true || Boolean(proofData.explorerUrl);
-                        const fileCount = proofData.proofs?.length || 0;
-                        return (
-                          <button
-                            key={d.id || idx}
-                            type="button"
-                            role="tab"
-                            aria-selected={isSelected}
-                            className={`bbdrts-rail-item ${isSelected ? 'is-active' : ''}`}
-                            onClick={() => setSelectedBatchIdx(idx)}
-                          >
-                            <div className="rail-item-top">
-                              <span className="rail-batch-name">
-                                {isLiveOnChain && <span className="rail-chain-dot" title="Verified On-Chain" />}
-                                <span>Batch #{batchNumber}</span>
-                              </span>
-                              <span className="rail-batch-date">{formatShortDate(d.disbursedAt)}</span>
-                            </div>
-                            <div className="rail-item-amt">
-                              ₱{parseFloat(d.amountPhp || 0).toLocaleString('en-US')}
-                            </div>
-                            <div className="rail-item-meta">
-                              <span className="rail-meta-cat">{aidCat ? aidCat.label : (proofData.location || 'Relief Release')}</span>
-                              <span className="rail-meta-files">{fileCount} {fileCount === 1 ? 'file' : 'files'}</span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </aside>
-                )}
+            ) : activeBatch ? (() => {
+              const { d, idx, batchNumber, proofData } = activeBatch;
+              const proofsList = proofData.proofs || [];
+              const expensesList = proofData.expenseBreakdown || [];
+              const aidCat = proofData.aidCategory ? AID_CATEGORY_MAP[proofData.aidCategory] : null;
+              const isLiveOnChain = proofData.onChain === true || Boolean(proofData.explorerUrl);
+              const explorerHref =
+                proofData.explorerUrl ||
+                (d.txHash && String(d.txHash).startsWith('0x') && proofData.onChain !== false
+                  ? `${SEPOLIA_EXPLORER}${d.txHash}`
+                  : '');
+              const dtParts = formatBatchDateTime(d.disbursedAt);
 
-                {/* Right Focused Batch Detail View */}
-                {activeBatch && (() => {
-                  const { d, idx, batchNumber, proofData } = activeBatch;
-                  const proofsList = proofData.proofs || [];
-                  const expensesList = proofData.expenseBreakdown || [];
-                  const aidCat = proofData.aidCategory ? AID_CATEGORY_MAP[proofData.aidCategory] : null;
-                  const isLiveOnChain = proofData.onChain === true || Boolean(proofData.explorerUrl);
-                  const explorerHref =
-                    proofData.explorerUrl ||
-                    (d.txHash && String(d.txHash).startsWith('0x') && proofData.onChain !== false
-                      ? `${SEPOLIA_EXPLORER}${d.txHash}`
-                      : '');
-                  const dtParts = formatBatchDateTime(d.disbursedAt);
+              const previewableItems = proofsList.map((proof, pIdx) => {
+                const cat = CATEGORY_MAP[proof.category] || CATEGORY_MAP.OFFICIAL_RECEIPT;
+                const fileKind = classifyProofFile(proof);
+                const resolvedUrl = normalizeProofSrc(proof.url);
+                const hostedUrl = d.id ? `${API_URL}/api/disbursements/${d.id}/proof/${pIdx}` : resolvedUrl;
+                const downloadHref = d.id ? `${hostedUrl}?download=1` : resolvedUrl;
+                const safeDownloadName = proof.name || `relief-proof-${d.id || idx}-${pIdx + 1}`;
+                return {
+                  pIdx,
+                  proof,
+                  cat,
+                  fileKind,
+                  url: resolvedUrl || hostedUrl,
+                  hostedUrl,
+                  downloadHref,
+                  fileName: safeDownloadName,
+                  title: proof.caption || proof.name || 'Verifiable Document',
+                  category: cat.label
+                };
+              });
 
-                  const metricCells = [
-                    {
-                      label: 'Amount Released',
-                      value: `₱${parseFloat(d.amountPhp || 0).toLocaleString('en-US')}`,
-                      accent: 'emerald',
-                      mono: true
-                    },
-                    ...(d.beneficiariesReached > 0
-                      ? [{
-                          label: 'Recipients',
-                          value: `${Number(d.beneficiariesReached).toLocaleString('en-US')} Families`
-                        }]
-                      : []),
-                    ...(proofData.location
-                      ? [{
-                          label: 'Distribution Site',
-                          value: proofData.location
-                        }]
-                      : []),
-                    ...(proofData.lguPartner
-                      ? [{
-                          label: 'LGU / Partner',
-                          value: proofData.lguPartner
-                        }]
-                      : [])
-                  ];
+              const lightboxItems = previewableItems.filter((item) => item.fileKind === 'image' || item.fileKind === 'pdf');
+              const safeMediaIdx = previewableItems.length > 0 ? Math.min(selectedMediaIdx, previewableItems.length - 1) : 0;
+              const featuredItem = previewableItems[safeMediaIdx] || null;
 
-                  // Build previewable gallery list so Lightbox supports Prev/Next cycling
-                  const previewableItems = proofsList
-                    .map((proof, pIdx) => {
-                      const cat = CATEGORY_MAP[proof.category] || CATEGORY_MAP.OFFICIAL_RECEIPT;
-                      const fileKind = classifyProofFile(proof);
-                      const resolvedUrl = normalizeProofSrc(proof.url);
-                      const hostedUrl = d.id ? `${API_URL}/api/disbursements/${d.id}/proof/${pIdx}` : resolvedUrl;
-                      const downloadHref = d.id ? `${hostedUrl}?download=1` : resolvedUrl;
-                      const safeDownloadName = proof.name || `relief-proof-${d.id || idx}-${pIdx + 1}`;
-                      return {
-                        pIdx,
-                        proof,
-                        cat,
-                        fileKind,
-                        url: resolvedUrl || hostedUrl,
-                        hostedUrl,
-                        downloadHref,
-                        fileName: safeDownloadName,
-                        title: proof.caption || proof.name || 'Verifiable Document',
-                        category: cat.label
-                      };
-                    });
+              const openItemPreview = (item) => {
+                if (!item) return;
+                if (item.fileKind === 'spreadsheet' || item.fileKind === 'document') {
+                  window.open(item.downloadHref, '_blank', 'noopener,noreferrer');
+                  return;
+                }
+                const lbIdx = lightboxItems.findIndex((x) => x.pIdx === item.pIdx);
+                setZoomed(false);
+                setActivePreview({
+                  items: lightboxItems,
+                  index: lbIdx >= 0 ? lbIdx : 0
+                });
+              };
 
-                  const lightboxItems = previewableItems.filter((item) => item.fileKind === 'image' || item.fileKind === 'pdf');
+              const specRows = [
+                ...(aidCat ? [{ icon: aidCat.icon, label: 'Aid Category', value: aidCat.label }] : []),
+                ...(d.beneficiariesReached > 0
+                  ? [{ icon: 'groups', label: 'Recipients', value: `${Number(d.beneficiariesReached).toLocaleString('en-US')} Families` }]
+                  : []),
+                ...(proofData.location ? [{ icon: 'location_on', label: 'Distribution Site', value: proofData.location }] : []),
+                ...(proofData.lguPartner ? [{ icon: 'handshake', label: 'LGU / Partner', value: proofData.lguPartner }] : [])
+              ];
 
-                  return (
-                    <div className="bbdrts-proof-detail" key={d.id || idx}>
-                      {/* Focused Batch Header */}
-                      <div className="proof-detail-head">
-                        <div className="proof-card-header-left">
-                          <h3 className="proof-batch-heading">Disbursement #{batchNumber}</h3>
-                          {aidCat && (
-                            <span className="proof-aid-cat-pill">
-                              <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>{aidCat.icon}</span>
-                              <span>{aidCat.label}</span>
-                            </span>
-                          )}
-                          {isLiveOnChain && (
-                            <span className="proof-chain-badge is-live">
-                              <span className="chain-dot" />
-                              <span>On-Chain</span>
-                            </span>
-                          )}
-                        </div>
-                        <span className="timestamp">
-                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>schedule</span>
+              return (
+                <div className={`dpm-split-body${featuredItem ? '' : ' is-no-media'}`} key={d.id || idx}>
+                  {/* ── LEFT PANE: Visual Evidence Stage (Hero First) ── */}
+                  {featuredItem && (
+                    <section className="dpm-media-pane" aria-label="Verified evidence gallery">
+                      <div className="dpm-pane-eyebrow">
+                        <span className="dpm-pane-label">
+                          <span className="material-symbols-outlined">collections</span>
                           <span>
-                            {dtParts.date}
-                            {dtParts.time && (
-                              <>
-                                <span className="proof-pipe-sep" aria-hidden="true">·</span>
-                                {dtParts.time}
-                              </>
-                            )}
+                            Verified Evidence
+                            {previewableItems.length > 1 ? ` · ${safeMediaIdx + 1} of ${previewableItems.length}` : ''}
                           </span>
+                        </span>
+                        <span className="dpm-privacy-tag">
+                          <span className="material-symbols-outlined">shield_person</span>
+                          <span>RA 10173 Privacy-Protected</span>
                         </span>
                       </div>
 
-                      {/* Hairline Metrics Bar */}
                       <div
-                        className="proof-card-metrics"
-                        style={{ gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, metricCells.length))}, minmax(0, 1fr))` }}
+                        className="dpm-hero-frame"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => openItemPreview(featuredItem)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openItemPreview(featuredItem);
+                          }
+                        }}
                       >
-                        {metricCells.map((cell, cIdx) => (
-                          <div key={cIdx} className="metric-item">
-                            <span className="metric-label">{cell.label}</span>
-                            <strong className={`metric-val ${cell.accent || ''} ${cell.mono ? 'is-mono' : ''}`} title={cell.value}>
-                              {cell.value}
-                            </strong>
+                        {featuredItem.fileKind === 'image' ? (
+                          <>
+                            <img
+                              src={featuredItem.url}
+                              alt={featuredItem.title}
+                              className="dpm-hero-img"
+                              onError={(e) => {
+                                if (featuredItem.hostedUrl && e.currentTarget.src !== featuredItem.hostedUrl) {
+                                  e.currentTarget.src = featuredItem.hostedUrl;
+                                }
+                              }}
+                            />
+                            <div className="dpm-hero-hover-pill">
+                              <span className="material-symbols-outlined">zoom_in</span>
+                              <span>Inspect Fullscreen</span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className={`dpm-hero-doc is-${featuredItem.fileKind}`}>
+                            <span className="material-symbols-outlined dpm-hero-doc-ico">
+                              {featuredItem.fileKind === 'pdf'
+                                ? 'picture_as_pdf'
+                                : featuredItem.fileKind === 'spreadsheet'
+                                  ? 'table_view'
+                                  : 'description'}
+                            </span>
+                            <span className="dpm-hero-doc-kind">
+                              {featuredItem.fileKind === 'pdf'
+                                ? 'PDF Document'
+                                : featuredItem.fileKind === 'spreadsheet'
+                                  ? 'Excel / CSV Masterlist'
+                                  : 'Audit Document'}
+                            </span>
+                            {featuredItem.proof.fileSize && (
+                              <span className="dpm-hero-doc-size">{featuredItem.proof.fileSize}</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Clean Caption & File Action Bar */}
+                      <div className="dpm-media-caption-bar">
+                        <div className="dpm-media-caption-meta">
+                          <span className="dpm-media-cat-chip">
+                            <span className="material-symbols-outlined">{featuredItem.cat.icon}</span>
+                            <span>{featuredItem.cat.label}</span>
+                          </span>
+                          <span className="dpm-media-title" title={featuredItem.title}>
+                            {featuredItem.title}
+                          </span>
+                        </div>
+                        <div className="dpm-media-actions">
+                          <button
+                            type="button"
+                            className="dpm-inline-btn"
+                            onClick={() => openItemPreview(featuredItem)}
+                          >
+                            <span className="material-symbols-outlined">
+                              {featuredItem.fileKind === 'image' ? 'open_in_full' : featuredItem.fileKind === 'pdf' ? 'visibility' : 'open_in_new'}
+                            </span>
+                            <span>{featuredItem.fileKind === 'image' ? 'Inspect' : featuredItem.fileKind === 'pdf' ? 'Preview' : 'Open'}</span>
+                          </button>
+                          <a
+                            href={featuredItem.downloadHref}
+                            download={featuredItem.fileName}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="dpm-icon-btn"
+                            title={`Download ${featuredItem.fileName}`}
+                            aria-label={`Download ${featuredItem.fileName}`}
+                          >
+                            <span className="material-symbols-outlined">download</span>
+                          </a>
+                        </div>
+                      </div>
+
+                      {/* Multi-file Thumbnail Filmstrip (only when 2+ files in batch) */}
+                      {previewableItems.length > 1 && (
+                        <div className="dpm-thumb-strip" role="listbox" aria-label="Evidence files">
+                          {previewableItems.map((item, mIdx) => (
+                            <button
+                              key={item.proof.id || item.pIdx}
+                              type="button"
+                              role="option"
+                              aria-selected={mIdx === safeMediaIdx}
+                              className={`dpm-thumb-btn${mIdx === safeMediaIdx ? ' is-active' : ''}`}
+                              onClick={() => setSelectedMediaIdx(mIdx)}
+                              title={item.title}
+                            >
+                              {item.fileKind === 'image' ? (
+                                <img
+                                  src={item.url}
+                                  alt={item.title}
+                                  loading="lazy"
+                                  onError={(e) => {
+                                    if (item.hostedUrl && e.currentTarget.src !== item.hostedUrl) {
+                                      e.currentTarget.src = item.hostedUrl;
+                                    }
+                                  }}
+                                />
+                              ) : (
+                                <span className="dpm-thumb-doc">
+                                  <span className="material-symbols-outlined">
+                                    {item.fileKind === 'pdf' ? 'picture_as_pdf' : 'description'}
+                                  </span>
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {/* ── RIGHT PANE: Structured Audit Dossier ── */}
+                  <aside className="dpm-audit-pane" aria-label="Disbursement audit details">
+                    {/* Release Amount & Verification Header */}
+                    <div className="dpm-release-hero">
+                      <div className="dpm-release-top">
+                        <span className="dpm-release-label">Disbursement #{batchNumber}</span>
+                        {isLiveOnChain ? (
+                          <span className="dpm-status-pill">
+                            <span className="dpm-status-dot" />
+                            <span>On-Chain</span>
+                          </span>
+                        ) : proofData.onChain === false ? (
+                          <span className="dpm-status-pill is-muted">
+                            <span>SHA-256 Sealed</span>
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="dpm-release-amount">
+                        ₱{parseFloat(d.amountPhp || 0).toLocaleString('en-US')}
+                      </div>
+
+                      <div className="dpm-release-time">
+                        <span className="material-symbols-outlined">schedule</span>
+                        <span>
+                          {dtParts.date}
+                          {dtParts.time ? ` · ${dtParts.time}` : ''}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Clean Key-Value Spec Rows */}
+                    {specRows.length > 0 && (
+                      <div className="dpm-spec-list">
+                        {specRows.map((row) => (
+                          <div key={row.label} className="dpm-spec-row">
+                            <span className="dpm-spec-key">
+                              <span className="material-symbols-outlined">{row.icon}</span>
+                              <span>{row.label}</span>
+                            </span>
+                            <span className="dpm-spec-val" title={row.value}>{row.value}</span>
                           </div>
                         ))}
                       </div>
+                    )}
 
-                      {/* Summary Narrative */}
-                      {d.impactSummary && (
-                        <div className="proof-narrative-box">
-                          <div className="narrative-label">
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>description</span>
-                            <span>Relief Distribution Summary</span>
-                          </div>
-                          <p className="narrative-text">{d.impactSummary}</p>
+                    {/* Relief Distribution Summary */}
+                    {d.impactSummary && (
+                      <div className="dpm-section">
+                        <div className="dpm-section-title">Distribution Summary</div>
+                        <p className="dpm-summary-text">{d.impactSummary}</p>
+                      </div>
+                    )}
+
+                    {/* Itemized Expense Breakdown */}
+                    {expensesList.length > 0 && (
+                      <div className="dpm-section">
+                        <div className="dpm-section-title">
+                          Itemized Procurement ({expensesList.length})
                         </div>
-                      )}
-
-                      {/* Itemized Expense Breakdown */}
-                      {expensesList.length > 0 && (
-                        <div className="proof-expenses-box">
-                          <div className="narrative-label">
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>receipt_long</span>
-                            <span>Itemized Procurement Breakdown ({expensesList.length})</span>
-                          </div>
-                          <div className="proof-expense-table-wrap">
-                            <table className="proof-expense-table">
-                              <thead>
-                                <tr>
-                                  <th>Item / Relief Good</th>
-                                  <th>Quantity</th>
-                                  <th style={{ textAlign: 'right' }}>Cost (PHP)</th>
+                        <div className="dpm-expense-wrap">
+                          <table className="dpm-expense-table">
+                            <thead>
+                              <tr>
+                                <th>Item</th>
+                                <th>Qty</th>
+                                <th style={{ textAlign: 'right' }}>PHP</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {expensesList.map((exp, eIdx) => (
+                                <tr key={eIdx}>
+                                  <td>{exp.description || 'Relief Supplies'}</td>
+                                  <td className="is-muted">{exp.quantity || '—'}</td>
+                                  <td className="is-num">
+                                    ₱{parseFloat(exp.costPhp || 0).toLocaleString('en-US')}
+                                  </td>
                                 </tr>
-                              </thead>
-                              <tbody>
-                                {expensesList.map((exp, eIdx) => (
-                                  <tr key={eIdx}>
-                                    <td>{exp.description || 'Relief Supplies'}</td>
-                                    <td>{exp.quantity || '—'}</td>
-                                    <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
-                                      ₱{parseFloat(exp.costPhp || 0).toLocaleString('en-US')}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
-                      )}
+                      </div>
+                    )}
 
-                      {/* Evidentiary Gallery */}
-                      {previewableItems.length > 0 && (
-                        <div className="proof-attachment-box">
-                          <div className="narrative-label-row">
-                            <div className="narrative-label">
-                              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>collections</span>
-                              <span>Verified Evidence &amp; Photos ({previewableItems.length})</span>
-                            </div>
-                            <span className="proof-privacy-note">
-                              <span className="material-symbols-outlined" style={{ fontSize: '12px' }}>shield_person</span>
-                              <span>RA 10173 Privacy-Protected</span>
+                    {/* Cryptographic Audit Proof */}
+                    {(d.txHash || proofData.proofDigest) && (
+                      <div className="dpm-section">
+                        <div className="dpm-section-head">
+                          <span className="dpm-section-title">Cryptographic Audit Proof</span>
+                          {proofData.blockNumber && (
+                            <span className="dpm-block-tag">
+                              Block #{Number(proofData.blockNumber).toLocaleString()}
                             </span>
-                          </div>
-
-                          <div className={`proof-gallery-grid ${previewableItems.length === 1 ? 'is-single' : ''}`}>
-                            {previewableItems.map((item) => {
-                              const handleCardClick = () => {
-                                if (item.fileKind === 'spreadsheet' || item.fileKind === 'document') {
-                                  window.open(item.downloadHref, '_blank', 'noopener,noreferrer');
-                                  return;
-                                }
-                                const lbIdx = lightboxItems.findIndex((x) => x.pIdx === item.pIdx);
-                                setZoomed(false);
-                                setActivePreview({
-                                  items: lightboxItems,
-                                  index: lbIdx >= 0 ? lbIdx : 0
-                                });
-                              };
-
-                              return (
-                                <div
-                                  key={item.proof.id || item.pIdx}
-                                  className="proof-gallery-card"
-                                  role="button"
-                                  tabIndex={0}
-                                  onClick={handleCardClick}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault();
-                                      handleCardClick();
-                                    }
-                                  }}
-                                >
-                                  {item.fileKind === 'image' ? (
-                                    <div className="proof-gallery-img-wrap">
-                                      <img
-                                        src={item.url}
-                                        alt={item.title}
-                                        loading="lazy"
-                                        onError={(e) => {
-                                          if (item.hostedUrl && e.currentTarget.src !== item.hostedUrl) {
-                                            e.currentTarget.src = item.hostedUrl;
-                                          }
-                                        }}
-                                      />
-                                      <div className="proof-gallery-overlay">
-                                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>zoom_in</span>
-                                        <span>Inspect Full Photo</span>
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <div className={`proof-gallery-doc-wrap is-${item.fileKind}`}>
-                                      <span className="material-symbols-outlined doc-icon">
-                                        {item.fileKind === 'pdf'
-                                          ? 'picture_as_pdf'
-                                          : item.fileKind === 'spreadsheet'
-                                            ? 'table_view'
-                                            : 'description'}
-                                      </span>
-                                      <span className="doc-kind-pill">
-                                        {item.fileKind === 'pdf'
-                                          ? 'PDF DOCUMENT'
-                                          : item.fileKind === 'spreadsheet'
-                                            ? 'EXCEL / CSV'
-                                            : 'DOCUMENT'}
-                                      </span>
-                                      {item.proof.fileSize && <span className="doc-size">{item.proof.fileSize}</span>}
-                                      <div className="proof-gallery-overlay">
-                                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                                          {item.fileKind === 'pdf' ? 'visibility' : 'download'}
-                                        </span>
-                                        <span>{item.fileKind === 'pdf' ? 'Preview PDF' : 'Download File'}</span>
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  <div className="proof-gallery-caption-row">
-                                    <div className="proof-gallery-badge-bar">
-                                      <span className="proof-gallery-badge">
-                                        <span className="material-symbols-outlined" style={{ fontSize: '11px' }}>{item.cat.icon}</span>
-                                        <span>{item.cat.label}</span>
-                                      </span>
-                                      <a
-                                        href={item.downloadHref}
-                                        download={item.fileName}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="proof-gallery-dl-btn"
-                                        title={`Download ${item.fileName}`}
-                                        onClick={(e) => e.stopPropagation()}
-                                      >
-                                        <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>download</span>
-                                      </a>
-                                    </div>
-                                    <span className="proof-gallery-title" title={item.title}>
-                                      {item.title}
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* On-Chain Sepolia Hash & SHA-256 Evidence Digest */}
-                      {(d.txHash || proofData.proofDigest) && (
-                        <div className="proof-tx-box">
-                          <div className="proof-tx-header">
-                            <span className="tx-label">
-                              <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>verified_user</span>
-                              <span>Cryptographic Audit Proof</span>
-                            </span>
-                            {isLiveOnChain ? (
-                              <span className="proof-chain-badge is-live">
-                                <span className="chain-dot" />
-                                <span>
-                                  Sepolia Confirmed{proofData.blockNumber ? ` · Block #${Number(proofData.blockNumber).toLocaleString()}` : ''}
-                                </span>
-                              </span>
-                            ) : proofData.onChain === false ? (
-                              <span className="proof-chain-badge is-seal">
-                                <span>SHA-256 Audit Seal</span>
-                              </span>
-                            ) : null}
-                          </div>
-
-                          {d.txHash && (
-                            <div className="tx-row">
-                              <code className="tx-code" title={d.txHash}>{d.txHash}</code>
-                              <div className="tx-actions">
-                                <button
-                                  type="button"
-                                  className="proof-mini-btn"
-                                  onClick={() => handleCopyValue(`tx_${d.id || idx}`, d.txHash)}
-                                  title="Copy transaction / seal hash"
-                                >
-                                  <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                                    {copiedKey === `tx_${d.id || idx}` ? 'check' : 'content_copy'}
-                                  </span>
-                                  <span>{copiedKey === `tx_${d.id || idx}` ? 'Copied' : 'Copy'}</span>
-                                </button>
-                                {explorerHref && (
-                                  <a
-                                    href={explorerHref}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="proof-mini-btn"
-                                    title="Verify on Sepolia Etherscan"
-                                  >
-                                    <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>open_in_new</span>
-                                    <span>Etherscan</span>
-                                  </a>
-                                )}
-                              </div>
-                            </div>
                           )}
+                        </div>
 
-                          {proofData.proofDigest && (
-                            <div className="proof-digest-row">
-                              <span className="digest-lbl">Evidence SHA-256:</span>
-                              <code className="digest-code" title={proofData.proofDigest}>
-                                {proofData.proofDigest}
-                              </code>
+                        {d.txHash && (
+                          <div className="dpm-hash-row">
+                            <code className="dpm-hash-code" title={d.txHash}>{d.txHash}</code>
+                            <div className="dpm-hash-actions">
                               <button
                                 type="button"
-                                className="digest-copy-btn"
-                                onClick={() => handleCopyValue(`dig_${d.id || idx}`, proofData.proofDigest)}
-                                title="Copy canonical SHA-256 digest"
+                                className="dpm-mini-btn"
+                                onClick={() => handleCopyValue(`tx_${d.id || idx}`, d.txHash)}
+                                title="Copy transaction hash"
                               >
-                                <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                                  {copiedKey === `dig_${d.id || idx}` ? 'check' : 'content_copy'}
+                                <span className="material-symbols-outlined">
+                                  {copiedKey === `tx_${d.id || idx}` ? 'check' : 'content_copy'}
                                 </span>
+                                <span>{copiedKey === `tx_${d.id || idx}` ? 'Copied' : 'Copy'}</span>
                               </button>
+                              {explorerHref && (
+                                <a
+                                  href={explorerHref}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="dpm-mini-btn"
+                                  title="Verify on Sepolia Etherscan"
+                                >
+                                  <span className="material-symbols-outlined">open_in_new</span>
+                                  <span>Etherscan</span>
+                                </a>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </>
-            )}
+                          </div>
+                        )}
+
+                        {proofData.proofDigest && (
+                          <div className="dpm-digest-row">
+                            <span className="dpm-digest-lbl">SHA-256</span>
+                            <code className="dpm-digest-code" title={proofData.proofDigest}>
+                              {proofData.proofDigest}
+                            </code>
+                            <button
+                              type="button"
+                              className="dpm-icon-btn is-sm"
+                              onClick={() => handleCopyValue(`dig_${d.id || idx}`, proofData.proofDigest)}
+                              title="Copy SHA-256 digest"
+                            >
+                              <span className="material-symbols-outlined">
+                                {copiedKey === `dig_${d.id || idx}` ? 'check' : 'content_copy'}
+                              </span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </aside>
+                </div>
+              );
+            })() : null}
           </div>
 
-          {/* Minimal Sticky Footer */}
-          <div className="bbdrts-proof-footer">
-            <div className="footer-left">
-              <span className="material-symbols-outlined text-emerald" style={{ fontSize: '16px' }}>verified_user</span>
-              <span>Permanently synchronized with Ethereum Sepolia &amp; BBDRTS Audit Vault</span>
+          {/* ── 4. Minimal Footer ── */}
+          <footer className="dpm-footer">
+            <div className="dpm-footer-left">
+              <span className="material-symbols-outlined">verified_user</span>
+              <span>Synchronized with Ethereum Sepolia &amp; BBDRTS Audit Vault</span>
             </div>
-            <button type="button" className="bbdrts-proof-done-btn" onClick={onClose}>
+            <button type="button" className="dpm-done-btn" onClick={onClose}>
               Done
             </button>
-          </div>
+          </footer>
         </div>
       </div>
 
