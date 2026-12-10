@@ -9939,3 +9939,25 @@ path.leaflet-interactive:active,
     display: none;
   }
 }
+
+.radar-inline-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  opacity: 0.85;
+}
+
+.radar-inline-spin {
+  font-size: 13px !important;
+  animation: radarInlineSpin 0.85s linear infinite;
+}
+
+@keyframes radarInlineSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

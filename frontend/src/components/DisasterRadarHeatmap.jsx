@@ -1776,7 +1776,10 @@ for (let y = 0; y < RAIN_FIELD_H; y++) {
 
 // Module-level session store: preserves map camera, basemap, hazard overlays, filters,
 // and precomputed weather fields when navigating across tabs/pages, while resetting naturally on full browser refresh.
-const RADAR_CACHE_TTL_MS = 10 * 60 * 1000;
+const RADAR_CACHE_TTL_MS = 12 * 60 * 1000;
+const RADAR_WIND_STORAGE_KEY = 'bbdrts_radar_wind_grid_v1';
+const RADAR_RAIN_STORAGE_KEY = 'bbdrts_radar_rain_grid_v1';
+
 const RADAR_SESSION_STATE = {
   center: [11.2, 123.8],
   zoom: 6,
@@ -1807,6 +1810,428 @@ const RADAR_SESSION_STATE = {
   showEarthquakes: false,
   quakeWindowDays: 30,
   showVolcanoes: false
+};
+
+// ── Shared Deduplicated Weather Fetchers, Lazy Rain Field Synthesis & sessionStorage Warm Cache ──
+let windGridInFlightPromise = null;
+let rainGridInFlightPromise = null;
+
+const computeRainHourField = (hourlyRain, hourlyClouds, hIdx) => {
+  const minLat = 3.0, maxLat = 25.0, minLng = 113.0, maxLng = 136.0;
+  const rainMat = hourlyRain[hIdx];
+  const cloudMat = hourlyClouds[hIdx];
+  const field = new Float32Array(RAIN_FIELD_W * RAIN_FIELD_H);
+  if (!rainMat) return field;
+  let p = 0;
+  for (let y = 0; y < RAIN_FIELD_H; y++) {
+    const lat = maxLat - (y / (RAIN_FIELD_H - 1)) * (maxLat - minLat);
+    for (let x = 0; x < RAIN_FIELD_W; x++, p++) {
+      const lng = minLng + (x / (RAIN_FIELD_W - 1)) * (maxLng - minLng);
+      const baseMm = bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, rainMat, lat, lng);
+      if (baseMm >= 0.015) {
+        const cloudPct = cloudMat
+          ? Math.max(0.35, Math.min(1.18, bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, cloudMat, lat, lng) / 85))
+          : 0.7;
+        field[p] = baseMm * cloudPct;
+      }
+    }
+  }
+  return field;
+};
+
+const ensureRainHourGrid = (cache, hIdx) => {
+  if (!cache || !cache.grids) return null;
+  const clamped = Math.max(0, Math.min(cache.grids.length - 1, hIdx));
+  if (!cache.grids[clamped] && cache.hourlyRain) {
+    cache.grids[clamped] = computeRainHourField(cache.hourlyRain, cache.hourlyClouds || [], clamped);
+  }
+  return cache.grids[clamped];
+};
+
+const scheduleIdleRainWarmup = (cache) => {
+  if (!cache || !cache.grids || !cache.hourlyRain || cache._warming) return;
+  cache._warming = true;
+  let cursor = 0;
+  const total = cache.grids.length;
+  const step = () => {
+    if (RADAR_SESSION_STATE.rainCache !== cache) {
+      cache._warming = false;
+      return;
+    }
+    let computed = 0;
+    while (cursor < total && computed < 2) {
+      if (!cache.grids[cursor]) {
+        cache.grids[cursor] = computeRainHourField(cache.hourlyRain, cache.hourlyClouds || [], cursor);
+        computed += 1;
+      }
+      cursor += 1;
+    }
+    if (cursor < total) {
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(step, { timeout: 250 });
+      } else {
+        setTimeout(step, 35);
+      }
+    } else {
+      cache._warming = false;
+    }
+  };
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(step, { timeout: 300 });
+  } else {
+    setTimeout(step, 60);
+  }
+};
+
+const buildRainCacheFromRaw = (raw, fetchedAt = Date.now()) => {
+  const { hourlyRain, hourlyClouds, times, nowHourIdx } = raw;
+  const rows = PH_RAIN_GRID_LATS.length;
+  const cols = PH_RAIN_GRID_LNGS.length;
+
+  const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const parseDateMeta = (isoStr) => {
+    const datePart = String(isoStr).split('T')[0] || '';
+    const parts = datePart.split('-').map(Number);
+    const yr = parts[0] || 2026;
+    const mo = parts[1] || 1;
+    const dy = parts[2] || 1;
+    const dow = DAYS_SHORT[new Date(Date.UTC(yr, mo - 1, dy)).getUTCDay()] || '';
+    const shortDate = `${MONTHS_SHORT[mo - 1] || 'Jan'} ${dy}`;
+    return {
+      dateKey: datePart,
+      dateLabel: shortDate,
+      weekdayLabel: dow ? `${dow}, ${shortDate}` : shortDate
+    };
+  };
+
+  const formatTimeLabel = (isoStr, addHalfHour = false) => {
+    const hhmm = String(isoStr).split('T')[1] || '00:00';
+    const [hStr] = hhmm.split(':');
+    const hNum = Number(hStr);
+    const ampm = hNum >= 12 ? 'PM' : 'AM';
+    const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
+    return `${h12}:${addHalfHour ? '30' : '00'} ${ampm}`;
+  };
+
+  const builtFrames = [];
+  for (let h = 0; h < hourlyRain.length; h++) {
+    const steps = h < hourlyRain.length - 1 ? [0, 0.5] : [0];
+    const { dateKey, dateLabel, weekdayLabel } = parseDateMeta(times[h]);
+    steps.forEach((alpha) => {
+      let peakMm = 0;
+      let activeCells = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const v = alpha === 0
+            ? hourlyRain[h][r][c]
+            : hourlyRain[h][r][c] * (1 - alpha) + hourlyRain[h + 1][r][c] * alpha;
+          if (v >= 0.05) activeCells += 1;
+          if (v > peakMm) peakMm = v;
+        }
+      }
+
+      const relHrs = h + alpha - nowHourIdx;
+      let relTag = 'NOW';
+      if (relHrs < 0) {
+        relTag = `${Number.isInteger(relHrs) ? relHrs : relHrs.toFixed(1)}h`;
+      } else if (relHrs > 0) {
+        relTag = relHrs >= 24
+          ? `+${Math.round(relHrs)}h`
+          : `+${Number.isInteger(relHrs) ? relHrs : relHrs.toFixed(1)}h`;
+      }
+      builtFrames.push({
+        time: `${times[h]}-${alpha}`,
+        dateKey,
+        dateLabel,
+        weekdayLabel,
+        timeLabel: formatTimeLabel(times[h], alpha === 0.5),
+        relTag,
+        peakMm,
+        activeCells
+      });
+    });
+  }
+
+  const totalHours = Math.max(1, hourlyRain.length - 1);
+  const startIdx = Math.min(nowHourIdx * 2, builtFrames.length - 1);
+  // Lazy grids array: compute only the active NOW pair immediately (~4ms) and warm the rest during idle frames
+  const grids = new Array(hourlyRain.length).fill(null);
+  const cache = {
+    fetchedAt,
+    grids,
+    hourlyRain,
+    hourlyClouds,
+    totalHours,
+    builtFrames,
+    startIdx
+  };
+  ensureRainHourGrid(cache, nowHourIdx);
+  ensureRainHourGrid(cache, Math.min(totalHours, nowHourIdx + 1));
+  return cache;
+};
+
+const buildWindGridFromPayload = (payload) => {
+  const list = Array.isArray(payload) ? payload : [payload];
+  const times = Array.isArray(list[0]?.hourly?.time) ? list[0].hourly.time : [];
+  if (!times.length) throw new Error('Empty wind grid');
+
+  const rows = PH_WIND_GRID_LATS.length;
+  const cols = PH_WIND_GRID_LNGS.length;
+  const nowHourIdx = Math.min(3, times.length - 1);
+
+  const hourlyU = [];
+  const hourlyV = [];
+  const hourlyStats = [];
+
+  for (let t = 0; t < times.length; t++) {
+    const uMat = Array.from({ length: rows }, () => Array(cols).fill(0));
+    const vMat = Array.from({ length: rows }, () => Array(cols).fill(0));
+    let maxSpeed = 0;
+    let maxGust = 0;
+    let avgSum = 0;
+    let count = 0;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const hData = list[r * cols + c]?.hourly || {};
+        const spd = Number(hData.wind_speed_10m?.[t] || 0);
+        const gust = Number(hData.wind_gusts_10m?.[t] || spd);
+        const dirRad = (Number(hData.wind_direction_10m?.[t] || 0) * Math.PI) / 180;
+        uMat[r][c] = -spd * Math.sin(dirRad);
+        vMat[r][c] = -spd * Math.cos(dirRad);
+        if (spd > maxSpeed) maxSpeed = spd;
+        if (gust > maxGust) maxGust = gust;
+        avgSum += spd;
+        count += 1;
+      }
+    }
+
+    hourlyU.push(uMat);
+    hourlyV.push(vMat);
+    hourlyStats.push({
+      maxSpeed: Math.round(maxSpeed),
+      maxGust: Math.round(maxGust),
+      avgSpeed: count ? Math.round(avgSum / count) : 0
+    });
+  }
+
+  const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const builtFrames = [];
+  for (let h = 0; h < times.length; h++) {
+    const isoStr = String(times[h] || '');
+    const datePart = isoStr.split('T')[0] || '';
+    const parts = datePart.split('-').map(Number);
+    const yr = parts[0] || 2026;
+    const mo = parts[1] || 1;
+    const dy = parts[2] || 1;
+    const dow = DAYS_SHORT[new Date(Date.UTC(yr, mo - 1, dy)).getUTCDay()] || '';
+    const shortDate = `${MONTHS_SHORT[mo - 1] || 'Jan'} ${dy}`;
+    const weekdayLabel = dow ? `${dow}, ${shortDate}` : shortDate;
+    const hhmm = isoStr.split('T')[1] || '00:00';
+    const hNum = Number(hhmm.split(':')[0]);
+    const ampm = hNum >= 12 ? 'PM' : 'AM';
+    const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
+
+    const steps = h < times.length - 1 ? [0, 0.5] : [0];
+    steps.forEach((step) => {
+      const offsetH = h + step - nowHourIdx;
+      const isNow = Math.abs(offsetH) < 0.01;
+      const relTag = isNow ? 'NOW' : offsetH > 0 ? `+${offsetH}h` : `${offsetH}h`;
+      const stA = hourlyStats[h] || { maxSpeed: 0, maxGust: 0 };
+      const stB = hourlyStats[Math.min(times.length - 1, h + 1)] || stA;
+      const peakWindKmh = Math.round(stA.maxSpeed * (1 - step) + stB.maxSpeed * step);
+      const maxGustKmh = Math.round(stA.maxGust * (1 - step) + stB.maxGust * step);
+      builtFrames.push({
+        dateKey: datePart,
+        dateLabel: shortDate,
+        weekdayLabel,
+        timeLabel: `${h12}:${step > 0 ? '30' : '00'} ${ampm}`,
+        relTag,
+        isNow,
+        peakWindKmh,
+        maxGustKmh
+      });
+    });
+  }
+
+  const stats = hourlyStats[nowHourIdx] || hourlyStats[0];
+  return {
+    lats: PH_WIND_GRID_LATS,
+    lngs: PH_WIND_GRID_LNGS,
+    rows,
+    cols,
+    uMatrix: hourlyU[nowHourIdx],
+    vMatrix: hourlyV[nowHourIdx],
+    stats,
+    hourlyU,
+    hourlyV,
+    hourlyStats,
+    builtFrames,
+    nowHourIdx
+  };
+};
+
+const getFreshWindCache = () => {
+  const mem = RADAR_SESSION_STATE.windCache;
+  if (
+    mem &&
+    mem.grid?.hourlyU?.length &&
+    mem.grid?.builtFrames?.length &&
+    Date.now() - mem.fetchedAt < RADAR_CACHE_TTL_MS
+  ) {
+    return mem.grid;
+  }
+  try {
+    const raw = sessionStorage.getItem(RADAR_WIND_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        parsed.grid?.hourlyU?.length &&
+        parsed.grid?.builtFrames?.length &&
+        Date.now() - parsed.fetchedAt < RADAR_CACHE_TTL_MS
+      ) {
+        RADAR_SESSION_STATE.windCache = parsed;
+        return parsed.grid;
+      }
+    }
+  } catch (_) {}
+  return null;
+};
+
+const getFreshRainCache = () => {
+  const mem = RADAR_SESSION_STATE.rainCache;
+  if (mem && mem.grids?.length && Date.now() - mem.fetchedAt < RADAR_CACHE_TTL_MS) {
+    return mem;
+  }
+  try {
+    const raw = sessionStorage.getItem(RADAR_RAIN_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        parsed.raw?.hourlyRain?.length &&
+        Date.now() - parsed.fetchedAt < RADAR_CACHE_TTL_MS
+      ) {
+        const hydrated = buildRainCacheFromRaw(parsed.raw, parsed.fetchedAt);
+        RADAR_SESSION_STATE.rainCache = hydrated;
+        scheduleIdleRainWarmup(hydrated);
+        return hydrated;
+      }
+    }
+  } catch (_) {}
+  return null;
+};
+
+const fetchWindGridShared = () => {
+  const fresh = getFreshWindCache();
+  if (fresh) return Promise.resolve(fresh);
+  if (windGridInFlightPromise) return windGridInFlightPromise;
+
+  const lats = [];
+  const lngs = [];
+  PH_WIND_GRID_LATS.forEach((la) => {
+    PH_WIND_GRID_LNGS.forEach((lo) => {
+      lats.push(la);
+      lngs.push(lo);
+    });
+  });
+
+  const gridUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&past_hours=3&forecast_hours=69&timezone=Asia%2FManila`;
+  windGridInFlightPromise = fetch(gridUrl)
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then((payload) => {
+      const grid = buildWindGridFromPayload(payload);
+      const entry = { fetchedAt: Date.now(), grid };
+      RADAR_SESSION_STATE.windCache = entry;
+      try {
+        sessionStorage.setItem(RADAR_WIND_STORAGE_KEY, JSON.stringify(entry));
+      } catch (_) {}
+      return grid;
+    })
+    .finally(() => {
+      windGridInFlightPromise = null;
+    });
+
+  return windGridInFlightPromise;
+};
+
+const fetchRainGridShared = () => {
+  const fresh = getFreshRainCache();
+  if (fresh) return Promise.resolve(fresh);
+  if (rainGridInFlightPromise) return rainGridInFlightPromise;
+
+  const lats = [];
+  const lngs = [];
+  PH_RAIN_GRID_LATS.forEach((la) => {
+    PH_RAIN_GRID_LNGS.forEach((lo) => {
+      lats.push(la);
+      lngs.push(lo);
+    });
+  });
+
+  const rainUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&hourly=precipitation,rain,showers,cloud_cover&past_hours=3&forecast_hours=69&timezone=Asia%2FManila`;
+  rainGridInFlightPromise = fetch(rainUrl)
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then((payload) => {
+      const list = Array.isArray(payload) ? payload : [payload];
+      const times = Array.isArray(list[0]?.hourly?.time) ? list[0].hourly.time : [];
+      if (!times.length) throw new Error('Empty rain grid');
+
+      const rows = PH_RAIN_GRID_LATS.length;
+      const cols = PH_RAIN_GRID_LNGS.length;
+      const nowHourIdx = Math.min(3, times.length - 1);
+
+      const hourlyRain = times.map((_, tIdx) => {
+        const mat = Array.from({ length: rows }, () => Array(cols).fill(0));
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const pData = list[r * cols + c]?.hourly;
+            mat[r][c] = Number(pData?.precipitation?.[tIdx] ?? pData?.rain?.[tIdx] ?? 0);
+          }
+        }
+        return mat;
+      });
+
+      const hourlyClouds = times.map((_, tIdx) => {
+        const mat = Array.from({ length: rows }, () => Array(cols).fill(50));
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const pData = list[r * cols + c]?.hourly;
+            mat[r][c] = Number(pData?.cloud_cover?.[tIdx] ?? 50);
+          }
+        }
+        return mat;
+      });
+
+      const raw = { hourlyRain, hourlyClouds, times, nowHourIdx };
+      const fetchedAt = Date.now();
+      const cache = buildRainCacheFromRaw(raw, fetchedAt);
+      RADAR_SESSION_STATE.rainCache = cache;
+      scheduleIdleRainWarmup(cache);
+      try {
+        sessionStorage.setItem(RADAR_RAIN_STORAGE_KEY, JSON.stringify({ fetchedAt, raw }));
+      } catch (_) {}
+      return cache;
+    })
+    .finally(() => {
+      rainGridInFlightPromise = null;
+    });
+
+  return rainGridInFlightPromise;
+};
+
+const prefetchRadarWeatherGrids = () => {
+  fetchRainGridShared().catch(() => {});
+  fetchWindGridShared().catch(() => {});
 };
 
 function DisasterRadarHeatmapInner({
@@ -2358,6 +2783,25 @@ function DisasterRadarHeatmapInner({
   useEffect(() => {
     showWeatherRadarRef.current = showWeatherRadar;
   }, [showWeatherRadar]);
+
+  // Silent background prefetch of Rain Radar & Wind Flow weather grids once the map finishes initial paint
+  useEffect(() => {
+    if (!mapReady || lowBandwidthMode) return;
+    let idleId = null;
+    const timer = setTimeout(() => {
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(() => prefetchRadarWeatherGrids(), { timeout: 1500 });
+      } else {
+        prefetchRadarWeatherGrids();
+      }
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      if (idleId !== null && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+    };
+  }, [mapReady, lowBandwidthMode]);
 
   // ── 0A. Live Animated Wind Flow Streamlines (49-Point PAR Vector Field, Standalone or Synced 3-Day Forecast Timeline) ──
   useEffect(() => {
@@ -2989,134 +3433,25 @@ function DisasterRadarHeatmapInner({
     map.on('zoomend', handleZoomEnd);
     map.on('resize', handleResize);
 
-    if (windFieldGridRef.current?.hourlyU?.length && windFieldGridRef.current?.builtFrames?.length) {
-      if (windFieldGridRef.current.stats) {
-        setWindFlowStats(windFieldGridRef.current.stats);
+    const cachedWindGrid = (windFieldGridRef.current?.hourlyU?.length && windFieldGridRef.current?.builtFrames?.length)
+      ? windFieldGridRef.current
+      : getFreshWindCache();
+
+    if (cachedWindGrid) {
+      windFieldGridRef.current = cachedWindGrid;
+      if (cachedWindGrid.stats) {
+        setWindFlowStats(cachedWindGrid.stats);
       }
-      startAnimLoop(windFieldGridRef.current);
+      setWindFlowLoading(false);
+      startAnimLoop(cachedWindGrid);
     } else {
       setWindFlowLoading(true);
       setWindFlowError('');
-      const lats = [];
-      const lngs = [];
-      PH_WIND_GRID_LATS.forEach((la) => {
-        PH_WIND_GRID_LNGS.forEach((lo) => {
-          lats.push(la);
-          lngs.push(lo);
-        });
-      });
-
-      const gridUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&past_hours=3&forecast_hours=69&timezone=Asia%2FManila`;
-      fetch(gridUrl)
-        .then((r) => {
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          return r.json();
-        })
-        .then((payload) => {
+      fetchWindGridShared()
+        .then((grid) => {
           if (cancelled) return;
-          const list = Array.isArray(payload) ? payload : [payload];
-          const times = Array.isArray(list[0]?.hourly?.time) ? list[0].hourly.time : [];
-          if (!times.length) throw new Error('Empty wind grid');
-
-          const rows = PH_WIND_GRID_LATS.length;
-          const cols = PH_WIND_GRID_LNGS.length;
-          const nowHourIdx = Math.min(3, times.length - 1);
-
-          const hourlyU = [];
-          const hourlyV = [];
-          const hourlyStats = [];
-
-          for (let t = 0; t < times.length; t++) {
-            const uMat = Array.from({ length: rows }, () => Array(cols).fill(0));
-            const vMat = Array.from({ length: rows }, () => Array(cols).fill(0));
-            let maxSpeed = 0;
-            let maxGust = 0;
-            let avgSum = 0;
-            let count = 0;
-
-            for (let r = 0; r < rows; r++) {
-              for (let c = 0; c < cols; c++) {
-                const hData = list[r * cols + c]?.hourly || {};
-                const spd = Number(hData.wind_speed_10m?.[t] || 0);
-                const gust = Number(hData.wind_gusts_10m?.[t] || spd);
-                const dirRad = (Number(hData.wind_direction_10m?.[t] || 0) * Math.PI) / 180;
-                uMat[r][c] = -spd * Math.sin(dirRad);
-                vMat[r][c] = -spd * Math.cos(dirRad);
-                if (spd > maxSpeed) maxSpeed = spd;
-                if (gust > maxGust) maxGust = gust;
-                avgSum += spd;
-                count += 1;
-              }
-            }
-
-            hourlyU.push(uMat);
-            hourlyV.push(vMat);
-            hourlyStats.push({
-              maxSpeed: Math.round(maxSpeed),
-              maxGust: Math.round(maxGust),
-              avgSpeed: count ? Math.round(avgSum / count) : 0
-            });
-          }
-
-          // Build matching half-hourly 3-day timeline frames so Wind Flow also powers the timeline rail standalone
-          const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-          const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-          const builtFrames = [];
-          for (let h = 0; h < times.length; h++) {
-            const isoStr = String(times[h] || '');
-            const datePart = isoStr.split('T')[0] || '';
-            const parts = datePart.split('-').map(Number);
-            const yr = parts[0] || 2026;
-            const mo = parts[1] || 1;
-            const dy = parts[2] || 1;
-            const dow = DAYS_SHORT[new Date(Date.UTC(yr, mo - 1, dy)).getUTCDay()] || '';
-            const shortDate = `${MONTHS_SHORT[mo - 1] || 'Jan'} ${dy}`;
-            const weekdayLabel = dow ? `${dow}, ${shortDate}` : shortDate;
-            const hhmm = isoStr.split('T')[1] || '00:00';
-            const hNum = Number(hhmm.split(':')[0]);
-            const ampm = hNum >= 12 ? 'PM' : 'AM';
-            const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
-
-            const steps = h < times.length - 1 ? [0, 0.5] : [0];
-            steps.forEach((step) => {
-              const offsetH = h + step - nowHourIdx;
-              const isNow = Math.abs(offsetH) < 0.01;
-              const relTag = isNow ? 'NOW' : offsetH > 0 ? `+${offsetH}h` : `${offsetH}h`;
-              const stA = hourlyStats[h] || { maxSpeed: 0, maxGust: 0 };
-              const stB = hourlyStats[Math.min(times.length - 1, h + 1)] || stA;
-              const peakWindKmh = Math.round(stA.maxSpeed * (1 - step) + stB.maxSpeed * step);
-              const maxGustKmh = Math.round(stA.maxGust * (1 - step) + stB.maxGust * step);
-              builtFrames.push({
-                dateKey: datePart,
-                dateLabel: shortDate,
-                weekdayLabel,
-                timeLabel: `${h12}:${step > 0 ? '30' : '00'} ${ampm}`,
-                relTag,
-                isNow,
-                peakWindKmh,
-                maxGustKmh
-              });
-            });
-          }
-
-          const stats = hourlyStats[nowHourIdx] || hourlyStats[0];
-          const grid = {
-            lats: PH_WIND_GRID_LATS,
-            lngs: PH_WIND_GRID_LNGS,
-            rows,
-            cols,
-            uMatrix: hourlyU[nowHourIdx],
-            vMatrix: hourlyV[nowHourIdx],
-            stats,
-            hourlyU,
-            hourlyV,
-            hourlyStats,
-            builtFrames,
-            nowHourIdx
-          };
           windFieldGridRef.current = grid;
-          RADAR_SESSION_STATE.windCache = { fetchedAt: Date.now(), grid };
-          setWindFlowStats(stats);
+          setWindFlowStats(grid.stats);
           startAnimLoop(grid);
         })
         .catch(() => {
@@ -3473,17 +3808,18 @@ function DisasterRadarHeatmapInner({
       if (wrappedT <= totalHours) {
         const h0 = Math.min(totalHours - 1, Math.floor(wrappedT));
         const h1 = Math.min(totalHours, h0 + 1);
-        gridA = grids[h0];
-        gridB = grids[h1];
+        gridA = ensureRainHourGrid(fields, h0);
+        gridB = ensureRainHourGrid(fields, h1);
         frac = wrappedT - h0;
       } else {
         // Seamless loop morph from last hour back into hour 0 (zero snap at cycle end)
-        gridA = grids[totalHours];
-        gridB = grids[0];
+        gridA = ensureRainHourGrid(fields, totalHours);
+        gridB = ensureRainHourGrid(fields, 0);
         const u = (wrappedT - totalHours) / wrapLen;
         // Smoothstep easing across the wrap seam
         frac = u * u * (3 - 2 * u);
       }
+      if (!gridA || !gridB) return;
 
       const invFrac = 1 - frac;
       const lutScale = (RAIN_LUT_SIZE - 1) / RAIN_LUT_MAX_MM;
@@ -3594,7 +3930,7 @@ function DisasterRadarHeatmapInner({
         : startIdx / 2;
       const restoredIdx = Math.min(maxFrameIdx, Math.round(restoredTime * 2));
 
-      rainHourlyFieldsRef.current = { grids, totalHours };
+      rainHourlyFieldsRef.current = data;
       rainGridFramesRef.current = builtFrames;
       rainAnimTimeRef.current = restoredTime;
       rainLastDiscreteIdxRef.current = restoredIdx;
@@ -3669,161 +4005,15 @@ function DisasterRadarHeatmapInner({
       rainAnimRafRef.current = requestAnimationFrame(tick);
     };
 
-    const cachedRain = RADAR_SESSION_STATE.rainCache;
-    if (cachedRain && (Date.now() - cachedRain.fetchedAt < RADAR_CACHE_TTL_MS)) {
+    const cachedRain = getFreshRainCache();
+    if (cachedRain) {
       startRainLoopFromData(cachedRain);
     } else {
-      const lats = [];
-      const lngs = [];
-      PH_RAIN_GRID_LATS.forEach((la) => {
-        PH_RAIN_GRID_LNGS.forEach((lo) => {
-          lats.push(la);
-          lngs.push(lo);
-        });
-      });
-
-      const rainUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lngs.join(',')}&hourly=precipitation,rain,showers,cloud_cover&past_hours=3&forecast_hours=69&timezone=Asia%2FManila`;
-
-      fetch(rainUrl)
-        .then((r) => {
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          return r.json();
-        })
-        .then((payload) => {
+      setWeatherRadarLoading(true);
+      setWeatherRadarError('');
+      fetchRainGridShared()
+        .then((freshCache) => {
           if (cancelled || !mapRef.current) return;
-          const list = Array.isArray(payload) ? payload : [payload];
-          const times = Array.isArray(list[0]?.hourly?.time) ? list[0].hourly.time : [];
-          if (!times.length) {
-            setWeatherRadarError('Live precipitation grid unavailable');
-            return;
-          }
-
-          const rows = PH_RAIN_GRID_LATS.length;
-          const cols = PH_RAIN_GRID_LNGS.length;
-          const nowHourIdx = Math.min(3, times.length - 1);
-
-          const hourlyRain = times.map((_, tIdx) => {
-            const mat = Array.from({ length: rows }, () => Array(cols).fill(0));
-            for (let r = 0; r < rows; r++) {
-              for (let c = 0; c < cols; c++) {
-                const pData = list[r * cols + c]?.hourly;
-                mat[r][c] = Number(pData?.precipitation?.[tIdx] ?? pData?.rain?.[tIdx] ?? 0);
-              }
-            }
-            return mat;
-          });
-
-          const hourlyClouds = times.map((_, tIdx) => {
-            const mat = Array.from({ length: rows }, () => Array(cols).fill(50));
-            for (let r = 0; r < rows; r++) {
-              for (let c = 0; c < cols; c++) {
-                const pData = list[r * cols + c]?.hourly;
-                mat[r][c] = Number(pData?.cloud_cover?.[tIdx] ?? 50);
-              }
-            }
-            return mat;
-          });
-
-          const minLat = 3.0, maxLat = 25.0, minLng = 113.0, maxLng = 136.0;
-          const precomputedGrids = hourlyRain.map((rainMat, hIdx) => {
-            const cloudMat = hourlyClouds[hIdx];
-            const field = new Float32Array(RAIN_FIELD_W * RAIN_FIELD_H);
-            let p = 0;
-            for (let y = 0; y < RAIN_FIELD_H; y++) {
-              const lat = maxLat - (y / (RAIN_FIELD_H - 1)) * (maxLat - minLat);
-              for (let x = 0; x < RAIN_FIELD_W; x++, p++) {
-                const lng = minLng + (x / (RAIN_FIELD_W - 1)) * (maxLng - minLng);
-                const baseMm = bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, rainMat, lat, lng);
-                if (baseMm >= 0.015) {
-                  const cloudPct = Math.max(
-                    0.35,
-                    Math.min(1.18, bicubicScalarGrid(PH_RAIN_GRID_LATS, PH_RAIN_GRID_LNGS, cloudMat, lat, lng) / 85)
-                  );
-                  field[p] = baseMm * cloudPct;
-                }
-              }
-            }
-            return field;
-          });
-
-          const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-          const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-          const parseDateMeta = (isoStr) => {
-            const datePart = String(isoStr).split('T')[0] || '';
-            const parts = datePart.split('-').map(Number);
-            const yr = parts[0] || 2026;
-            const mo = parts[1] || 1;
-            const dy = parts[2] || 1;
-            const dow = DAYS_SHORT[new Date(Date.UTC(yr, mo - 1, dy)).getUTCDay()] || '';
-            const shortDate = `${MONTHS_SHORT[mo - 1] || 'Jan'} ${dy}`;
-            return {
-              dateKey: datePart,
-              dateLabel: shortDate,
-              weekdayLabel: dow ? `${dow}, ${shortDate}` : shortDate
-            };
-          };
-
-          const formatTimeLabel = (isoStr, addHalfHour = false) => {
-            const hhmm = String(isoStr).split('T')[1] || '00:00';
-            const [hStr] = hhmm.split(':');
-            const hNum = Number(hStr);
-            const ampm = hNum >= 12 ? 'PM' : 'AM';
-            const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
-            return `${h12}:${addHalfHour ? '30' : '00'} ${ampm}`;
-          };
-
-          const builtFrames = [];
-          for (let h = 0; h < hourlyRain.length; h++) {
-            const steps = h < hourlyRain.length - 1 ? [0, 0.5] : [0];
-            const { dateKey, dateLabel, weekdayLabel } = parseDateMeta(times[h]);
-            steps.forEach((alpha) => {
-              const mat = alpha === 0
-                ? hourlyRain[h]
-                : hourlyRain[h].map((row, r) =>
-                  row.map((val, c) => val * (1 - alpha) + hourlyRain[h + 1][r][c] * alpha)
-                );
-
-              let peakMm = 0;
-              let activeCells = 0;
-              for (let r = 0; r < rows; r++) {
-                for (let c = 0; c < cols; c++) {
-                  if (mat[r][c] >= 0.05) activeCells += 1;
-                  if (mat[r][c] > peakMm) peakMm = mat[r][c];
-                }
-              }
-
-              const relHrs = h + alpha - nowHourIdx;
-              let relTag = 'NOW';
-              if (relHrs < 0) {
-                relTag = `${Number.isInteger(relHrs) ? relHrs : relHrs.toFixed(1)}h`;
-              } else if (relHrs > 0) {
-                relTag = relHrs >= 24
-                  ? `+${Math.round(relHrs)}h`
-                  : `+${Number.isInteger(relHrs) ? relHrs : relHrs.toFixed(1)}h`;
-              }
-              builtFrames.push({
-                time: `${times[h]}-${alpha}`,
-                dateKey,
-                dateLabel,
-                weekdayLabel,
-                timeLabel: formatTimeLabel(times[h], alpha === 0.5),
-                relTag,
-                peakMm,
-                activeCells
-              });
-            });
-          }
-
-          const totalHours = Math.max(1, precomputedGrids.length - 1);
-          const startIdx = Math.min(nowHourIdx * 2, builtFrames.length - 1);
-          const freshCache = {
-            fetchedAt: Date.now(),
-            grids: precomputedGrids,
-            totalHours,
-            builtFrames,
-            startIdx
-          };
-          RADAR_SESSION_STATE.rainCache = freshCache;
           startRainLoopFromData(freshCache);
         })
         .catch(() => {
@@ -7331,11 +7521,14 @@ function DisasterRadarHeatmapInner({
                         <span className="radar-overlay-row-right">
                           {showWeatherRadar && (
                             <span className="radar-overlay-metric">
-                              {weatherRadarLoading
-                                ? '...'
-                                : weatherRadarFrames[weatherRadarFrameIdx]?.peakMm > 0
-                                  ? `${weatherRadarFrames[weatherRadarFrameIdx].peakMm.toFixed(1)} mm/h`
-                                  : 'Live'}
+                              {weatherRadarLoading ? (
+                                <span className="radar-inline-loading">
+                                  <span className="material-symbols-outlined radar-inline-spin">progress_activity</span>
+                                  <span>Loading</span>
+                                </span>
+                              ) : weatherRadarFrames[weatherRadarFrameIdx]?.peakMm > 0
+                                ? `${weatherRadarFrames[weatherRadarFrameIdx].peakMm.toFixed(1)} mm/h`
+                                : 'Live'}
                             </span>
                           )}
                           <span className={`radar-mini-switch${showWeatherRadar ? ' is-on' : ''}`} />
@@ -7355,7 +7548,12 @@ function DisasterRadarHeatmapInner({
                         <span className="radar-overlay-row-right">
                           {showWindFlow && (
                             <span className="radar-overlay-metric">
-                              {windFlowLoading ? '...' : windFlowStats ? `${windFlowStats.maxSpeed} km/h` : ''}
+                              {windFlowLoading ? (
+                                <span className="radar-inline-loading">
+                                  <span className="material-symbols-outlined radar-inline-spin">progress_activity</span>
+                                  <span>Loading</span>
+                                </span>
+                              ) : windFlowStats ? `${windFlowStats.maxSpeed} km/h` : ''}
                             </span>
                           )}
                           <span className={`radar-mini-switch${showWindFlow ? ' is-on' : ''}`} />
@@ -7728,6 +7926,9 @@ function DisasterRadarHeatmapInner({
                     <button
                       type="button"
                       className={`radar-dock-seg${isLayersOpen ? ' is-open' : ''}${activeHazardCount > 0 ? ' is-accent' : ''}`}
+                      onMouseEnter={() => {
+                        if (!lowBandwidthMode) prefetchRadarWeatherGrids();
+                      }}
                       onClick={() => {
                         setIsLayersOpen((prev) => {
                           const next = !prev;
