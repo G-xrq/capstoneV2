@@ -564,7 +564,7 @@ export default function AdminDonorsPanel({
                           </div>
                           <div className="adp-contrib-sub">
                             {Number(donor.onChainTxCount || 0)}{' '}
-                            {Number(donor.onChainTxCount || 0) === 1 ? 'verified gift' : 'verified gifts'}
+                            {Number(donor.onChainTxCount || 0) === 1 ? 'verified donation' : 'verified donations'}
                           </div>
                         </td>
 

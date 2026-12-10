@@ -1952,7 +1952,7 @@ export default function LandingView({
               </div>
               <h4 className="bbdrts-rail-title">Zero-Wallet Blockchain Proof</h4>
               <p className="bbdrts-rail-desc">
-                No cryptocurrency or wallet needed. Our gasless relayer automatically anchors every verified PHP gift and payout proof onto Ethereum Sepolia.
+                No cryptocurrency or wallet needed. Our gasless relayer automatically anchors every verified PHP donation and payout proof onto Ethereum Sepolia.
               </p>
               <div className="bbdrts-rail-features">
                 <div className="bbdrts-rail-feature-item">

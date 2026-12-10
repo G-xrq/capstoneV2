@@ -1274,9 +1274,11 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                             verified
                           </span>
                         </div>
-                        <p className="dbo-hero-sub">
-                          {interfaceMode === 'simplified' ? wt.donorHeroSubSimple : wt.donorHeroSub}
-                        </p>
+                        {currentUser?.bio && String(currentUser.bio).trim() && (
+                          <p className="dbo-hero-sub">
+                            {String(currentUser.bio).trim()}
+                          </p>
+                        )}
                       </div>
                     </div>
 

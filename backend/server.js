@@ -7042,7 +7042,7 @@ app.post('/api/manual-donations/:id/:action', authenticateToken, async (req, res
 
 app.post('/api/donations', async (req, res) => {
   return res.status(410).json({
-    error: 'Direct ETH / MetaMask donations have been retired. Please donate in Philippine Pesos via GCash, Maya, Bank Transfer, or Card — every verified gift is automatically notarized gaslessly on Ethereum Sepolia.'
+    error: 'Direct ETH / MetaMask donations have been retired. Please donate in Philippine Pesos via GCash, Maya, Bank Transfer, or Card — every verified donation is automatically notarized gaslessly on Ethereum Sepolia.'
   });
   const maintGuard = await checkMaintenanceGuard('DONATIONS', req.user);
   if (maintGuard) return res.status(503).json(maintGuard);
