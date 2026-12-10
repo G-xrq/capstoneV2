@@ -258,11 +258,12 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
   // Clamp selectedBatchIdx cleanly if disbursements array shrinks
   const safeBatchIdx = disbursements.length > 0 ? Math.min(selectedBatchIdx, disbursements.length - 1) : 0;
 
+  // Display batches chronologically left-to-right: Batch #1, Batch #2, ...
   const parsedBatches = useMemo(() => {
-    return disbursements.map((d, idx) => ({
+    return [...disbursements].reverse().map((d, idx) => ({
       d,
       idx,
-      batchNumber: disbursements.length - idx,
+      batchNumber: idx + 1,
       proofData: parseProofData(d.proofUrl)
     }));
   }, [disbursements]);
