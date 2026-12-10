@@ -114,6 +114,7 @@ export default function OrganizationView({
   const { showSuccess, showWarning, showError } = useToast();
   const wt = useMemo(() => getWorkspaceStrings(language), [language]);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [settingsInitialTab, setSettingsInitialTab] = useState(null);
   const [showNgoGuide, setShowNgoGuide] = useState(() => {
     try { return localStorage.getItem('bbdrts_dismiss_ngo_guide') !== 'true'; } catch (_) { return true; }
   });
@@ -303,8 +304,15 @@ export default function OrganizationView({
     const handleTabNav = (e) => {
       const targetTab = e?.detail?.tab;
       if (!targetTab) return;
-      const resolved = targetTab === 'reports' ? 'analytics' : targetTab;
+      const resolved = targetTab === 'reports' ? 'analytics' : (targetTab === 'campaigns' ? 'all-campaigns' : targetTab);
       if (resolved === 'sec-kyc') fetchKycData();
+      if (resolved === 'settings' && e?.detail?.subTab) {
+        setSettingsInitialTab(e.detail.subTab);
+      }
+      if (e?.detail?.searchQuery) {
+        if (resolved === 'my-campaigns') setSearchQueryMy(String(e.detail.searchQuery));
+        else if (resolved === 'all-campaigns') setSearchQueryAll(String(e.detail.searchQuery));
+      }
       setActiveTab(resolved);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -2872,13 +2880,21 @@ export default function OrganizationView({
             >
               <span className="material-symbols-outlined">receipt_long</span>
               <span>{wt.donationLedger}</span>
-              {openOrgDisputesCount > 0 && (
+              {openOrgDisputesCount > 0 ? (
                 <span
                   className="ref-nav-count tab-count"
                   style={{ background: '#ef4444', color: '#ffffff', fontWeight: 800 }}
                   title={`${openOrgDisputesCount} active donor audit ${openOrgDisputesCount === 1 ? 'dispute' : 'disputes'} requiring counter-proof`}
                 >
                   {openOrgDisputesCount}
+                </span>
+              ) : (pendingDonations || []).length > 0 && (
+                <span
+                  className="ref-nav-count tab-count"
+                  style={{ background: '#f59e0b', color: '#09090b', fontWeight: 800 }}
+                  title={`${pendingDonations.length} pending donation ${pendingDonations.length === 1 ? 'slip' : 'slips'} awaiting verification`}
+                >
+                  {pendingDonations.length}
                 </span>
               )}
             </button>
@@ -3122,6 +3138,79 @@ export default function OrganizationView({
                       </button>
                     </div>
                   )}
+
+                  {/* Inline Action Notice: Pending Donation Slips or Active Disputes */}
+                  {((pendingDonations || []).length > 0 || openOrgDisputesCount > 0) && (
+                    <div className="dbo-pending-banner">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <span
+                          className="material-symbols-outlined"
+                          style={{ color: openOrgDisputesCount > 0 ? '#ef4444' : '#f59e0b', fontSize: '19px', flexShrink: 0 }}
+                        >
+                          {openOrgDisputesCount > 0 ? 'gavel' : 'pending_actions'}
+                        </span>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)' }}>
+                          {openOrgDisputesCount > 0 && (
+                            <>
+                              <strong>{openOrgDisputesCount} active donor {openOrgDisputesCount === 1 ? 'dispute' : 'disputes'}</strong> awaiting counter-proof
+                              {(pendingDonations || []).length > 0 ? ' · ' : '.'}
+                            </>
+                          )}
+                          {(pendingDonations || []).length > 0 && (
+                            <>
+                              <strong>{pendingDonations.length} pending donation {pendingDonations.length === 1 ? 'slip' : 'slips'}</strong> awaiting verification.
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                        {openOrgDisputesCount > 0 && (
+                          <button
+                            type="button"
+                            className="dbo-cmd-btn"
+                            onClick={() => { setLedgerView('ledger'); setActiveTab('ledger'); }}
+                            style={{ height: '30px', padding: '0 12px', fontSize: '0.74rem', borderColor: 'rgba(239,68,68,0.4)', color: '#ef4444' }}
+                          >
+                            <span>Respond ({openOrgDisputesCount})</span>
+                          </button>
+                        )}
+                        {(pendingDonations || []).length > 0 && (
+                          <button
+                            type="button"
+                            className="dbo-cmd-btn dbo-cmd-btn--primary"
+                            onClick={() => { setLedgerView('pending'); setActiveTab('ledger'); }}
+                            style={{ height: '30px', padding: '0 12px', fontSize: '0.74rem' }}
+                          >
+                            <span>Review Slips ({pendingDonations.length})</span>
+                            <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Inline Action Notice: Approved NGO with 0 Reusable Payment QRs */}
+                  {isSecApproved && savedQrList.length === 0 && !getProfileReliefChannels().hasAny && (
+                    <div className="dbo-pending-banner">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <span className="material-symbols-outlined" style={{ color: 'var(--ui-accent, #10b981)', fontSize: '19px', flexShrink: 0 }}>
+                          qr_code_2
+                        </span>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)' }}>
+                          <strong>Set up reusable Payment QRs</strong> to attach verified GCash, Maya, or Bank channels to new campaigns in 1 click.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="dbo-cmd-btn"
+                        onClick={() => { setSettingsInitialTab('qr_library'); setActiveTab('settings'); }}
+                        style={{ height: '30px', padding: '0 12px', fontSize: '0.74rem', flexShrink: 0 }}
+                      >
+                        <span>Set Up Payment QRs</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Integrated 4-Column Editorial KPI Deck */}
@@ -3170,8 +3259,11 @@ export default function OrganizationView({
                   <button
                     type="button"
                     className="dbo-org-kpi"
-                    onClick={() => setActiveTab('ledger')}
-                    title="Open immutable donation ledger"
+                    onClick={() => {
+                      if ((pendingDonations || []).length > 0) setLedgerView('pending');
+                      setActiveTab('ledger');
+                    }}
+                    title={(pendingDonations || []).length > 0 ? `Review ${pendingDonations.length} pending slips in Donation Ledger` : 'Open immutable donation ledger'}
                   >
                     <span className="dbo-org-kpi-head">
                       <span className="dbo-org-kpi-label">
@@ -3182,7 +3274,9 @@ export default function OrganizationView({
                     </span>
                     <LiveCounter value={donationsCount} duration={850} className="dbo-org-kpi-val" />
                     <span className="dbo-org-kpi-sub">
-                      {interfaceMode === 'simplified' ? wt.kpiVerifiedReceiptsSub : wt.kpiImmutableReceipts}
+                      {(pendingDonations || []).length > 0
+                        ? `${pendingDonations.length} pending review`
+                        : (interfaceMode === 'simplified' ? wt.kpiVerifiedReceiptsSub : wt.kpiImmutableReceipts)}
                     </span>
                   </button>
 
@@ -3295,8 +3389,13 @@ export default function OrganizationView({
                                   <button
                                     type="button"
                                     className={`dbo-row-icon-btn ${interfaceMode === 'simplified' ? 'is-labeled' : ''}`}
-                                    onClick={() => setActiveTab('ledger')}
-                                    title={wt.openLedger}
+                                    onClick={() => {
+                                      setLedgerView('ledger');
+                                      setLedgerCampaignFilter(String(camp.id));
+                                      setCurrentPageLedger(1);
+                                      setActiveTab('ledger');
+                                    }}
+                                    title={`Open ledger filtered to ${camp.title}`}
                                     aria-label={wt.openLedger}
                                   >
                                     <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
@@ -3361,8 +3460,13 @@ export default function OrganizationView({
                                       <button
                                         type="button"
                                         className={`dbo-row-icon-btn ${interfaceMode === 'simplified' ? 'is-labeled' : ''}`}
-                                        onClick={() => setActiveTab('ledger')}
-                                        title={wt.openLedger}
+                                        onClick={() => {
+                                          setLedgerView('ledger');
+                                          setLedgerCampaignFilter(String(camp.id));
+                                          setCurrentPageLedger(1);
+                                          setActiveTab('ledger');
+                                        }}
+                                        title={`Open ledger filtered to ${camp.title}`}
                                         aria-label={wt.openLedger}
                                       >
                                         <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>receipt_long</span>
@@ -3408,9 +3512,40 @@ export default function OrganizationView({
                     {donationsCount === 0 ? (
                       <div style={{ padding: '28px 20px', textAlign: 'center' }}>
                         <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>{wt.noInboundYet}</div>
-                        <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', margin: '6px 0 0', lineHeight: 1.5 }}>
+                        <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', margin: '6px 0 14px', lineHeight: 1.5 }}>
                           {wt.noInboundYetSub}
                         </p>
+                        {(pendingDonations || []).length > 0 ? (
+                          <button
+                            type="button"
+                            className="dbo-row-donate-btn"
+                            style={{ display: 'inline-flex', margin: '0 auto' }}
+                            onClick={() => { setLedgerView('pending'); setActiveTab('ledger'); }}
+                          >
+                            <span>Review Pending Slips ({pendingDonations.length})</span>
+                            <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
+                          </button>
+                        ) : (myCampaigns || []).length > 0 ? (
+                          <button
+                            type="button"
+                            className="dbo-row-donate-btn"
+                            style={{ display: 'inline-flex', margin: '0 auto' }}
+                            onClick={() => setShowDeclareDepositModal(true)}
+                          >
+                            <span>Log Direct Deposit</span>
+                            <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>add_card</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="dbo-row-donate-btn"
+                            style={{ display: 'inline-flex', margin: '0 auto' }}
+                            onClick={() => setActiveTab('create')}
+                          >
+                            <span>{wt.deployCampaign}</span>
+                            <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>arrow_forward</span>
+                          </button>
+                        )}
                       </div>
                     ) : (
                       <>
@@ -3524,6 +3659,14 @@ export default function OrganizationView({
               </div>
 
               <div className="admin-page-header-actions">
+                <button
+                  type="button"
+                  className="dbo-cmd-btn dbo-cmd-btn--primary"
+                  onClick={() => setActiveTab('create')}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>rocket_launch</span>
+                  <span>{wt.deployCampaign}</span>
+                </button>
                 <button
                   type="button"
                   className="dbo-cmd-btn"
@@ -3768,7 +3911,13 @@ export default function OrganizationView({
                 <button
                   type="button"
                   className="db-btn"
-                  onClick={() => { setCategoryFilterAll('ALL'); setSearchQueryAll(''); }}
+                  onClick={() => {
+                    setCategoryFilterAll('ALL');
+                    setStatusFilterAll('ACTIVE');
+                    setUrgencyFilterAll('ALL');
+                    setSelectedTagsAll([]);
+                    setSearchQueryAll('');
+                  }}
                 >
                   <span>Reset Filters</span>
                 </button>
@@ -3845,6 +3994,14 @@ export default function OrganizationView({
               </div>
 
               <div className="admin-page-header-actions">
+                <button
+                  type="button"
+                  className="dbo-cmd-btn dbo-cmd-btn--primary"
+                  onClick={() => setActiveTab('create')}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>rocket_launch</span>
+                  <span>{wt.deployCampaign}</span>
+                </button>
                 <button
                   type="button"
                   className="dbo-cmd-btn"
@@ -4107,7 +4264,13 @@ export default function OrganizationView({
                 <button
                   type="button"
                   className="db-btn"
-                  onClick={() => { setCategoryFilterMy('ALL'); setUrgencyFilterMy('ALL'); setSearchQueryMy(''); }}
+                  onClick={() => {
+                    setCategoryFilterMy('ALL');
+                    setStatusFilterMy('ALL');
+                    setUrgencyFilterMy('ALL');
+                    setSelectedTagsMy([]);
+                    setSearchQueryMy('');
+                  }}
                 >
                   <span>Reset Filters</span>
                 </button>
@@ -4207,9 +4370,19 @@ export default function OrganizationView({
                 </p>
                 <div style={{ marginTop: '24px', padding: '12px 24px', background: 'rgba(255,255,255,0.05)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)' }}>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-                    Please check back later or contact the system administrator to expedite your approval.
+                    Submit or review your SEC accreditation documents to unlock campaign deployment.
                   </p>
                 </div>
+                <button
+                  type="button"
+                  className="dbo-cmd-btn dbo-cmd-btn--primary"
+                  style={{ marginTop: '18px', height: '38px', padding: '0 18px', fontSize: '0.82rem' }}
+                  onClick={() => { fetchKycData(); setActiveTab('sec-kyc'); }}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>verified_user</span>
+                  <span>Go to SEC Accreditation</span>
+                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>
+                </button>
               </div>
             ) : (
               <div className="fade-in deploy-campaign-card dc-shell">
@@ -6097,6 +6270,11 @@ export default function OrganizationView({
               apiUrl={API_URL}
               onRefresh={fetchOrgDisputes}
               onToast={(msg) => showSuccess(msg, 'Counter-Proof Submitted')}
+              onInspectDisputeReceipt={(dp) => {
+                setLedgerView('ledger');
+                setSearchQueryLedger(dp?.referenceNumber || dp?.campaignTitle || '');
+                setCurrentPageLedger(1);
+              }}
             />
 
             {/* ── Compact 3-Metric Executive Strip (Monochrome Geist) ── */}
@@ -6829,6 +7007,38 @@ export default function OrganizationView({
                 <div className="db-empty-title">No transactions recorded yet</div>
                 <div className="db-empty-desc">
                   When donors contribute to your relief campaigns, immutable cryptographic receipts will appear here in real time.
+                </div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '14px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                  {(pendingDonations || []).length > 0 && (
+                    <button
+                      type="button"
+                      className="dbo-cmd-btn dbo-cmd-btn--primary"
+                      onClick={() => setLedgerView('pending')}
+                      style={{ height: '32px', padding: '0 14px', fontSize: '0.76rem' }}
+                    >
+                      <span>Review Pending Slips ({pendingDonations.length})</span>
+                    </button>
+                  )}
+                  {(myCampaigns || []).length > 0 ? (
+                    <button
+                      type="button"
+                      className="dbo-cmd-btn"
+                      onClick={() => setShowDeclareDepositModal(true)}
+                      style={{ height: '32px', padding: '0 14px', fontSize: '0.76rem' }}
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>add_card</span>
+                      <span>Log Direct Deposit</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="dbo-cmd-btn dbo-cmd-btn--primary"
+                      onClick={() => setActiveTab('create')}
+                      style={{ height: '32px', padding: '0 14px', fontSize: '0.76rem' }}
+                    >
+                      <span>Deploy First Campaign</span>
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (filteredLedger || []).length === 0 ? (
@@ -8433,6 +8643,14 @@ export default function OrganizationView({
               <div className="admin-page-header-actions">
                 <button
                   type="button"
+                  className="dbo-cmd-btn dbo-cmd-btn--primary"
+                  onClick={() => setActiveTab('create')}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>rocket_launch</span>
+                  <span>{wt.deployCampaign}</span>
+                </button>
+                <button
+                  type="button"
                   className="dbo-cmd-btn"
                   onClick={fetchCampaigns}
                   disabled={fetchingCampaigns}
@@ -8453,8 +8671,14 @@ export default function OrganizationView({
               reducedMotion={reducedMotion}
               language={language}
               onSelectCampaign={(c) => {
-                setActiveTab('all-campaigns');
-                setSearchQueryAll(c.title || '');
+                const isOwn = (myCampaigns || []).some(m => String(m.id) === String(c?.id));
+                if (isOwn) {
+                  setSearchQueryMy(c.title || '');
+                  setActiveTab('my-campaigns');
+                } else {
+                  setSearchQueryAll(c.title || '');
+                  setActiveTab('all-campaigns');
+                }
               }}
             />
           </div>
@@ -8465,7 +8689,14 @@ export default function OrganizationView({
           <div key="tab-org-analytics" className="donor-tab-transition">
             <AnalyticsReportsPanel
               mode="organization"
-              onNavigateTab={(tab) => setActiveTab(tab)}
+              onNavigateTab={(tab) => {
+                if (tab === 'ledger:pending') {
+                  setLedgerView('pending');
+                  setActiveTab('ledger');
+                } else {
+                  setActiveTab(tab);
+                }
+              }}
             />
           </div>
         )}
@@ -8481,6 +8712,7 @@ export default function OrganizationView({
               handleConnectWallet={handleConnectWallet}
               handleLogout={handleLogout}
               updateDbWallet={updateDbWallet}
+              initialTab={settingsInitialTab}
               theme={theme}
               themeMode={themeMode}
               setTheme={setTheme}
@@ -9199,9 +9431,22 @@ export default function OrganizationView({
                   <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                     No saved {showSelectQrModal} QR codes found
                   </div>
-                  <p style={{ fontSize: '0.72rem', margin: '4px 0 0 0' }}>
+                  <p style={{ fontSize: '0.72rem', margin: '4px 0 12px 0' }}>
                     Upload a new QR code in the campaign creation form or in Profile &amp; Settings &gt; Relief Channels.
                   </p>
+                  <button
+                    type="button"
+                    className="dbo-cmd-btn dbo-cmd-btn--primary"
+                    style={{ height: '30px', padding: '0 12px', fontSize: '0.74rem', margin: '0 auto' }}
+                    onClick={() => {
+                      setShowSelectQrModal(null);
+                      setSettingsInitialTab('qr_library');
+                      setActiveTab('settings');
+                    }}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>qr_code_2</span>
+                    <span>Open QR Library in Settings</span>
+                  </button>
                 </div>
               ) : (
                 (() => {

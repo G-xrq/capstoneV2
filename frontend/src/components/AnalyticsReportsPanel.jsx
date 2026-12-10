@@ -568,8 +568,13 @@ export default function AnalyticsReportsPanel({ mode = 'admin', onNavigateTab })
                     </div>
                   </div>
 
-                  <div className="va-eco-foot">
+                  <div className="va-eco-foot va-eco-foot-split">
                     <span>{donorStats.twoFactorEnabled || 0} with 2FA · {donorStats.contributing} active · {donorStats.repeat} repeat</span>
+                    {onNavigateTab && (
+                      <button type="button" className="va-card-action-link" onClick={() => onNavigateTab('donors')}>
+                        Manage Donors
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -752,8 +757,12 @@ export default function AnalyticsReportsPanel({ mode = 'admin', onNavigateTab })
                   <div className="va-eco-foot va-eco-foot-split">
                     <span>{kpis.pendingSlipsCount || 0} pending slips · {kpis.approvalRatePct || 0}% pass rate</span>
                     {onNavigateTab && (
-                      <button type="button" className="va-card-action-link" onClick={() => onNavigateTab('ledger')}>
-                        Open Ledger
+                      <button
+                        type="button"
+                        className="va-card-action-link"
+                        onClick={() => onNavigateTab((kpis.pendingSlipsCount || 0) > 0 ? 'ledger:pending' : 'ledger')}
+                      >
+                        {(kpis.pendingSlipsCount || 0) > 0 ? 'Review Slips' : 'Open Ledger'}
                       </button>
                     )}
                   </div>
@@ -857,15 +866,29 @@ export default function AnalyticsReportsPanel({ mode = 'admin', onNavigateTab })
                   )}
                 </div>
 
-                {onNavigateTab && (
-                  <button
-                    type="button"
-                    className="va-card-action-link"
-                    onClick={() => onNavigateTab(isAdmin ? 'approvals' : 'ledger')}
-                  >
-                    {isAdmin ? 'NGO Desk' : 'Open Ledger'}
-                  </button>
-                )}
+                {onNavigateTab && (() => {
+                  const adminTabMap = {
+                    regions: { target: 'radar', label: 'Relief Radar' },
+                    causes: { target: 'campaigns', label: 'All Campaigns' },
+                    ngos: { target: 'approvals', label: 'NGO Desk' },
+                    slips: { target: 'ledger', label: 'Financial Ledger' },
+                    audit: { target: 'audit-logs', label: 'Audit Logs' }
+                  };
+                  const cfg = isAdmin
+                    ? (adminTabMap[breakdownTab] || { target: 'approvals', label: 'NGO Desk' })
+                    : (breakdownTab === 'slips' && (kpis.pendingSlipsCount || 0) > 0
+                      ? { target: 'ledger:pending', label: 'Review Slips' }
+                      : { target: 'ledger', label: 'Open Ledger' });
+                  return (
+                    <button
+                      type="button"
+                      className="va-card-action-link"
+                      onClick={() => onNavigateTab(cfg.target)}
+                    >
+                      {cfg.label}
+                    </button>
+                  );
+                })()}
               </div>
 
               <div className="va-panel-body va-fade-switch" key={breakdownTab}>

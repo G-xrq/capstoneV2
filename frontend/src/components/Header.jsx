@@ -591,16 +591,25 @@ export default function Header({
                 onSelectNotificationAction={(notif) => {
                   const role = (dbUser?.role || 'donor').toLowerCase();
                   const type = (notif?.type || '').toUpperCase();
+                  const refType = (notif?.referenceType || '').toUpperCase();
+                  const isDispute = refType === 'DISPUTE' || /dispute/i.test(String(notif?.title || '')) || /dispute/i.test(String(notif?.link || ''));
 
                   let targetTab = 'dashboard';
-                  if (type === 'DONATION' || type === 'WITHDRAWAL') {
+                  let subTab = null;
+                  let searchQuery = null;
+
+                  if (isDispute) {
+                    targetTab = role === 'admin' ? 'disputes' : (role === 'organization' ? 'ledger' : 'my-donations');
+                  } else if (type === 'DONATION' || type === 'WITHDRAWAL') {
                     targetTab = role === 'donor' ? 'my-donations' : 'ledger';
                   } else if (type === 'CAMPAIGN') {
-                    targetTab = 'campaigns';
+                    targetTab = role === 'organization' ? 'my-campaigns' : 'campaigns';
+                    const titleMatch = String(notif?.message || '').match(/["“]([^"”]{3,80})["”]/);
+                    if (titleMatch?.[1]) searchQuery = titleMatch[1];
                   } else if (type === 'DISBURSEMENT' || type === 'MILESTONE' || type === 'RELIEF_PROOF') {
                     targetTab = role === 'admin' ? 'disbursements' : (role === 'organization' ? 'my-campaigns' : 'campaigns');
                     const campMatch = String(notif?.link || '').match(/[?&]campaign=([0-9]+)/i) || String(notif?.link || '').match(/\/campaigns\/([0-9]+)/i);
-                    const campaignId = campMatch ? Number(campMatch[1]) : (notif?.referenceType === 'CAMPAIGN' && /^[0-9]+$/.test(String(notif?.referenceId)) ? Number(notif?.referenceId) : null);
+                    const campaignId = campMatch ? Number(campMatch[1]) : (refType === 'CAMPAIGN' && /^[0-9]+$/.test(String(notif?.referenceId)) ? Number(notif?.referenceId) : null);
                     if (campaignId) {
                       window.dispatchEvent(new CustomEvent('bbdrts_open_proof_modal', {
                         detail: { campaignId, notif }
@@ -610,13 +619,19 @@ export default function Header({
                     targetTab = role === 'admin' ? 'approvals' : (role === 'organization' ? 'sec-kyc' : 'campaigns');
                   } else if (type === 'SECURITY') {
                     targetTab = 'settings';
+                    subTab = 'security';
                   } else if (type === 'EMERGENCY' || type === 'BROADCAST') {
                     targetTab = role === 'admin' ? 'broadcast' : 'radar-heatmap';
                   } else {
                     targetTab = role === 'admin' ? 'audit-logs' : 'dashboard';
                   }
 
-                  window.dispatchEvent(new CustomEvent('bbdrts_navigate_tab', { detail: { tab: targetTab } }));
+                  window.dispatchEvent(new CustomEvent('bbdrts_navigate_tab', {
+                    detail: { tab: targetTab, ...(subTab ? { subTab } : {}), ...(searchQuery ? { searchQuery } : {}) }
+                  }));
+                  if (subTab) {
+                    window.dispatchEvent(new CustomEvent('bbdrts_settings_subtab', { detail: { subTab } }));
+                  }
                 }}
               />
             )}
@@ -740,10 +755,33 @@ export default function Header({
                         <span>{wt.profileSettings}</span>
                       </a>
 
-                      <a href="#" className="bbdrts-dropdown-link" onClick={(e) => { e.preventDefault(); setShowLiveTrackerModal(true); setIsProfileOpen(false); }}>
-                        <span className="material-symbols-outlined bbdrts-dropdown-item-icon" style={{ color: '#10b981' }}>sensors</span>
-                        <span>{wt.headerLiveDonations}</span>
+                      <a
+                        href="#"
+                        className="bbdrts-dropdown-link"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setIsProfileOpen(false);
+                          window.dispatchEvent(new CustomEvent('bbdrts_open_onboarding'));
+                        }}
+                      >
+                        <span className="material-symbols-outlined bbdrts-dropdown-item-icon">tune</span>
+                        <span>Personalize Workspace</span>
                       </a>
+
+                      {roleLabel === 'DONOR' && (
+                        <a
+                          href="#"
+                          className="bbdrts-dropdown-link"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setIsProfileOpen(false);
+                            window.dispatchEvent(new CustomEvent('bbdrts_navigate_tab', { detail: { tab: 'my-donations' } }));
+                          }}
+                        >
+                          <span className="material-symbols-outlined bbdrts-dropdown-item-icon">receipt_long</span>
+                          <span>My Contributions</span>
+                        </a>
+                      )}
 
                       {(roleLabel === 'NGO' || roleLabel === 'ORGANIZATION') && (
                         <a
@@ -760,8 +798,13 @@ export default function Header({
                         </a>
                       )}
 
+                      <a href="#" className="bbdrts-dropdown-link" onClick={(e) => { e.preventDefault(); setShowLiveTrackerModal(true); setIsProfileOpen(false); }}>
+                        <span className="material-symbols-outlined bbdrts-dropdown-item-icon" style={{ color: '#10b981' }}>sensors</span>
+                        <span>{wt.headerLiveDonations}</span>
+                      </a>
+
                       <a href={`https://sepolia.etherscan.io/address/${contractAddress}`} target="_blank" rel="noopener noreferrer" className="bbdrts-dropdown-link">
-                        <span className="material-symbols-outlined bbdrts-dropdown-item-icon">receipt_long</span>
+                        <span className="material-symbols-outlined bbdrts-dropdown-item-icon">verified_user</span>
                         <span>{isSimplified ? wt.publicProof : wt.headerSepoliaEtherscan} ↗</span>
                       </a>
 

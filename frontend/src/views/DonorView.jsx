@@ -69,7 +69,7 @@ const DbSkeletonCampRow = ({ id }) => (
   </div>
 );
 
-export default function DonorView({ contract, walletAddress, walletAlertBanner, campaigns = [], fetchCampaigns, fetchingCampaigns, currentUser, handleConnectWallet, handleLogout, updateDbWallet, theme = 'default', themeMode, setTheme, accentTheme = 'emerald', setAccentTheme, textSize, setTextSize, interfaceMode = 'standard', setInterfaceMode, language = 'en', setLanguage, reducedMotion = false, setReducedMotion, highContrast = false, setHighContrast, lowBandwidthMode = false, setLowBandwidthMode, onOpenNgoProfile, onActiveTabChange }) {
+export default function DonorView({ contract, walletAddress, walletAlertBanner, campaigns = [], fetchCampaigns, fetchingCampaigns, currentUser, handleConnectWallet, handleLogout, updateDbWallet, onProfileUpdated, theme = 'default', themeMode, setTheme, accentTheme = 'emerald', setAccentTheme, textSize, setTextSize, interfaceMode = 'standard', setInterfaceMode, language = 'en', setLanguage, reducedMotion = false, setReducedMotion, highContrast = false, setHighContrast, lowBandwidthMode = false, setLowBandwidthMode, onOpenNgoProfile, onActiveTabChange }) {
   const { showSuccess } = useToast();
   const wt = useMemo(() => getWorkspaceStrings(language), [language]);
   const [loadedThumbs, setLoadedThumbs] = useState({});
@@ -77,6 +77,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     if (!lowBandwidthMode) setLoadedThumbs({});
   }, [lowBandwidthMode]);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [settingsInitialTab, setSettingsInitialTab] = useState(null);
 
   // Always reset scroll to top on tab switch or dashboard mount
   useEffect(() => {
@@ -573,7 +574,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     };
 
     const handleContributionsNav = () => {
-      setActiveTab('history');
+      setActiveTab('my-donations');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
@@ -605,6 +606,13 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
         'dashboard': 'dashboard'
       };
       const resolved = aliasMap[targetTab] || targetTab;
+      if (resolved === 'settings' && e?.detail?.subTab) {
+        setSettingsInitialTab(e.detail.subTab);
+      }
+      if (resolved === 'campaigns' && e?.detail?.searchQuery) {
+        resetAllFilters();
+        setSearchQuery(String(e.detail.searchQuery));
+      }
       setActiveTab(resolved);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -1291,7 +1299,11 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                         <button
                           type="button"
                           className="dbo-cmd-btn dbo-cmd-btn--primary"
-                          onClick={() => setActiveTab('campaigns')}
+                          onClick={() => {
+                            resetAllFilters();
+                            if (pendingIntents[0]?.campaignTitle) setSearchQuery(pendingIntents[0].campaignTitle);
+                            setActiveTab('campaigns');
+                          }}
                           style={{ height: '30px', padding: '0 12px', fontSize: '0.74rem' }}
                         >
                           {wt.uploadReceipt}
@@ -1363,7 +1375,12 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       </span>
                     </button>
 
-                    <div className="dbo-bare-stat">
+                    <button
+                      type="button"
+                      className="dbo-bare-stat clickable"
+                      onClick={() => setActiveTab(estimatedFamiliesAided > 0 ? 'my-donations' : 'campaigns')}
+                      title={estimatedFamiliesAided > 0 ? 'Inspect your verified impact receipts' : 'Browse active relief appeals'}
+                    >
                       <span className="dbo-bare-icon-box" aria-hidden="true">
                         <span className="material-symbols-outlined">groups</span>
                       </span>
@@ -1373,7 +1390,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                           {interfaceMode === 'simplified' ? wt.metricFamiliesReachedSimple : wt.metricFamiliesReached}
                         </span>
                       </span>
-                    </div>
+                    </button>
 
                     <button
                       type="button"
@@ -1420,6 +1437,29 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                       <div className="db-empty-icon"><span className="material-symbols-outlined">inbox</span></div>
                       <div className="db-empty-title">{wt.noActiveCampaigns}</div>
                       <div className="db-empty-desc">{wt.noActiveCampaignsSub}</div>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                        <button
+                          type="button"
+                          className="dbo-cmd-btn"
+                          onClick={fetchCampaigns}
+                          style={{ height: '32px', padding: '0 12px', fontSize: '0.76rem' }}
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>sync</span>
+                          <span>Sync Registry</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="dbo-cmd-btn dbo-cmd-btn--primary"
+                          onClick={() => {
+                            resetAllFilters();
+                            setStatusFilter('ALL');
+                            setActiveTab('campaigns');
+                          }}
+                          style={{ height: '32px', padding: '0 12px', fontSize: '0.76rem' }}
+                        >
+                          <span>View All Drives</span>
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="dbo-bento-appeals">
@@ -1479,7 +1519,17 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                               </div>
 
                               <div className="dbo-spotlight-footer">
-                                <span className="dbo-org-label">{getOrgDisplayName(camp)}</span>
+                                <button
+                                  type="button"
+                                  className="dbo-org-label"
+                                  onClick={() => {
+                                    if (onOpenNgoProfile && camp.orgId) onOpenNgoProfile(camp.orgId);
+                                  }}
+                                  style={{ background: 'none', border: 'none', padding: 0, cursor: camp.orgId && onOpenNgoProfile ? 'pointer' : 'default', textAlign: 'left' }}
+                                  title={camp.orgId ? `Inspect ${getOrgDisplayName(camp)} profile` : undefined}
+                                >
+                                  {getOrgDisplayName(camp)}
+                                </button>
                                 <div className="dbo-appeal-row-actions">
                                   <button
                                     type="button"
@@ -1495,8 +1545,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                     type="button"
                                     className="dbo-row-donate-btn"
                                     onClick={() => {
-                                      setActiveTab('campaigns');
+                                      resetAllFilters();
                                       setSearchQuery(camp.title || '');
+                                      setActiveTab('campaigns');
                                     }}
                                   >
                                     <span>{interfaceMode === 'simplified' ? wt.donateRelief : wt.donate}</span>
@@ -1561,8 +1612,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                         type="button"
                                         className="dbo-row-donate-btn"
                                         onClick={() => {
-                                          setActiveTab('campaigns');
+                                          resetAllFilters();
                                           setSearchQuery(camp.title || '');
+                                          setActiveTab('campaigns');
                                         }}
                                       >
                                         <span>{wt.donate}</span>
@@ -1621,7 +1673,21 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                             const campTitle = d.campaignTitle || d.campaign_title || 'Relief Operation';
 
                             return (
-                              <div className="dbo-feed-row" key={dIdx}>
+                              <div
+                                className="dbo-feed-row"
+                                key={dIdx}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => setSelectedVoucherTx(d)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    setSelectedVoucherTx(d);
+                                  }
+                                }}
+                                style={{ cursor: 'pointer' }}
+                                title="Click to inspect official notarized receipt"
+                              >
                                 <div className="dbo-feed-info">
                                   <span className="dbo-feed-rail">
                                     {rail.includes('GCASH') ? 'GCASH' : rail.includes('MAYA') ? 'MAYA' : (rail.includes('BANK') || rail.includes('CARD')) ? 'BANK' : 'PHP'}
@@ -1640,6 +1706,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                             rel="noopener noreferrer"
                                             className="dbo-feed-link"
                                             title="View on Sepolia Etherscan"
+                                            onClick={(e) => e.stopPropagation()}
                                           >
                                             <span>{interfaceMode === 'simplified' ? wt.publicProof : shortAddr(txHash)}</span>
                                             <span className="material-symbols-outlined" style={{ fontSize: '10px' }}>north_east</span>
@@ -2171,7 +2238,17 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                 <div className="rcp-band-cell rcp-band-cell--primary">
                   <div className="rcp-band-val-row">
                     <LiveCounter value={Math.round(totalDonatedPhp)} prefix="₱" duration={1050} className="rcp-band-total" />
-                    <span className={`rcp-audit-pill ${hasAnyVariance ? 'is-alert' : 'is-ok'}`}>
+                    <span
+                      className={`rcp-audit-pill ${hasAnyVariance ? 'is-alert' : 'is-ok'}`}
+                      role={hasAnyVariance ? 'button' : undefined}
+                      tabIndex={hasAnyVariance ? 0 : undefined}
+                      style={hasAnyVariance ? { cursor: 'pointer' } : undefined}
+                      title={hasAnyVariance ? 'Jump to receipts ledger to review variance details' : 'All receipts balanced 1:1'}
+                      onClick={() => {
+                        if (!hasAnyVariance) return;
+                        receiptsLedgerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                    >
                       <span className={`rcp-live-dot ${hasAnyVariance ? 'is-alert' : ''}`} />
                       <span>
                         {hasAnyShortage
@@ -2197,15 +2274,23 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                   <span className="rcp-band-lbl">{wt.metricCampaignsSupported}</span>
                 </div>
 
-                <div className="rcp-band-cell">
+                <a
+                  href={`https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rcp-band-cell"
+                  style={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}
+                  title="Verify smart contract ledger on Sepolia Etherscan"
+                >
                   <span className="rcp-band-num" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#10b981' }}>verified_user</span>
                     <span>Sepolia</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: '14px', opacity: 0.6 }}>north_east</span>
                   </span>
                   <span className="rcp-band-lbl">
                     {interfaceMode === 'simplified' ? wt.verifiedProofActive : wt.onChainProofActive}
                   </span>
-                </div>
+                </a>
               </div>
 
               {/* ── 1B. Compact Asymmetric Analytics Split (Chart 1.75fr + Payment Channels 1fr) ── */}
@@ -2225,22 +2310,50 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
 
                   <div className="rcp-ch-list">
                     {[
-                      { label: 'GCash', count: gcashCount, pct: gcashPct, barClass: 'is-teal' },
-                      { label: 'Card / Bank', count: otherRailCount, pct: otherPct, barClass: 'is-mono' },
-                      { label: 'Maya', count: mayaCount, pct: mayaPct, barClass: 'is-emerald' }
-                    ].map((ch) => (
-                      <div className="rcp-ch-row" key={ch.label}>
-                        <div className="rcp-ch-row-top">
-                          <span className="rcp-ch-name">{ch.label}</span>
-                          <span className="rcp-ch-meta">
-                            <strong>{ch.count}</strong> · {ch.pct}%
-                          </span>
+                      { id: 'GCASH', label: 'GCash', count: gcashCount, pct: gcashPct, barClass: 'is-teal' },
+                      { id: 'CARD', label: 'Card / Bank', count: otherRailCount, pct: otherPct, barClass: 'is-mono' },
+                      { id: 'MAYA', label: 'Maya', count: mayaCount, pct: mayaPct, barClass: 'is-emerald' }
+                    ].map((ch) => {
+                      const isActiveRail = receiptRailFilter === ch.id;
+                      return (
+                        <div
+                          className="rcp-ch-row"
+                          key={ch.label}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            setReceiptRailFilter((prev) => (prev === ch.id ? 'ALL' : ch.id));
+                            receiptsLedgerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setReceiptRailFilter((prev) => (prev === ch.id ? 'ALL' : ch.id));
+                              receiptsLedgerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }
+                          }}
+                          style={{
+                            cursor: 'pointer',
+                            borderRadius: '6px',
+                            padding: '4px 6px',
+                            margin: '0 -6px',
+                            background: isActiveRail ? 'rgba(var(--ui-accent-rgb, 16, 185, 129), 0.08)' : 'transparent',
+                            transition: 'background 0.14s ease'
+                          }}
+                          title={isActiveRail ? `Clear ${ch.label} filter` : `Filter receipts by ${ch.label}`}
+                        >
+                          <div className="rcp-ch-row-top">
+                            <span className="rcp-ch-name">{ch.label}</span>
+                            <span className="rcp-ch-meta">
+                              <strong>{ch.count}</strong> · {ch.pct}%
+                            </span>
+                          </div>
+                          <div className="rcp-ch-track">
+                            <div className={`rcp-ch-fill ${ch.barClass}`} style={{ width: `${ch.pct}%` }} />
+                          </div>
                         </div>
-                        <div className="rcp-ch-track">
-                          <div className={`rcp-ch-fill ${ch.barClass}`} style={{ width: `${ch.pct}%` }} />
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div className="rcp-ch-footer">
@@ -3065,22 +3178,35 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                               <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>arrow_forward</span>
                             </button>
                           ) : (
-                            <div className={`cdm-closed-notice${!isCampActive ? ' is-concluded' : ''}`}>
-                              <span className="material-symbols-outlined">
-                                {!isCampActive ? 'lock' : isGoalAutoClosed ? 'verified' : 'local_shipping'}
-                              </span>
-                              <div>
-                                <strong>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+                              <div className={`cdm-closed-notice${!isCampActive ? ' is-concluded' : ''}`}>
+                                <span className="material-symbols-outlined">
+                                  {!isCampActive ? 'lock' : isGoalAutoClosed ? 'verified' : 'local_shipping'}
+                                </span>
+                                <div>
+                                  <strong>
+                                    {!isCampActive
+                                      ? 'Campaign concluded.'
+                                      : isGoalAutoClosed
+                                        ? 'Funding goal reached.'
+                                        : 'Fundraising window closed.'}
+                                  </strong>{' '}
                                   {!isCampActive
-                                    ? 'Campaign concluded.'
-                                    : isGoalAutoClosed
-                                      ? 'Funding goal reached.'
-                                      : 'Fundraising window closed.'}
-                                </strong>{' '}
-                                {!isCampActive
-                                  ? 'New donations are closed. All ledger records remain publicly verifiable.'
-                                  : 'New donations are locked while the organization completes relief disbursement with Sepolia proof.'}
+                                    ? 'New donations are closed. All ledger records remain publicly verifiable.'
+                                    : 'New donations are locked while the organization completes relief disbursement with Sepolia proof.'}
+                                </div>
                               </div>
+                              <button
+                                type="button"
+                                className="cdm-btn-primary"
+                                onClick={() => {
+                                  setSelectedCampaignForProof(null);
+                                  setSelectedProofCamp(camp);
+                                }}
+                              >
+                                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>fact_check</span>
+                                <span>View Disbursement Proofs</span>
+                              </button>
                             </div>
                           )}
                         </div>
@@ -3298,6 +3424,15 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                   <button
                     type="button"
                     className="dbo-cmd-btn"
+                    onClick={() => setActiveTab('campaigns')}
+                    title="Browse all active relief campaigns"
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>explore</span>
+                    <span>Browse Campaigns</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="dbo-cmd-btn"
                     onClick={fetchCampaigns}
                     disabled={fetchingCampaigns}
                     title="Refresh live geospatial telemetry from ledger"
@@ -3319,8 +3454,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                 reducedMotion={reducedMotion}
                 language={language}
                 onSelectCampaign={(c) => {
-                  setActiveTab('campaigns');
+                  resetAllFilters();
                   setSearchQuery(c.title || '');
+                  setActiveTab('campaigns');
                 }}
               />
             </div>
@@ -3337,6 +3473,8 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                 handleConnectWallet={handleConnectWallet} 
                 handleLogout={handleLogout} 
                 updateDbWallet={updateDbWallet}
+                onProfileUpdated={onProfileUpdated}
+                initialTab={settingsInitialTab}
                 theme={theme}
                 themeMode={themeMode}
                 setTheme={setTheme}
@@ -3356,12 +3494,26 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                 setLowBandwidthMode={setLowBandwidthMode}
                 totalDonatedEth={totalDonated}
                 totalDonatedPhp={totalDonatedPhp}
+                onOpenHonorsLadder={() => setShowTierModal(true)}
                 onStartTour={handleStartTour}
               />
             </div>
           )}
 
         </section>
+
+      <DonorTierModal
+        isOpen={showTierModal}
+        onClose={() => setShowTierModal(false)}
+        walletAddress={walletAddress}
+        donorId={currentUser?.id}
+        transactions={myDonations}
+        totalDonatedEth={totalDonated}
+        totalDonatedPhp={totalDonatedPhp}
+        donationCount={myDonations?.length || 0}
+        campaignsSupported={new Set((myDonations || []).map(d => d.campaignId || d.campaign_id).filter(Boolean)).size || 1}
+        donorName={currentUser?.full_name || currentUser?.name || 'Verified Contributor'}
+      />
 
       {/* Interactive Guided Onboarding Spotlight Tour */}
       <GuidedTour

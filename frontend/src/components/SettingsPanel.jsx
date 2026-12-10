@@ -49,13 +49,31 @@ export default function SettingsPanel({
   totalDonatedEth = 0,
   totalDonatedPhp = 0,
   onOpenHonorsLadder,
-  onStartTour
+  onStartTour,
+  initialTab = null
 }) {
   const { showSuccess, showError, showWarning } = useToast();
   const wt = getWorkspaceStrings(language);
   const activeThemeChoice = themeMode || theme || 'dark';
   const activeAccentTheme = normalizeAccentTheme(accentTheme);
-  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'qr_library' | 'wallet' | 'preferences' | 'security'
+  const [activeTab, setActiveTab] = useState(initialTab || 'profile'); // 'profile' | 'qr_library' | 'wallet' | 'preferences' | 'security'
+
+  useEffect(() => {
+    if (initialTab && ['profile', 'qr_library', 'wallet', 'preferences', 'security'].includes(initialTab)) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
+
+  useEffect(() => {
+    const handleSubTabEvent = (e) => {
+      const sub = e?.detail?.subTab;
+      if (sub && ['profile', 'qr_library', 'wallet', 'preferences', 'security'].includes(sub)) {
+        setActiveTab(sub);
+      }
+    };
+    window.addEventListener('bbdrts_settings_subtab', handleSubTabEvent);
+    return () => window.removeEventListener('bbdrts_settings_subtab', handleSubTabEvent);
+  }, []);
 
   // ── Reusable NGO Payment QR Code Library Studio State ──
   const [savedQrList, setSavedQrList] = useState([]);
@@ -1667,7 +1685,23 @@ export default function SettingsPanel({
 
                 <div className="vs-kv-row">
                   <span className="vs-kv-key">Email Address</span>
-                  <span className="vs-kv-val">{currentUser.email || '—'}</span>
+                  <span className="vs-kv-val vs-inline-status">
+                    <span>{currentUser.email || '—'}</span>
+                    <button
+                      type="button"
+                      className="vs-add-link"
+                      onClick={() => {
+                        setNewEmailInput('');
+                        setEmailChangePassword('');
+                        setEmailChangeTfaCode('');
+                        setEmailChangeSuccess(false);
+                        setEmailChangeStep(1);
+                        setShowEmailChangeModal(true);
+                      }}
+                    >
+                      Change
+                    </button>
+                  </span>
                 </div>
 
                 <div className="vs-kv-row">
@@ -1847,8 +1881,17 @@ export default function SettingsPanel({
                         </div>
                         <div className="vs-kv-row vs-kv-row--compact">
                           <span className="vs-kv-key">Verified Total</span>
-                          <span className="vs-kv-val vs-mono-val">
-                            ₱{Math.round(Number(totalDonatedPhp || 0)).toLocaleString()}
+                          <span className="vs-kv-val vs-inline-status">
+                            <span className="vs-mono-val">
+                              ₱{Math.round(Number(totalDonatedPhp || 0)).toLocaleString()}
+                            </span>
+                            <button
+                              type="button"
+                              className="vs-add-link"
+                              onClick={() => window.dispatchEvent(new CustomEvent('bbdrts_navigate_tab', { detail: { tab: 'my-donations' } }))}
+                            >
+                              View receipts
+                            </button>
                           </span>
                         </div>
                       </div>
@@ -2403,11 +2446,33 @@ export default function SettingsPanel({
                 <span>Upload First QR Code</span>
               </button>
             </div>
-          ) : (
+          ) : (() => {
+            const filteredQrs = savedQrList.filter(q => qrFilter === 'ALL' || q.payment_method === qrFilter);
+            if (filteredQrs.length === 0) {
+              return (
+                <div className="vs-card vs-empty-card">
+                  <span className="material-symbols-outlined vs-empty-icon">qr_code_2</span>
+                  <h5 className="vs-empty-title">No {qrFilter} QR Codes Saved</h5>
+                  <p className="vs-empty-desc">
+                    Upload a reusable {qrFilter} QR code so you can attach it to new relief drives in one click.
+                  </p>
+                  <button
+                    type="button"
+                    className="vs-primary-btn vs-primary-btn--sm"
+                    onClick={() => {
+                      setNewQrMethod(qrFilter === 'ALL' ? 'GCash' : qrFilter);
+                      setShowAddQrModal(true);
+                    }}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>upload_file</span>
+                    <span>Upload {qrFilter} QR</span>
+                  </button>
+                </div>
+              );
+            }
+            return (
             <div className="vs-qr-grid">
-              {savedQrList
-                .filter(q => qrFilter === 'ALL' || q.payment_method === qrFilter)
-                .map((qr) => {
+              {filteredQrs.map((qr) => {
                   const isDefault = Boolean(qr.is_default);
                   return (
                     <div key={qr.id} className={`vs-card vs-qr-card ${isDefault ? 'is-default' : ''}`}>
@@ -2508,7 +2573,8 @@ export default function SettingsPanel({
                   );
                 })}
             </div>
-          )}
+            );
+          })()}
 
         </div>
       )}
@@ -2825,6 +2891,15 @@ export default function SettingsPanel({
                   {wt.appearanceInterfaceDesc}
                 </p>
               </div>
+              <button
+                type="button"
+                className="vs-subtle-btn"
+                onClick={() => window.dispatchEvent(new CustomEvent('bbdrts_open_onboarding'))}
+                title="Open interactive side-by-side workspace personalization wizard"
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>tune</span>
+                <span>Live Preview Setup</span>
+              </button>
             </div>
 
             {/* Section A: Theme Picker with Mini UI Previews */}
@@ -3190,7 +3265,29 @@ export default function SettingsPanel({
                     <span className="vs-toggle-desc">
                       {currentUser?.mobile_verified
                         ? 'Priority typhoon, earthquake, and flood alerts via verified SMS & in-app.'
-                        : 'Priority in-app disaster alerts (verify your mobile number in Profile for SMS).'}
+                        : (
+                          <>
+                            Priority in-app disaster alerts.{' '}
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              className="vs-otp-switch-link"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditModalOpen(true);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setEditModalOpen(true);
+                                }
+                              }}
+                            >
+                              Verify mobile for SMS →
+                            </span>
+                          </>
+                        )}
                     </span>
                   </div>
                   <span className={`vs-switch ${calamityAlerts ? 'is-on' : ''}`}>

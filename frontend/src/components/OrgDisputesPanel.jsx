@@ -46,7 +46,8 @@ export default function OrgDisputesPanel({
   disputes = [],
   apiUrl,
   onRefresh,
-  onToast
+  onToast,
+  onInspectDisputeReceipt
 }) {
   const [activeDispute, setActiveDispute] = useState(null);
   const [evidenceData, setEvidenceData] = useState(null);
@@ -252,7 +253,18 @@ export default function OrgDisputesPanel({
                 </div>
               </div>
 
-              <div className="odp-item-actions">
+              <div className="odp-item-actions" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                {typeof onInspectDisputeReceipt === 'function' && (
+                  <button
+                    type="button"
+                    className="fdm-btn-sec"
+                    onClick={() => onInspectDisputeReceipt(dp)}
+                    title="Filter Donation Ledger to this disputed entry"
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>receipt_long</span>
+                    <span>View in Ledger</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className={isClosed ? 'fdm-btn-sec' : 'fdm-btn-danger'}

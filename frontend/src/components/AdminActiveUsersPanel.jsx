@@ -131,7 +131,7 @@ function shortWallet(addr) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
-export default function AdminActiveUsersPanel({ onPresenceSummaryChange }) {
+export default function AdminActiveUsersPanel({ onPresenceSummaryChange, onViewUserAuditLogs }) {
   const { showSuccess, showError } = useToast();
   const [sessions, setSessions] = useState([]);
   const [summary, setSummary] = useState({
@@ -460,7 +460,7 @@ export default function AdminActiveUsersPanel({ onPresenceSummaryChange }) {
       <div className="vercel-admin-card padded">
         {/* Toolbar */}
         <div className="vercel-toolbar presence-toolbar">
-          <div className="vercel-search-wrap">
+          <div className="vercel-search-wrap" style={{ position: 'relative' }}>
             <span className="material-symbols-outlined search-icon">search</span>
             <input
               type="text"
@@ -468,7 +468,19 @@ export default function AdminActiveUsersPanel({ onPresenceSummaryChange }) {
               placeholder="Search name, email, Guest #ID, screen, OS, browser, or IP..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              style={searchQuery ? { paddingRight: '32px' } : undefined}
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="filter-search-clear-btn-ref"
+                title="Clear search"
+                style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)' }}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
+              </button>
+            )}
           </div>
 
           <div className="vercel-pill-group presence-scope-pills">
@@ -551,6 +563,20 @@ export default function AdminActiveUsersPanel({ onPresenceSummaryChange }) {
                   ? 'No newly registered or guest-converted accounts in the selected window yet.'
                   : 'Try clearing your search or switching to "All Recent" to inspect recently active visitors.'}
             </p>
+            {(scopeFilter !== 'ALL_RECENT' || roleFilter !== 'ALL' || searchQuery.trim() !== '') && (
+              <button
+                type="button"
+                className="admin-header-btn secondary"
+                style={{ marginTop: '8px', padding: '6px 14px', fontSize: '0.76rem' }}
+                onClick={() => {
+                  setScopeFilter('ALL_RECENT');
+                  setRoleFilter('ALL');
+                  setSearchQuery('');
+                }}
+              >
+                <span>Show All Recent</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="presence-table-wrap">
@@ -935,13 +961,28 @@ export default function AdminActiveUsersPanel({ onPresenceSummaryChange }) {
               {/* Clean Footer */}
               <div className="psi-modal-footer">
                 <span className="psi-footer-hint">Press Esc to close · Live stream refreshes automatically</span>
-                <button
-                  type="button"
-                  className="psi-footer-close"
-                  onClick={() => setSelectedSession(null)}
-                >
-                  Close
-                </button>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  {typeof onViewUserAuditLogs === 'function' && selectedSession?.isAuthenticated && (selectedSession?.email || selectedSession?.displayName) && (
+                    <button
+                      type="button"
+                      className="psi-footer-close"
+                      onClick={() => {
+                        const target = selectedSession.email || selectedSession.displayName;
+                        setSelectedSession(null);
+                        onViewUserAuditLogs(target);
+                      }}
+                    >
+                      View Activity Logs →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="psi-footer-close"
+                    onClick={() => setSelectedSession(null)}
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           </div>
