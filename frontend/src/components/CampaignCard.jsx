@@ -9,6 +9,7 @@ import DonorBadge, { DonorTierModal, globalDonorRegistry } from './DonorBadge';
 import EditCampaignModal from './EditCampaignModal';
 import DisburseModal from './DisburseModal';
 import DisbursementProofModal from './DisbursementProofModal';
+import EvidenceLightboxModal from './EvidenceLightboxModal';
 import { API_URL } from '../config';
 import LiveCounter from './LiveCounter';
 import { autoCropQrScreenshot } from '../utils/qrCropper';
@@ -8557,105 +8558,17 @@ export default function CampaignCard(props) {
               </div>
 
               {/* Evidence Lightbox Modal (Root Document Body Portal) */}
-              {activeEvidenceImg && typeof document !== 'undefined' && createPortal(
-                <div
-                  className="disaster-lightbox-backdrop"
-                  onClick={() => setActiveEvidenceImg(null)}
-                  role="dialog"
-                  aria-modal="true"
-                >
-                  <div className="disaster-lightbox-content" onClick={(e) => e.stopPropagation()}>
-                    {/* Top Bar: Counter & Close */}
-                    <div className="disaster-lightbox-top-bar">
-                      <div className="disaster-lightbox-pill">
-                        <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#10b981' }}>photo_library</span>
-                        <span>Photo {(() => {
-                          const idx = allModalPhotos.indexOf(activeEvidenceImg);
-                          return (idx >= 0 ? idx + 1 : 1);
-                        })()} of {allModalPhotos.length || 1}</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="disaster-lightbox-close"
-                        onClick={() => setActiveEvidenceImg(null)}
-                        title="Close Preview (Esc)"
-                        aria-label="Close Preview"
-                      >
-                        <span className="material-symbols-outlined">close</span>
-                      </button>
-                    </div>
-
-                    {/* Middle Stage: Stationary Prev + Fixed Image Frame + Stationary Next */}
-                    <div className="disaster-lightbox-stage">
-                      {allModalPhotos.length > 1 && (
-                        <button
-                          type="button"
-                          className="disaster-lightbox-nav-btn prev"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const curr = allModalPhotos.indexOf(activeEvidenceImg);
-                            const prev = curr > 0 ? curr - 1 : allModalPhotos.length - 1;
-                            setActiveEvidenceImg(allModalPhotos[prev]);
-                          }}
-                          title="Previous Photo (Left Arrow)"
-                          aria-label="Previous Photo"
-                        >
-                          <span className="material-symbols-outlined">chevron_left</span>
-                        </button>
-                      )}
-
-                      <div className="disaster-lightbox-img-frame">
-                        <img
-                          src={activeEvidenceImg}
-                          alt="Disaster Aftermath Evidence"
-                          className="disaster-lightbox-img"
-                        />
-                      </div>
-
-                      {allModalPhotos.length > 1 && (
-                        <button
-                          type="button"
-                          className="disaster-lightbox-nav-btn next"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const curr = allModalPhotos.indexOf(activeEvidenceImg);
-                            const next = curr < allModalPhotos.length - 1 ? curr + 1 : 0;
-                            setActiveEvidenceImg(allModalPhotos[next]);
-                          }}
-                          title="Next Photo (Right Arrow)"
-                          aria-label="Next Photo"
-                        >
-                          <span className="material-symbols-outlined">chevron_right</span>
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="disaster-lightbox-caption">
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#10b981' }}>verified</span>
-                      <span>Disaster Impact & Aftermath Evidence • Ground Photographic Verification</span>
-                    </div>
-
-                    {/* Bottom Thumbnails Carousel */}
-                    {allModalPhotos.length > 1 && (
-                      <div className="disaster-lightbox-thumbs-strip" onClick={(e) => e.stopPropagation()}>
-                        {allModalPhotos.map((thumbUrl, tIdx) => (
-                          <button
-                            key={tIdx}
-                            type="button"
-                            className={`disaster-lightbox-strip-thumb ${thumbUrl === activeEvidenceImg ? 'is-active' : ''}`}
-                            onClick={() => setActiveEvidenceImg(thumbUrl)}
-                            title={`Switch to photo ${tIdx + 1}`}
-                          >
-                            <img src={thumbUrl} alt={`Thumbnail ${tIdx + 1}`} />
-                            <span className="disaster-lightbox-thumb-num">{tIdx + 1}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>,
-                document.body
-              )}
+              <EvidenceLightboxModal
+                photos={allModalPhotos.length > 0 ? allModalPhotos : (activeEvidenceImg ? [activeEvidenceImg] : [])}
+                activeIndex={Math.max(0, allModalPhotos.indexOf(activeEvidenceImg))}
+                isOpen={Boolean(activeEvidenceImg)}
+                onClose={() => setActiveEvidenceImg(null)}
+                onChangeIndex={(nextIdx) => {
+                  const list = allModalPhotos.length > 0 ? allModalPhotos : (activeEvidenceImg ? [activeEvidenceImg] : []);
+                  if (list[nextIdx]) setActiveEvidenceImg(list[nextIdx]);
+                }}
+                title={camp?.title || 'Field Evidence Photo'}
+              />
             </div>
           </div>,
           document.body

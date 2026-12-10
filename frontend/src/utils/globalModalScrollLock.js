@@ -49,6 +49,8 @@ const MODAL_BACKDROP_SELECTOR = [
   '.rcp-modal-backdrop',
   '.ngo-dossier-backdrop',
   '.disaster-lightbox-backdrop',
+  '.evlb-backdrop',
+  '.kb-shortcuts-backdrop',
   '.bbdrts-proof-zoom-overlay',
   '.bbdrts-disb-preview-overlay',
   '.bbdrts-cropper-overlay',

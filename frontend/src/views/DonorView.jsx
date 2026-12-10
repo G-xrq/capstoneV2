@@ -18,6 +18,7 @@ import LocationMapPicker from '../components/LocationMapPicker';
 import { ROLES } from '../roleConfig';
 import SettingsPanel from '../components/SettingsPanel';
 import DisasterRadarHeatmap from '../components/DisasterRadarHeatmap';
+import EvidenceLightboxModal from '../components/EvidenceLightboxModal';
 import DonorBadge, { DonorTierModal, DonorProgressCard, BadgeUpgradeModal, getDonorTier, globalDonorRegistry } from '../components/DonorBadge';
 import GuidedTour from '../components/GuidedTour';
 import PageGuideButton from '../components/PageGuideButton';
@@ -3178,104 +3179,18 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                   </div>
                 </div>
 
-                {/* Evidence Lightbox Modal (Root Document Body Portal) */}
-                {activeProofEvidenceImg && typeof document !== 'undefined' && createPortal(
-                  <div
-                    className="disaster-lightbox-backdrop"
-                    onClick={() => setActiveProofEvidenceImg(null)}
-                    role="dialog"
-                    aria-modal="true"
-                  >
-                    <div className="disaster-lightbox-content" onClick={(e) => e.stopPropagation()}>
-                      <div className="disaster-lightbox-top-bar">
-                        <div className="disaster-lightbox-pill">
-                          <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#10b981' }}>photo_library</span>
-                          <span>Photo {(() => {
-                            const idx = allModalPhotos.indexOf(activeProofEvidenceImg);
-                            return (idx >= 0 ? idx + 1 : 1);
-                          })()} of {allModalPhotos.length || 1}</span>
-                        </div>
-                        <button
-                          type="button"
-                          className="disaster-lightbox-close"
-                          onClick={() => setActiveProofEvidenceImg(null)}
-                          title="Close Preview (Esc)"
-                          aria-label="Close Preview"
-                        >
-                          <span className="material-symbols-outlined">close</span>
-                        </button>
-                      </div>
-
-                      {/* Middle Stage: Stationary Prev + Fixed Image Frame + Stationary Next */}
-                      <div className="disaster-lightbox-stage">
-                        {allModalPhotos.length > 1 && (
-                          <button
-                            type="button"
-                            className="disaster-lightbox-nav-btn prev"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              const curr = allModalPhotos.indexOf(activeProofEvidenceImg);
-                              const prev = curr > 0 ? curr - 1 : allModalPhotos.length - 1;
-                              setActiveProofEvidenceImg(allModalPhotos[prev]);
-                            }}
-                            title="Previous Photo (Left Arrow)"
-                            aria-label="Previous Photo"
-                          >
-                            <span className="material-symbols-outlined">chevron_left</span>
-                          </button>
-                        )}
-
-                        <div className="disaster-lightbox-img-frame">
-                          <img
-                            src={activeProofEvidenceImg}
-                            alt="Disaster Aftermath Evidence"
-                            className="disaster-lightbox-img"
-                          />
-                        </div>
-
-                        {allModalPhotos.length > 1 && (
-                          <button
-                            type="button"
-                            className="disaster-lightbox-nav-btn next"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              const curr = allModalPhotos.indexOf(activeProofEvidenceImg);
-                              const next = curr < allModalPhotos.length - 1 ? curr + 1 : 0;
-                              setActiveProofEvidenceImg(allModalPhotos[next]);
-                            }}
-                            title="Next Photo (Right Arrow)"
-                            aria-label="Next Photo"
-                          >
-                            <span className="material-symbols-outlined">chevron_right</span>
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="disaster-lightbox-caption">
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#10b981' }}>verified</span>
-                        <span>Disaster Impact & Aftermath Evidence • Ground Photographic Verification</span>
-                      </div>
-
-                      {allModalPhotos.length > 1 && (
-                        <div className="disaster-lightbox-thumbs-strip" onClick={(e) => e.stopPropagation()}>
-                          {allModalPhotos.map((thumbUrl, tIdx) => (
-                            <button
-                              key={tIdx}
-                              type="button"
-                              className={`disaster-lightbox-strip-thumb ${thumbUrl === activeProofEvidenceImg ? 'is-active' : ''}`}
-                              onClick={() => setActiveProofEvidenceImg(thumbUrl)}
-                              title={`Switch to photo ${tIdx + 1}`}
-                            >
-                              <img src={thumbUrl} alt={`Thumbnail ${tIdx + 1}`} />
-                              <span className="disaster-lightbox-thumb-num">{tIdx + 1}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>,
-                  document.body
-                )}
+                {/* Evidence Lightbox Modal (Shared Cinema-Grade Viewer) */}
+                <EvidenceLightboxModal
+                  photos={allModalPhotos.length > 0 ? allModalPhotos : (activeProofEvidenceImg ? [activeProofEvidenceImg] : [])}
+                  activeIndex={Math.max(0, allModalPhotos.indexOf(activeProofEvidenceImg))}
+                  isOpen={Boolean(activeProofEvidenceImg)}
+                  onClose={() => setActiveProofEvidenceImg(null)}
+                  onChangeIndex={(nextIdx) => {
+                    const list = allModalPhotos.length > 0 ? allModalPhotos : (activeProofEvidenceImg ? [activeProofEvidenceImg] : []);
+                    if (list[nextIdx]) setActiveProofEvidenceImg(list[nextIdx]);
+                  }}
+                  title={camp?.title || 'Field Evidence Photo'}
+                />
               </div>,
               document.body
             );

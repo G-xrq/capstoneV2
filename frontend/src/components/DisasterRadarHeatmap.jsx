@@ -4,6 +4,7 @@ import L from 'leaflet';
 import PH_PROVINCES_GEOJSON from '../data/philippines_provinces.json';
 import { getWorkspaceStrings } from '../data/workspaceTranslations';
 import { computeBeneficiaryImpact } from '../utils/beneficiaryImpact';
+import EvidenceLightboxModal from './EvidenceLightboxModal';
 import './DisasterRadarHeatmap.css';
 
 // ── Philippine Geographical Centroids & Region Lookups (All 82 Official Provinces) ────
@@ -8476,100 +8477,15 @@ function DisasterRadarHeatmapInner({
 
       </div>
 
-      {/* ── Disaster Aftermath Lightbox Modal (Root Document Body Portal) ── */}
-      {typeof document !== 'undefined' && activeLightboxIdx !== null && lightboxPhotos.length > 0 && lightboxPhotos[activeLightboxIdx] && createPortal(
-        <div
-          className="disaster-lightbox-backdrop"
-          onClick={() => setActiveLightboxIdx(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="disaster-lightbox-content" onClick={(e) => e.stopPropagation()}>
-            {/* Top Bar: Counter & Close */}
-            <div className="disaster-lightbox-top-bar">
-              <div className="disaster-lightbox-pill">
-                <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#10b981' }}>photo_library</span>
-                <span>Photo {activeLightboxIdx + 1} of {lightboxPhotos.length}</span>
-              </div>
-              <button
-                type="button"
-                className="disaster-lightbox-close"
-                onClick={() => setActiveLightboxIdx(null)}
-                title="Close Preview (Esc)"
-                aria-label="Close Preview"
-              >
-                <span className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-
-            {/* Middle Main Row: Prev Button + Big Image + Next Button */}
-            <div className="disaster-lightbox-stage">
-              {lightboxPhotos.length > 1 && (
-                <button
-                  type="button"
-                  className="disaster-lightbox-nav-btn prev"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveLightboxIdx(prev => (prev > 0 ? prev - 1 : (lightboxPhotos.length - 1)));
-                  }}
-                  title="Previous Photo (Left Arrow)"
-                  aria-label="Previous Photo"
-                >
-                  <span className="material-symbols-outlined">chevron_left</span>
-                </button>
-              )}
-
-              <div className="disaster-lightbox-img-frame">
-                <img
-                  src={lightboxPhotos[activeLightboxIdx]}
-                  alt={`Disaster Aftermath Evidence #${activeLightboxIdx + 1}`}
-                  className="disaster-lightbox-img"
-                />
-              </div>
-
-              {lightboxPhotos.length > 1 && (
-                <button
-                  type="button"
-                  className="disaster-lightbox-nav-btn next"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveLightboxIdx(prev => (prev < lightboxPhotos.length - 1 ? prev + 1 : 0));
-                  }}
-                  title="Next Photo (Right Arrow)"
-                  aria-label="Next Photo"
-                >
-                  <span className="material-symbols-outlined">chevron_right</span>
-                </button>
-              )}
-            </div>
-
-            {/* Bottom Caption */}
-            <div className="disaster-lightbox-caption">
-              <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#10b981' }}>verified</span>
-              <span>Disaster Impact & Aftermath Evidence • Ground Photographic Verification</span>
-            </div>
-
-            {/* Bottom Carousel / Thumbnails Strip */}
-            {lightboxPhotos.length > 1 && (
-              <div className="disaster-lightbox-thumbs-strip" onClick={(e) => e.stopPropagation()}>
-                {lightboxPhotos.map((thumbUrl, tIdx) => (
-                  <button
-                    key={tIdx}
-                    type="button"
-                    className={`disaster-lightbox-strip-thumb ${tIdx === activeLightboxIdx ? 'is-active' : ''}`}
-                    onClick={() => setActiveLightboxIdx(tIdx)}
-                    title={`Switch to photo ${tIdx + 1}`}
-                  >
-                    <img src={thumbUrl} alt={`Thumbnail ${tIdx + 1}`} />
-                    <span className="disaster-lightbox-thumb-num">{tIdx + 1}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>,
-        document.body
-      )}
+      {/* ── Disaster Aftermath Lightbox Modal (Shared Cinema-Grade Viewer) ── */}
+      <EvidenceLightboxModal
+        photos={lightboxPhotos}
+        activeIndex={activeLightboxIdx ?? 0}
+        isOpen={activeLightboxIdx !== null && lightboxPhotos.length > 0 && Boolean(lightboxPhotos[activeLightboxIdx])}
+        onClose={() => setActiveLightboxIdx(null)}
+        onChangeIndex={(nextIdx) => setActiveLightboxIdx(nextIdx)}
+        title={selectedBeacon?.title || focusedProvince || 'Field Evidence Photo'}
+      />
     </>
   );
 }
