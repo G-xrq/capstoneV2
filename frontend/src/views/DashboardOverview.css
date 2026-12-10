@@ -672,10 +672,15 @@
    and a more approachable everyday reading hierarchy.
    ═════════════════════════════════════════════════════════════════════════ */
 [data-interface-mode="simplified"] .ref-nav-item {
+  height: 42px;
   min-height: 42px;
-  padding: 10px 14px;
+  padding: 0;
   font-size: 0.9rem;
-  gap: 11px;
+  gap: 0;
+}
+
+[data-interface-mode="simplified"] .ref-nav-item span:not(.material-symbols-outlined):not(.ref-nav-count) {
+  padding-left: 4px;
 }
 
 [data-interface-mode="simplified"] .dbo-cmd-btn {
