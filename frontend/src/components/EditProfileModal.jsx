@@ -395,6 +395,151 @@ function SearchableLocationSelect({
   );
 }
 
+// ── Custom Portaled Vercel Platform Dropdown (1:1 match with SearchableLocationSelect) ──
+function SocialPlatformSelect({ value, options = [], onChange }) {
+  const [open, setOpen] = useState(false);
+  const [highlightIdx, setHighlightIdx] = useState(0);
+  const [menuPos, setMenuPos] = useState(null);
+  const containerRef = useRef(null);
+  const menuRef = useRef(null);
+
+  const selectedOption = options.find((opt) => opt.id === value) || options[0];
+
+  const updateMenuPosition = () => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const preferredH = 260;
+    const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(140, Math.min(preferredH, openUpward ? spaceAbove - 6 : spaceBelow - 6));
+    const themeAttr = containerRef.current.closest('[data-theme]')?.getAttribute('data-theme') || 'dark';
+    setMenuPos({
+      left: rect.left,
+      width: Math.max(rect.width, 168),
+      top: openUpward ? undefined : rect.bottom + 5,
+      bottom: openUpward ? window.innerHeight - rect.top + 5 : undefined,
+      maxHeight,
+      theme: themeAttr
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const currentIdx = options.findIndex((o) => o.id === value);
+    setHighlightIdx(currentIdx >= 0 ? currentIdx : 0);
+    updateMenuPosition();
+    const handleReposition = () => updateMenuPosition();
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [open, value]);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      const inControl = containerRef.current && containerRef.current.contains(e.target);
+      const inMenu = menuRef.current && menuRef.current.contains(e.target);
+      if (!inControl && !inMenu) setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const handleSelect = (opt) => {
+    onChange(opt.id);
+    setOpen(false);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!open) setOpen(true);
+      else setHighlightIdx((idx) => Math.min(options.length - 1, idx + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) setOpen(true);
+      else setHighlightIdx((idx) => Math.max(0, idx - 1));
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!open) setOpen(true);
+      else if (options[highlightIdx]) handleSelect(options[highlightIdx]);
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className={`epm2-combo epm2-platform-combo ${open ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        className="epm2-combo-control epm2-platform-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={handleKeyDown}
+      >
+        <span className="material-symbols-outlined epm2-platform-trig-icon">
+          {selectedOption?.icon || 'link'}
+        </span>
+        <span className="epm2-platform-trig-label">{selectedOption?.label || 'Link'}</span>
+        <span className="material-symbols-outlined epm2-combo-chev">expand_more</span>
+      </button>
+
+      {open && menuPos && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={menuRef}
+          className="epm2-combo-menu epm2-combo-menu--portaled"
+          data-theme={menuPos.theme}
+          role="listbox"
+          style={{
+            position: 'fixed',
+            left: `${menuPos.left}px`,
+            width: `${menuPos.width}px`,
+            top: menuPos.top !== undefined ? `${menuPos.top}px` : 'auto',
+            bottom: menuPos.bottom !== undefined ? `${menuPos.bottom}px` : 'auto',
+            maxHeight: `${menuPos.maxHeight}px`,
+            zIndex: 2147483647
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {options.map((opt, idx) => {
+            const isSelected = opt.id === value;
+            const isHighlighted = idx === highlightIdx;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={`epm2-combo-opt ${isSelected ? 'is-selected' : ''} ${isHighlighted ? 'is-highlighted' : ''}`}
+                onMouseEnter={() => setHighlightIdx(idx)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSelect(opt);
+                }}
+              >
+                <span className="epm2-platform-opt-inner">
+                  <span className="material-symbols-outlined epm2-platform-opt-icon">{opt.icon}</span>
+                  <span className="epm2-combo-opt-label">{opt.label}</span>
+                </span>
+                {isSelected && (
+                  <span className="material-symbols-outlined epm2-combo-check">check</span>
+                )}
+              </button>
+            );
+          })}
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+}
+
 export default function EditProfileModal({ currentUser, onClose, onProfileUpdated, theme, setTheme }) {
   const { showSuccess, showError, showWarning } = useToast();
   const fileInputRef = useRef(null);
@@ -937,19 +1082,11 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
             const meta = SOCIAL_PLATFORMS.find((p) => p.id === row.platform) || SOCIAL_PLATFORMS[0];
             return (
               <div key={row.id} className="epm2-link-row">
-                <div className="epm2-link-platform-wrap">
-                  <span className="material-symbols-outlined epm2-link-platform-icon">{meta.icon}</span>
-                  <select
-                    className="epm2-link-platform-select"
-                    value={row.platform}
-                    onChange={(e) => handleUpdateSocialLink(row.id, 'platform', e.target.value)}
-                    aria-label="Link platform"
-                  >
-                    {SOCIAL_PLATFORMS.map((p) => (
-                      <option key={p.id} value={p.id}>{p.label}</option>
-                    ))}
-                  </select>
-                </div>
+                <SocialPlatformSelect
+                  value={row.platform}
+                  options={SOCIAL_PLATFORMS}
+                  onChange={(nextPlatform) => handleUpdateSocialLink(row.id, 'platform', nextPlatform)}
+                />
                 <input
                   type="text"
                   className="epm2-input"
