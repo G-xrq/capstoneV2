@@ -100,6 +100,7 @@ export default function PersonalizationOnboarding({
 
   const [step, setStep] = useState(0);
   const [slideDirection, setSlideDirection] = useState('next');
+  const [mobileShowPreview, setMobileShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [prefs, setPrefs] = useState(buildInitialPrefs);
@@ -108,6 +109,7 @@ export default function PersonalizationOnboarding({
     if (isOpen) {
       setStep(0);
       setSlideDirection('next');
+      setMobileShowPreview(false);
       setSaveError('');
       setPrefs(buildInitialPrefs());
       document.body.dataset.onboardingOpen = 'true';
@@ -209,11 +211,13 @@ export default function PersonalizationOnboarding({
 
   const handleNext = () => {
     setSlideDirection('next');
+    setMobileShowPreview(false);
     setStep((s) => Math.min(7, s + 1));
   };
 
   const handleBack = () => {
     setSlideDirection('prev');
+    setMobileShowPreview(false);
     setStep((s) => Math.max(0, s - 1));
   };
 
@@ -980,14 +984,38 @@ export default function PersonalizationOnboarding({
                         Review your workspace setup
                       </h2>
                       <p className="onboarding-section-desc">
-                        Verify your live preview on the right, jump back to edit any option, or confirm to apply immediately.
+                        Review your selections, jump back to edit any option, or confirm to apply immediately.
                       </p>
                     </>
                   )}
                 </div>
               </div>
 
-              <div className="onboarding-side-by-side">
+              {/* Mobile-only Segmented View Switcher (keeps mobile clean by default, Live Preview on-demand) */}
+              <div className="onboarding-mobile-view-switch" role="tablist" aria-label="Setup view">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!mobileShowPreview}
+                  className={`onboarding-mobile-switch-btn ${!mobileShowPreview ? 'is-active' : ''}`}
+                  onClick={() => setMobileShowPreview(false)}
+                >
+                  <span className="material-symbols-outlined">tune</span>
+                  <span>Options</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileShowPreview}
+                  className={`onboarding-mobile-switch-btn ${mobileShowPreview ? 'is-active' : ''}`}
+                  onClick={() => setMobileShowPreview(true)}
+                >
+                  <span className="material-symbols-outlined">visibility</span>
+                  <span>Live Preview</span>
+                </button>
+              </div>
+
+              <div className={`onboarding-side-by-side ${mobileShowPreview ? 'is-mobile-preview' : ''}`}>
                 {/* Left Column: Clean Option Cards */}
                 <div className="onboarding-left-panel">
                   <div key={`panel-${step}`} className={`onboarding-panel-inner anim-${slideDirection}`}>
@@ -1356,6 +1384,7 @@ export default function PersonalizationOnboarding({
                               className="onboarding-summary-edit-btn"
                               onClick={() => {
                                 setSlideDirection('prev');
+                                setMobileShowPreview(false);
                                 setStep(row.target);
                               }}
                             >
@@ -1515,6 +1544,7 @@ export default function PersonalizationOnboarding({
                   onClick={() => {
                     if (dot !== step) {
                       setSlideDirection(dot > step ? 'next' : 'prev');
+                      setMobileShowPreview(false);
                       setStep(dot);
                     }
                   }}

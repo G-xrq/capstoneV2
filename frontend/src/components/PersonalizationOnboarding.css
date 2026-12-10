@@ -4726,3 +4726,282 @@
 .onboarding-preview-window.reduced-motion .preview-live-beacon {
   animation: none !important;
 }
+
+/* ==========================================================================
+   MOBILE-FIRST ON-DEMAND LIVE PREVIEW & RESPONSIVE LAYOUT (<= 900px)
+   Desktop (> 900px) keeps full side-by-side layout; mobile shows clean options
+   by default with an on-demand "Live Preview" toggle adapted to phone width.
+   ========================================================================== */
+.onboarding-mobile-view-switch {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .onboarding-overlay {
+    padding: 10px;
+    align-items: center;
+  }
+
+  .onboarding-card {
+    width: 100%;
+    max-width: 100%;
+    height: min(760px, calc(100dvh - 20px));
+    max-height: calc(100dvh - 20px);
+    border-radius: 14px;
+  }
+
+  .onboarding-header {
+    padding: 12px 16px;
+  }
+
+  .onboarding-card .onboarding-body,
+  .onboarding-card.is-side-by-side .onboarding-body,
+  .onboarding-card.is-step-2 .onboarding-body {
+    padding: 14px 16px 12px;
+    overflow-y: auto;
+  }
+
+  .onboarding-section-meta {
+    margin-bottom: 10px;
+  }
+
+  .onboarding-section-title {
+    font-size: 1.12rem;
+    line-height: 1.25;
+  }
+
+  .onboarding-section-desc {
+    font-size: 0.77rem;
+    line-height: 1.42;
+  }
+
+  /* Segmented Options / Live Preview Switcher (Mobile Only) */
+  .onboarding-mobile-view-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    margin-bottom: 12px;
+    border-radius: 9px;
+    background: #0c0c0d;
+    border: 1px solid #222224;
+    flex-shrink: 0;
+  }
+
+  [data-theme="light"] .onboarding-mobile-view-switch {
+    background: #f4f4f5;
+    border-color: #e4e4e7;
+  }
+
+  .onboarding-mobile-switch-btn {
+    height: 32px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #888888;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+
+  .onboarding-mobile-switch-btn .material-symbols-outlined {
+    font-size: 15px;
+  }
+
+  .onboarding-mobile-switch-btn.is-active {
+    background: #1c1c1f;
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+
+  [data-theme="light"] .onboarding-mobile-switch-btn {
+    color: #71717a;
+  }
+
+  [data-theme="light"] .onboarding-mobile-switch-btn.is-active {
+    background: #ffffff;
+    color: #09090b;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  /* Single-Pane Layout: Options by default, Mobile-Adapted Preview on demand */
+  .onboarding-side-by-side {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0 !important;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden !important;
+  }
+
+  .onboarding-left-panel {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100%;
+    flex: 1;
+    padding-right: 0;
+  }
+
+  .onboarding-right-panel {
+    display: none !important;
+  }
+
+  .onboarding-side-by-side.is-mobile-preview .onboarding-left-panel {
+    display: none !important;
+  }
+
+  .onboarding-side-by-side.is-mobile-preview .onboarding-right-panel {
+    display: flex !important;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+  }
+
+  /* Native Mobile-Proportioned Live Preview (no shrunken 1252px desktop canvas) */
+  .onboarding-window-chrome {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .onboarding-traffic-dots {
+    display: none;
+  }
+
+  .onboarding-preview-status-pills {
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .onboarding-preview-status-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .preview-desktop-viewport {
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .preview-desktop-canvas {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 100% !important;
+    max-height: none !important;
+    transform: none !important;
+    pointer-events: auto;
+  }
+
+  .preview-bbdrts-header {
+    padding: 10px 14px;
+  }
+
+  .preview-brand-tagline,
+  .preview-live-pill,
+  .preview-profile-name {
+    display: none !important;
+  }
+
+  .preview-app-sidebar {
+    display: none !important;
+  }
+
+  .preview-app-main {
+    padding: 14px !important;
+  }
+
+  .prv-geist-hero-inner {
+    padding: 14px !important;
+    gap: 14px !important;
+  }
+
+  .prv-geist-hero-top {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .prv-geist-actions {
+    flex-wrap: wrap !important;
+    width: 100%;
+  }
+
+  .prv-geist-stats.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .prv-geist-split {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+
+  .prv-geist-spotlight {
+    grid-template-columns: 1fr !important;
+  }
+
+  .prv-geist-spot-media {
+    min-height: 120px !important;
+    height: 120px !important;
+  }
+
+  .prv-geist-mini-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Welcome & Complete Mobile Spacing */
+  .onboarding-welcome-view,
+  .onboarding-complete-view {
+    padding: 8px 4px 12px;
+  }
+
+  .onboarding-welcome-view .onboarding-section-title {
+    font-size: 1.3rem !important;
+  }
+
+  .onboarding-complete-actions {
+    flex-direction: column-reverse;
+    width: 100%;
+  }
+
+  .onboarding-complete-actions .onboarding-btn {
+    width: 100%;
+    min-width: 0 !important;
+    justify-content: center;
+  }
+
+  .onboarding-footer {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .onboarding-footer-dots {
+    gap: 5px;
+  }
+}
+
+@media (max-width: 480px) {
+  .onboarding-overlay {
+    padding: 0;
+  }
+
+  .onboarding-card {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+
+  .onboarding-footer .onboarding-btn {
+    padding: 9px 13px;
+    font-size: 0.78rem;
+  }
+}
