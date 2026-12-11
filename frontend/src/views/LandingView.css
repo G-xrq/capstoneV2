@@ -1455,7 +1455,24 @@
 .bdr-step-arrow.is-sim-lit {
   color: #10b981;
   opacity: 1;
-  animation: bdrArrowNudge 0.85s ease-in-out infinite;
+}
+
+.bdr-step-arrow.is-firing {
+  color: #34d399;
+  filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.85));
+  animation: bdrArrowNudge 0.72s ease-in-out infinite;
+}
+
+.bdr-step-float-tag.is-locked {
+  background: #10b981;
+  border-color: #34d399;
+  color: #03150e;
+}
+
+[data-theme="light"] .bdr-step-float-tag.is-locked {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
 }
 
 @keyframes bdrArrowNudge {
@@ -1538,8 +1555,27 @@
 }
 
 .bdr-campaign-progress-fill.is-sim-boosted {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(90deg, #059669, #10b981, #34d399);
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.45);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+}
+
+.bdr-campaign-progress-fill.is-sim-boosted::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  animation: bdrProgressShimmer 1.3s ease-out infinite;
+}
+
+@keyframes bdrProgressShimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(120%);
+  }
 }
 
 .bdr-campaign-sim-delta {
@@ -1760,6 +1796,433 @@
   50% {
     transform: translateY(-2.5px) scale(1.04);
   }
+}
+
+/* ── Bespoke 4-Stage Morphing Micro-Illustrations (Bottom Card Left Visual) ── */
+.bdr-stage-svg {
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+  animation: bdrStageSvgIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes bdrStageSvgIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Stage 1: Donate (Wallet + Rising PHP Transfer Coin + Sonar Waves) */
+.bdr-stage-card-shell {
+  fill: rgba(255, 255, 255, 0.04);
+  stroke: var(--viz-cube-stroke);
+  stroke-width: 1.4;
+}
+
+[data-theme="light"] .bdr-stage-card-shell {
+  fill: rgba(0, 0, 0, 0.03);
+}
+
+.bdr-stage-card-stripe {
+  stroke: var(--viz-cube-stroke);
+  stroke-width: 1.3;
+  opacity: 0.7;
+}
+
+.bdr-stage-card-chip {
+  fill: var(--viz-text-secondary);
+  opacity: 0.75;
+}
+
+.bdr-stage-card-dot {
+  fill: #10b981;
+}
+
+.bdr-pay-coin-bg {
+  fill: rgba(16, 185, 129, 0.16);
+  stroke: #10b981;
+  stroke-width: 1.4;
+}
+
+.bdr-pay-coin-glyph {
+  fill: #34d399;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+[data-theme="light"] .bdr-pay-coin-glyph {
+  fill: #047857;
+}
+
+.bdr-pay-ripple {
+  stroke: rgba(16, 185, 129, 0.45);
+  stroke-width: 1.1;
+  fill: none;
+  opacity: 0;
+}
+
+.bdr-record-cube-col.is-sim-stage.is-stage-donate {
+  border-color: rgba(16, 185, 129, 0.48);
+  background: radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.14), var(--viz-surface-hover) 74%);
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-pay-coin {
+  animation: bdrPayCoinDrop 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-pay-ripple.r1 {
+  transform-origin: 33px 23px;
+  animation: bdrSonarOut 1.45s ease-out infinite;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-pay-ripple.r2 {
+  transform-origin: 33px 23px;
+  animation: bdrSonarOut 1.45s 0.32s ease-out infinite;
+}
+
+@keyframes bdrPayCoinDrop {
+  0% {
+    transform: translateY(-5px) scale(0.92);
+    opacity: 0.65;
+  }
+  45% {
+    transform: translateY(4px) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-5px) scale(0.92);
+    opacity: 0.65;
+  }
+}
+
+@keyframes bdrSonarOut {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+/* Stage 2: Verify (AI OCR Receipt Document + Line Highlights + Shield Lock) */
+.bdr-ocr-doc {
+  fill: rgba(255, 255, 255, 0.04);
+  stroke: var(--viz-cube-stroke);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+[data-theme="light"] .bdr-ocr-doc {
+  fill: rgba(0, 0, 0, 0.03);
+}
+
+.bdr-ocr-fold {
+  stroke: var(--viz-cube-stroke);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+.bdr-ocr-line {
+  stroke: var(--viz-text-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke 0.25s ease;
+}
+
+.bdr-record-cube-col.is-sim-stage.is-stage-verify {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: radial-gradient(circle at center, rgba(16, 185, 129, 0.12), var(--viz-surface-hover) 74%);
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-ocr-line.l1 {
+  animation: bdrOcrLineLight 1.2s 0.05s ease-in-out infinite alternate;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-ocr-line.l2 {
+  animation: bdrOcrLineLight 1.2s 0.22s ease-in-out infinite alternate;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-ocr-line.l3 {
+  animation: bdrOcrLineLight 1.2s 0.4s ease-in-out infinite alternate;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-ocr-line.l4 {
+  animation: bdrOcrLineLight 1.2s 0.56s ease-in-out infinite alternate;
+}
+
+@keyframes bdrOcrLineLight {
+  0% {
+    stroke: var(--viz-text-muted);
+  }
+  100% {
+    stroke: #34d399;
+  }
+}
+
+.bdr-ocr-seal {
+  transform-origin: 45px 45px;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+}
+
+.bdr-ocr-seal-bg {
+  fill: #06281e;
+  stroke: #10b981;
+  stroke-width: 1.5;
+}
+
+[data-theme="light"] .bdr-ocr-seal-bg {
+  fill: #ecfdf5;
+  stroke: #059669;
+}
+
+.bdr-ocr-seal-check {
+  stroke: #34d399;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-theme="light"] .bdr-ocr-seal-check {
+  stroke: #059669;
+}
+
+.bdr-ocr-seal.is-locked {
+  animation: bdrSealBounce 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes bdrSealBounce {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.4;
+  }
+  65% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Stage 3: Record (Rotating Cryptographic Orbital Ring around 3D Isometric Cube) */
+.bdr-cube-orbit {
+  stroke: rgba(52, 211, 153, 0.45);
+  stroke-width: 1.15;
+  stroke-dasharray: 4 5;
+  fill: none;
+  transform-origin: 33px 33px;
+  animation: bdrOrbitSpin 7s linear infinite;
+}
+
+@keyframes bdrOrbitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Stage 4: Track (Live GPS Relief Radar Beacon + Telemetry Bars) */
+.bdr-record-cube-col.is-sim-stage.is-stage-track {
+  border-color: rgba(16, 185, 129, 0.52);
+  background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.16), var(--viz-surface-hover) 74%);
+}
+
+.bdr-radar-axis {
+  stroke: var(--viz-border);
+  stroke-width: 1;
+  stroke-dasharray: 2 2.5;
+}
+
+.bdr-radar-ring-outer {
+  stroke: var(--viz-border);
+  stroke-width: 1;
+  fill: none;
+}
+
+.bdr-radar-ring {
+  stroke: rgba(16, 185, 129, 0.55);
+  stroke-width: 1.15;
+  fill: none;
+  transform-origin: 33px 33px;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-radar-ring.r1 {
+  animation: bdrRadarPing 1.6s ease-out infinite;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-radar-ring.r2 {
+  animation: bdrRadarPing 1.6s 0.52s ease-out infinite;
+}
+
+@keyframes bdrRadarPing {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+.bdr-radar-pin {
+  fill: rgba(16, 185, 129, 0.22);
+  stroke: #34d399;
+  stroke-width: 1.45;
+  stroke-linejoin: round;
+}
+
+[data-theme="light"] .bdr-radar-pin {
+  fill: rgba(5, 150, 105, 0.16);
+  stroke: #059669;
+}
+
+.bdr-radar-pin-core {
+  fill: #34d399;
+}
+
+[data-theme="light"] .bdr-radar-pin-core {
+  fill: #059669;
+}
+
+.bdr-mini-bar {
+  fill: #10b981;
+  opacity: 0.85;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-mini-bar.b1 {
+  animation: bdrBarRise 0.8s 0.05s ease-in-out infinite alternate;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-mini-bar.b2 {
+  animation: bdrBarRise 0.8s 0.18s ease-in-out infinite alternate;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-mini-bar.b3 {
+  animation: bdrBarRise 0.8s 0.3s ease-in-out infinite alternate;
+}
+
+.bdr-record-cube-col.is-sim-stage .bdr-mini-bar.b4 {
+  animation: bdrBarRise 0.8s 0.42s ease-in-out infinite alternate;
+}
+
+/* Keyed smooth entrance for Bottom Card readout & status lock pop */
+.bdr-record-content.is-stage-enter {
+  animation: bdrRecordSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes bdrRecordSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bdr-record-verified-pill.is-locked-pop {
+  animation: bdrPillLockPop 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes bdrPillLockPop {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.5;
+  }
+  65% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Synchronized full-circuit completion glow */
+.bdr-process-visualizer.is-sim-complete .bdr-record-card {
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.12), 0 24px 50px -14px rgba(0, 0, 0, 0.9);
+}
+
+.bdr-sim-dock.is-complete {
+  border-color: rgba(16, 185, 129, 0.52);
+}
+
+/* Subtle idle sheen sweep on "Watch Live Flow" button */
+.bdr-sim-play-btn.is-idle-cta {
+  position: relative;
+  overflow: hidden;
+}
+
+.bdr-sim-play-btn.is-idle-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(52, 211, 153, 0.28) 50%, transparent 75%);
+  transform: translateX(-130%);
+  animation: bdrBtnSheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes bdrBtnSheen {
+  0%, 62% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+/* Live Monospace Telemetry Tag in Story Bar */
+.bdr-sim-story-text {
+  flex: 1;
+  min-width: 0;
+  animation: bdrRecordSlideIn 0.22s ease both;
+}
+
+.bdr-sim-story-tag {
+  flex-shrink: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: #141414;
+  border: 1px solid #262626;
+  color: #a1a1aa;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.bdr-sim-story-tag.is-live {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.38);
+  color: #34d399;
+}
+
+[data-theme="light"] .bdr-sim-story-tag {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
+  color: #52525b;
+}
+
+[data-theme="light"] .bdr-sim-story-tag.is-live {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.35);
+  color: #047857;
 }
 
 /* Pending status pill with live spinner */
