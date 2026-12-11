@@ -87,7 +87,7 @@ const formatShortLocation = (rawLoc) => {
 
 const FLOW_STEPS = ['donate', 'verify', 'record', 'track'];
 const SIM_DONATION_PHP = 5000;
-const SIM_STAGE_MS = 3400;
+const SIM_STAGE_MS = 3800;
 const SIM_TOTAL_MS = SIM_STAGE_MS * FLOW_STEPS.length;
 
 const easeInOutCubic = (t) =>
@@ -676,33 +676,36 @@ export default function LandingView({
 
     const stageIdx = Math.min(3, Math.floor(clockMs / SIM_STAGE_MS));
     const p = Math.max(0, Math.min(1, (clockMs - stageIdx * SIM_STAGE_MS) / SIM_STAGE_MS));
+    // Processing bar fills 0% -> 100% BEFORE the outgoing beacon ever leaves the tile
+    const exitStart = stageIdx === 3 ? 0.62 : 0.84;
+    const workFrac = Math.min(1, p / exitStart);
 
     // Update 4-segment timeline & active tile bottom hairline at true 60fps
     for (let i = 0; i < 4; i++) {
       const seg = timelineFillRefs.current[i];
       if (seg) {
-        seg.style.width = i < stageIdx ? '100%' : i === stageIdx ? `${(p * 100).toFixed(2)}%` : '0%';
+        seg.style.width = i < stageIdx ? '100%' : i === stageIdx ? `${(workFrac * 100).toFixed(2)}%` : '0%';
       }
       const tbar = tileBarRefs.current[i];
       if (tbar) {
-        tbar.style.width = i === stageIdx ? `${(p * 100).toFixed(2)}%` : '0%';
+        tbar.style.width = i === stageIdx ? `${(workFrac * 100).toFixed(2)}%` : '0%';
       }
     }
 
     // Paint synchronized emerald laser trails + glowing comet packet along exact SVG paths
     if (stageIdx === 0) {
-      const donateFrac = Math.min(1, p / 0.44);
+      const donateFrac = Math.min(1, p / 0.30);
       setSvgTrailProgress(trailDonateRef.current, easeInOutCubic(donateFrac));
-      const h1Frac = p > 0.84 ? (p - 0.84) / 0.16 : 0;
+      const h1Frac = p > exitStart ? (p - exitStart) / (1 - exitStart) : 0;
       setSvgTrailProgress(trailH1Ref.current, easeInOutCubic(h1Frac));
       setSvgTrailProgress(trailH2Ref.current, 0);
       setSvgTrailProgress(trailRecordRef.current, 0);
       setSvgTrailProgress(trailH3Ref.current, 0);
       setSvgTrailProgress(trailTrackRef.current, 0);
 
-      if (p <= 0.44) {
+      if (p <= 0.30) {
         positionPacketOnPath(pathDonateRef.current, donateFrac, '₱5,000');
-      } else if (p >= 0.84) {
+      } else if (p >= exitStart) {
         positionPacketOnPath(pathH1Ref.current, h1Frac, 'GCash ✓');
       } else {
         hidePacketVisuals();
@@ -710,13 +713,13 @@ export default function LandingView({
     } else if (stageIdx === 1) {
       setSvgTrailProgress(trailDonateRef.current, 1);
       setSvgTrailProgress(trailH1Ref.current, 1);
-      const h2Frac = p > 0.84 ? (p - 0.84) / 0.16 : 0;
+      const h2Frac = p > exitStart ? (p - exitStart) / (1 - exitStart) : 0;
       setSvgTrailProgress(trailH2Ref.current, easeInOutCubic(h2Frac));
       setSvgTrailProgress(trailRecordRef.current, 0);
       setSvgTrailProgress(trailH3Ref.current, 0);
       setSvgTrailProgress(trailTrackRef.current, 0);
 
-      if (p >= 0.84) {
+      if (p >= exitStart) {
         positionPacketOnPath(pathH2Ref.current, h2Frac, 'OCR 99.8%');
       } else {
         hidePacketVisuals();
@@ -725,15 +728,15 @@ export default function LandingView({
       setSvgTrailProgress(trailDonateRef.current, 1);
       setSvgTrailProgress(trailH1Ref.current, 1);
       setSvgTrailProgress(trailH2Ref.current, 1);
-      const recFrac = Math.min(1, p / 0.46);
+      const recFrac = Math.min(1, p / 0.32);
       setSvgTrailProgress(trailRecordRef.current, easeInOutCubic(recFrac));
-      const h3Frac = p > 0.84 ? (p - 0.84) / 0.16 : 0;
+      const h3Frac = p > exitStart ? (p - exitStart) / (1 - exitStart) : 0;
       setSvgTrailProgress(trailH3Ref.current, easeInOutCubic(h3Frac));
       setSvgTrailProgress(trailTrackRef.current, 0);
 
-      if (p <= 0.46) {
+      if (p <= 0.32) {
         positionPacketOnPath(pathRecordRef.current, recFrac, 'SHA-256');
-      } else if (p >= 0.84) {
+      } else if (p >= exitStart) {
         positionPacketOnPath(pathH3Ref.current, h3Frac, '0x8f32 ✓');
       } else {
         hidePacketVisuals();
@@ -744,10 +747,11 @@ export default function LandingView({
       setSvgTrailProgress(trailH2Ref.current, 1);
       setSvgTrailProgress(trailRecordRef.current, 1);
       setSvgTrailProgress(trailH3Ref.current, 1);
-      const trackFrac = Math.min(1, p / 0.48);
+      // Beacon ONLY leaves Track AFTER Track's process bar hits 100% (p >= 0.62)
+      const trackFrac = p > exitStart ? Math.min(1, (p - exitStart) / 0.26) : 0;
       setSvgTrailProgress(trailTrackRef.current, easeInOutCubic(trackFrac));
 
-      if (p <= 0.48) {
+      if (p >= exitStart && p <= 0.88) {
         positionPacketOnPath(pathTrackRef.current, trackFrac, '+₱5,000');
       } else {
         hidePacketVisuals();
@@ -854,7 +858,7 @@ export default function LandingView({
 
       if (clockMs >= SIM_TOTAL_MS) {
         paintSimAtClock(SIM_TOTAL_MS, 'complete');
-        setSimMicroPhase(2);
+        setSimMicroPhase(3);
         setSimState('complete');
         return;
       }
@@ -863,7 +867,10 @@ export default function LandingView({
 
       const stageIdx = Math.min(3, Math.floor(clockMs / SIM_STAGE_MS));
       const p = (clockMs - stageIdx * SIM_STAGE_MS) / SIM_STAGE_MS;
-      const micro = p < 0.28 ? 0 : p < 0.50 ? 1 : 2;
+      // 4-phase choreography: 0=Act A, 1=Act B, 2=Locked/Confirmed, 3=Bar 100% Full & Beacon Handoff
+      const micro = stageIdx === 3
+        ? (p < 0.24 ? 0 : p < 0.46 ? 1 : p < 0.62 ? 2 : 3)
+        : (p < 0.32 ? 0 : p < 0.62 ? 1 : p < 0.84 ? 2 : 3);
 
       if (stageIdx !== simLastStageRef.current) {
         simLastStageRef.current = stageIdx;
@@ -874,19 +881,19 @@ export default function LandingView({
       } else if (micro !== simLastMicroRef.current) {
         simLastMicroRef.current = micro;
         setSimMicroPhase(micro);
-        if (stageIdx === 2 && micro === 2) {
+        if (stageIdx === 2 && micro >= 2) {
           setSimScrambleHash('0x8f32...c41e');
         }
       }
 
-      // Live cryptographic hex scramble during Record anchoring phase
+      // Live cryptographic hex scramble during Record assembling/sealing phases
       if (stageIdx === 2 && micro < 2 && now - lastScrambleTs >= 72) {
         lastScrambleTs = now;
         setSimScrambleHash(makeRandomShortHash());
       }
 
-      // Exact payoff trigger when Step 4 orb hits Top Campaign right port (480, 63) at p >= 0.48
-      if (stageIdx === 3 && p >= 0.48 && !simCreditedRef.current) {
+      // Exact payoff trigger when Step 4 orb arrives at Top Campaign right port (480, 63) at p >= 0.88
+      if (stageIdx === 3 && p >= 0.88 && !simCreditedRef.current) {
         simCreditedRef.current = true;
         setSimCredited(true);
       }
@@ -973,7 +980,7 @@ export default function LandingView({
     simState === 'complete'
       ? FLOW_STEPS.length
       : (simState === 'playing' || simState === 'paused')
-        ? simStepIdx + (simSubDone ? 1 : 0)
+        ? simStepIdx + (simMicroPhase >= 3 ? 1 : 0)
         : 0;
   const stepDetails = getHeroStepDetails(
     activeFlowStep,
@@ -1487,7 +1494,7 @@ export default function LandingView({
                 onMouseLeave={handleVisualizerMouseLeave}
               >
                 <div
-                  className={`bdr-process-visualizer ${isSimVisualActive ? `is-simulating sim-step-${activeFlowStep}` : ''} ${simState === 'playing' || simState === 'paused' ? 'is-spotlight-mode' : ''} ${simState === 'complete' ? 'is-sim-complete' : ''}`}
+                  className={`bdr-process-visualizer ${isSimVisualActive ? `is-simulating sim-step-${activeFlowStep}` : ''} ${simState === 'playing' || simState === 'paused' ? 'is-spotlight-mode' : ''} ${simState === 'paused' ? 'is-sim-paused' : ''} ${simState === 'complete' ? 'is-sim-complete' : ''}`}
                   ref={visualizerRef}
                 >
                   {/* Bounded Architectural Dot-Matrix Backdrop (Strict Vercel Geist Monochrome) */}
@@ -1919,64 +1926,137 @@ export default function LandingView({
 
                   {/* 3. Bottom Card: Idle Detail Readout -> Live Cinematic Storyboard Panel (Exact 112px Lock) */}
                   <div className={`bdr-record-card ${isSimVisualActive ? `is-sim-live sim-mode-${activeFlowStep}` : ''} ${isSimVisualActive && !stepDetails.isPending ? 'is-step-confirmed' : ''}`}>
-                    {/* Left: Stage-Specific Animated Micro-Illustration */}
-                    <div className={`bdr-record-cube-col is-stage-${activeFlowStep} ${isSimVisualActive ? 'is-sim-stage' : ''} ${isSimVisualActive && activeFlowStep === 'verify' && stepDetails.isPending ? 'is-ocr-scanning' : ''} ${isSimVisualActive && activeFlowStep === 'record' ? 'is-block-sealing' : ''} ${isSimVisualActive && !stepDetails.isPending ? 'is-stage-locked' : ''}`}>
+                    {/* Left: Stage-Specific Phase-Choreographed Mini-Film */}
+                    <div
+                      className={`bdr-record-cube-col is-stage-${activeFlowStep} ${isSimVisualActive ? `is-sim-stage sim-phase-${simState === 'complete' ? 3 : simMicroPhase}` : ''} ${isSimVisualActive && activeFlowStep === 'verify' && stepDetails.isPending ? 'is-ocr-scanning' : ''} ${isSimVisualActive && activeFlowStep === 'record' ? 'is-block-sealing' : ''} ${isSimVisualActive && !stepDetails.isPending ? 'is-stage-locked' : ''}`}
+                    >
                       {activeFlowStep === 'donate' ? (
-                        <svg key="stage-donate" className="bdr-stage-svg bdr-stage-donate-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
-                          <circle cx="33" cy="23" r="10" className="bdr-pay-ripple r1" />
-                          <circle cx="33" cy="23" r="15" className="bdr-pay-ripple r2" />
-                          <g className="bdr-pay-coin">
-                            <circle cx="33" cy="21" r="8.5" className="bdr-pay-coin-bg" />
-                            <text x="33" y="25" textAnchor="middle" className="bdr-pay-coin-glyph">₱</text>
+                        <svg key={`stage-donate-${simRunId}`} className="bdr-stage-svg bdr-stage-donate-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
+                          {/* Top Campaign Escrow Vault Slot */}
+                          <rect x="16" y="7" width="34" height="10" rx="3" className="bdr-vault-slot" />
+                          <line x1="22" y1="12" x2="44" y2="12" className="bdr-vault-slit" />
+                          {/* Deposit Ripple expanding from Vault */}
+                          <circle cx="33" cy="14" r="7" className="bdr-pay-ripple r1" />
+                          <circle cx="33" cy="14" r="12" className="bdr-pay-ripple r2" />
+                          {/* Upward Animated Transfer Beam */}
+                          <line x1="33" y1="36" x2="33" y2="16" className="bdr-pay-stream" />
+                          {/* Rising PHP Coins flowing from Card into Escrow Vault */}
+                          <g className="bdr-pay-coin-main">
+                            <circle cx="33" cy="31" r="7.5" className="bdr-pay-coin-bg" />
+                            <text x="33" y="34.5" textAnchor="middle" className="bdr-pay-coin-glyph">₱</text>
                           </g>
-                          <rect x="12" y="33" width="42" height="23" rx="4.5" className="bdr-stage-card-shell" />
-                          <line x1="12" y1="40.5" x2="54" y2="40.5" className="bdr-stage-card-stripe" />
-                          <rect x="17" y="46" width="11" height="3.2" rx="1.2" className="bdr-stage-card-chip" />
-                          <circle cx="46" cy="48" r="2.4" className="bdr-stage-card-dot" />
+                          <circle cx="24" cy="34" r="2.1" className="bdr-pay-spark p1" />
+                          <circle cx="42" cy="34" r="2.1" className="bdr-pay-spark p2" />
+                          {/* Contactless NFC Waves above Card */}
+                          <path d="M27 36.5A8 8 0 0 1 39 36.5" className="bdr-nfc-arc a1" />
+                          <path d="M23.5 34.2A12 12 0 0 1 42.5 34.2" className="bdr-nfc-arc a2" />
+                          {/* Payment Rail Card */}
+                          <rect x="12" y="39" width="42" height="20" rx="4" className="bdr-stage-card-shell" />
+                          <line x1="12" y1="45.5" x2="54" y2="45.5" className="bdr-stage-card-stripe" />
+                          <rect x="16.5" y="50" width="10" height="3" rx="1" className="bdr-stage-card-chip" />
+                          <circle cx="47" cy="51.5" r="2.4" className="bdr-stage-card-dot" />
+                          {/* Vault Lock Checkmark Badge (pops in Phase 2+) */}
+                          <g className="bdr-vault-check">
+                            <circle cx="49" cy="12" r="6.5" className="bdr-ocr-seal-bg" />
+                            <path d="M46.3 12.2L48.1 14L51.8 10.2" className="bdr-ocr-seal-check" />
+                          </g>
                         </svg>
                       ) : activeFlowStep === 'verify' ? (
-                        <svg key="stage-verify" className="bdr-stage-svg bdr-stage-verify-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
-                          <path d="M16 12H42L50 20V54H16V12Z" className="bdr-ocr-doc" />
-                          <path d="M42 12V20H50" className="bdr-ocr-fold" />
-                          <line x1="22" y1="26" x2="36" y2="26" className="bdr-ocr-line l1" />
-                          <line x1="22" y1="33" x2="43" y2="33" className="bdr-ocr-line l2" />
-                          <line x1="22" y1="40" x2="38" y2="40" className="bdr-ocr-line l3" />
-                          <line x1="22" y1="47" x2="33" y2="47" className="bdr-ocr-line l4" />
-                          <g className={`bdr-ocr-seal ${!stepDetails.isPending ? 'is-locked' : ''}`}>
-                            <circle cx="45" cy="45" r="9.5" className="bdr-ocr-seal-bg" />
-                            <path d="M41.2 45.2L43.8 47.8L49 42.4" className="bdr-ocr-seal-check" />
+                        <svg key={`stage-verify-${simRunId}`} className="bdr-stage-svg bdr-stage-verify-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
+                          <defs>
+                            <linearGradient id="bdrOcrCone" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#34d399" stopOpacity="0" />
+                              <stop offset="100%" stopColor="#34d399" stopOpacity="0.34" />
+                            </linearGradient>
+                          </defs>
+                          {/* AI Targeting Corner Brackets */}
+                          <path d="M11 16V10H17M49 10H55V16M55 50V56H49M17 56H11V50" className="bdr-ocr-brackets" />
+                          {/* Receipt Document */}
+                          <g className="bdr-ocr-doc-group">
+                            <path d="M17 13H41L49 21V53H17V13Z" className="bdr-ocr-doc" />
+                            <path d="M41 13V21H49" className="bdr-ocr-fold" />
+                            {/* Muted base receipt text lines */}
+                            <line x1="22" y1="25" x2="36" y2="25" className="bdr-ocr-line-base" />
+                            <line x1="22" y1="32" x2="43" y2="32" className="bdr-ocr-line-base" />
+                            <line x1="22" y1="39" x2="39" y2="39" className="bdr-ocr-line-base" />
+                            <line x1="22" y1="46" x2="34" y2="46" className="bdr-ocr-line-base" />
+                            {/* Emerald OCR-extracted overlay lines drawing left-to-right sequentially */}
+                            <line x1="22" y1="25" x2="36" y2="25" className="bdr-ocr-line-draw l1" />
+                            <line x1="22" y1="32" x2="43" y2="32" className="bdr-ocr-line-draw l2" />
+                            <line x1="22" y1="39" x2="39" y2="39" className="bdr-ocr-line-draw l3" />
+                            <line x1="22" y1="46" x2="34" y2="46" className="bdr-ocr-line-draw l4" />
+                          </g>
+                          {/* Sweeping Laser + Soft Glow Cone (Active during Phase 0-1) */}
+                          <g className="bdr-ocr-laser-group">
+                            <rect x="14" y="0" width="38" height="12" fill="url(#bdrOcrCone)" />
+                            <line x1="13" y1="12" x2="53" y2="12" className="bdr-ocr-laser-bar" />
+                          </g>
+                          {/* Verified Shield Stamp (Hidden in Phase 0-1, stamps & draws check in Phase 2+) */}
+                          <g className="bdr-ocr-seal">
+                            <circle cx="45" cy="45" r="10" className="bdr-ocr-seal-bg" />
+                            <path d="M40.8 45.2L43.6 48L49.4 42.1" className="bdr-ocr-seal-check" />
                           </g>
                         </svg>
                       ) : activeFlowStep === 'track' ? (
-                        <svg key="stage-track" className="bdr-stage-svg bdr-stage-track-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
-                          <line x1="8" y1="33" x2="58" y2="33" className="bdr-radar-axis" />
-                          <line x1="33" y1="8" x2="33" y2="58" className="bdr-radar-axis" />
-                          <circle cx="33" cy="33" r="11" className="bdr-radar-ring r1" />
-                          <circle cx="33" cy="33" r="20" className="bdr-radar-ring r2" />
-                          <circle cx="33" cy="33" r="26" className="bdr-radar-ring-outer" />
-                          <path d="M33 17C27.8 17 23.6 21.1 23.6 26.2C23.6 32.8 33 43.2 33 43.2C33 43.2 42.4 32.8 42.4 26.2C42.4 21.1 38.2 17 33 17Z" className="bdr-radar-pin" />
-                          <circle cx="33" cy="26.2" r="3.4" className="bdr-radar-pin-core" />
-                          <rect x="21" y="49" width="4" height="7" rx="1" className="bdr-mini-bar b1" />
-                          <rect x="28" y="46" width="4" height="10" rx="1" className="bdr-mini-bar b2" />
-                          <rect x="35" y="48" width="4" height="8" rx="1" className="bdr-mini-bar b3" />
-                          <rect x="42" y="44" width="4" height="12" rx="1" className="bdr-mini-bar b4" />
+                        <svg key={`stage-track-${simRunId}`} className="bdr-stage-svg bdr-stage-track-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
+                          <defs>
+                            <linearGradient id="bdrRadarSweepGrad" x1="0" y1="0" x2="1" y2="1">
+                              <stop offset="0%" stopColor="#34d399" stopOpacity="0.45" />
+                              <stop offset="100%" stopColor="#34d399" stopOpacity="0" />
+                            </linearGradient>
+                          </defs>
+                          {/* Radar Crosshair Grid */}
+                          <line x1="8" y1="31" x2="58" y2="31" className="bdr-radar-axis" />
+                          <line x1="33" y1="6" x2="33" y2="56" className="bdr-radar-axis" />
+                          <circle cx="33" cy="31" r="24" className="bdr-radar-ring-outer" />
+                          <circle cx="33" cy="31" r="14" className="bdr-radar-ring-mid" />
+                          {/* 360-Degree Rotating Live Geospatial Radar Sweep Wedge */}
+                          <g className="bdr-radar-sweep">
+                            <path d="M33 31 L33 7 A24 24 0 0 1 54 19 Z" fill="url(#bdrRadarSweepGrad)" />
+                            <line x1="33" y1="31" x2="33" y2="7" className="bdr-radar-sweep-line" />
+                          </g>
+                          {/* Blinking Field Beneficiary Beacons */}
+                          <circle cx="20" cy="24" r="2" className="bdr-radar-blip bp1" />
+                          <circle cx="47" cy="22" r="2" className="bdr-radar-blip bp2" />
+                          <circle cx="44" cy="37" r="1.8" className="bdr-radar-blip bp3" />
+                          {/* Expanding Concentric GPS Pings (Fires when Pin Drops in Phase 1+) */}
+                          <circle cx="33" cy="31" r="9" className="bdr-radar-ring r1" />
+                          <circle cx="33" cy="31" r="17" className="bdr-radar-ring r2" />
+                          {/* Relief GPS Pin (Drops from above with bounce in Phase 1+) */}
+                          <g className="bdr-radar-pin-group">
+                            <path d="M33 13C27.8 13 23.6 17.1 23.6 22.2C23.6 28.8 33 39.2 33 39.2C33 39.2 42.4 28.8 42.4 22.2C42.4 17.1 38.2 13 33 13Z" className="bdr-radar-pin" />
+                            <circle cx="33" cy="22.2" r="3.4" className="bdr-radar-pin-core" />
+                          </g>
+                          {/* Staggered Surging Delivery Telemetry Bars (Surge up in Phase 2+) */}
+                          <rect x="20" y="51" width="4.2" height="8" rx="1.1" className="bdr-mini-bar b1" />
+                          <rect x="27.3" y="48" width="4.2" height="11" rx="1.1" className="bdr-mini-bar b2" />
+                          <rect x="34.6" y="49.5" width="4.2" height="9.5" rx="1.1" className="bdr-mini-bar b3" />
+                          <rect x="41.9" y="45.5" width="4.2" height="13.5" rx="1.1" className="bdr-mini-bar b4" />
                         </svg>
                       ) : (
-                        <svg key="stage-record" className="bdr-cube-svg bdr-stage-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
+                        <svg key={`stage-record-${simRunId}`} className="bdr-cube-svg bdr-stage-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
+                          {/* Counter-Rotating Cryptographic Orbital Rings */}
                           {isSimVisualActive && (
-                            <circle cx="33" cy="33" r="27" className="bdr-cube-orbit" />
+                            <>
+                              <circle cx="33" cy="33" r="28" className="bdr-cube-orbit outer" />
+                              <circle cx="33" cy="33" r="22.5" className="bdr-cube-orbit inner" />
+                            </>
                           )}
-                          <line x1="9" y1="45" x2="33" y2="33" className="bdr-cube-ray" strokeWidth="1.1" strokeDasharray="2 2" />
-                          <line x1="57" y1="45" x2="33" y2="33" className="bdr-cube-ray" strokeWidth="1.1" strokeDasharray="2 2" />
-                          <line x1="33" y1="53" x2="33" y2="60" className="bdr-cube-ray" strokeWidth="1.1" strokeDasharray="2 2" />
-                          <circle cx="9" cy="45" r="1.8" className="bdr-cube-dot" />
-                          <circle cx="57" cy="45" r="1.8" className="bdr-cube-dot" />
-                          <circle cx="33" cy="60" r="1.8" className="bdr-cube-dot" />
+                          {/* Orthogonal Projection Rays + Inward Cryptographic Data Stream */}
+                          <line x1="9" y1="45" x2="33" y2="33" className="bdr-cube-ray" strokeWidth="1.15" strokeDasharray="2.5 2.5" />
+                          <line x1="57" y1="45" x2="33" y2="33" className="bdr-cube-ray" strokeWidth="1.15" strokeDasharray="2.5 2.5" />
+                          <line x1="33" y1="53" x2="33" y2="60" className="bdr-cube-ray" strokeWidth="1.15" strokeDasharray="2.5 2.5" />
+                          <circle cx="9" cy="45" r="2" className="bdr-cube-dot d1" />
+                          <circle cx="57" cy="45" r="2" className="bdr-cube-dot d2" />
+                          <circle cx="33" cy="60" r="2" className="bdr-cube-dot d3" />
+                          {/* Outward Seal Shockwave Ring (Fires when Block Locks in Phase 2+) */}
+                          <circle cx="33" cy="33" r="6" className="bdr-cube-seal-ring" />
+                          {/* Exploding -> Snapping 3D Isometric Block Faces */}
                           <g className="bdr-cube-body">
-                            <polygon points="33,12 52,22.5 33,33 14,22.5" className="bdr-cube-face-top" strokeWidth="1.35" strokeLinejoin="round" />
-                            <polygon points="14,22.5 33,33 33,53 14,42.5" className="bdr-cube-face-left" strokeWidth="1.35" strokeLinejoin="round" />
-                            <polygon points="33,33 52,22.5 52,42.5 33,53" className="bdr-cube-face-right" strokeWidth="1.35" strokeLinejoin="round" />
-                            <circle cx="33" cy="33" r="2.2" className="bdr-cube-center-node" />
+                            <polygon points="33,12 52,22.5 33,33 14,22.5" className="bdr-cube-face-top bdr-face-top-anim" strokeWidth="1.35" strokeLinejoin="round" />
+                            <polygon points="14,22.5 33,33 33,53 14,42.5" className="bdr-cube-face-left bdr-face-left-anim" strokeWidth="1.35" strokeLinejoin="round" />
+                            <polygon points="33,33 52,22.5 52,42.5 33,53" className="bdr-cube-face-right bdr-face-right-anim" strokeWidth="1.35" strokeLinejoin="round" />
+                            <circle cx="33" cy="33" r="2.5" className="bdr-cube-center-node" />
                           </g>
                         </svg>
                       )}
