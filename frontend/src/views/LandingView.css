@@ -1119,6 +1119,7 @@
 
 .bdr-flow-step-btn {
   position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2288,199 +2289,152 @@
   }
 }
 
-/* Precision emerald telemetry sparks around the +₱X Verified On-Chain toast */
-.bdr-credit-sparks {
+/* Razor-thin emerald progress hairline gliding along the active step tile's bottom edge */
+.bdr-step-tile-bar {
   position: absolute;
-  inset: 0;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 0;
+  background: linear-gradient(90deg, #059669, #34d399);
   pointer-events: none;
+  animation-name: bdrSimChipFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
 }
 
-.bdr-credit-sparks i {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 6px #34d399;
-  opacity: 0;
+.bdr-step-tile-bar.is-paused {
+  animation-play-state: paused;
 }
 
-.bdr-credit-sparks .s1 { animation: bdrSpark1 0.72s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.bdr-credit-sparks .s2 { animation: bdrSpark2 0.72s 0.04s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.bdr-credit-sparks .s3 { animation: bdrSpark3 0.72s 0.06s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.bdr-credit-sparks .s4 { animation: bdrSpark4 0.72s 0.03s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.bdr-credit-sparks .s5 { animation: bdrSpark5 0.72s 0.08s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.bdr-credit-sparks .s6 { animation: bdrSpark6 0.72s 0.05s cubic-bezier(0.16, 1, 0.3, 1) both; }
-
-@keyframes bdrSpark1 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(-52px, -22px) scale(0.2); } }
-@keyframes bdrSpark2 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(-18px, -28px) scale(0.2); } }
-@keyframes bdrSpark3 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(26px, -26px) scale(0.2); } }
-@keyframes bdrSpark4 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(58px, -16px) scale(0.2); } }
-@keyframes bdrSpark5 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(-42px, 18px) scale(0.2); } }
-@keyframes bdrSpark6 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(48px, 16px) scale(0.2); } }
-
-/* Compact Bottom Card layout during live simulation (preserves exact 112px height for SVG port alignment) */
-.bdr-record-card.is-sim-live {
-  padding: 10px 16px;
-}
-
-.bdr-record-card.is-sim-live .bdr-record-content {
-  gap: 5px;
-}
-
-.bdr-record-card.is-sim-live .bdr-record-header-row {
-  padding-bottom: 5px;
-}
-
-/* 3-Milestone Live Micro-Checklist Strip inside Bottom Card */
-.bdr-micro-checks {
+/* Minimal Single-Line Playback & Narration Bar (Zero Clutter) */
+.bdr-sim-bar {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(10, 10, 10, 0.86);
+  border: 1px solid #1f1f1f;
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 1px;
-  overflow: hidden;
-}
-
-.bdr-micro-check-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1.5px 6px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid #222226;
-  color: #71717a;
-  font-size: 0.58rem;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: all 0.2s ease;
-}
-
-.bdr-micro-check-pill.is-running {
-  background: rgba(245, 158, 11, 0.1);
-  border-color: rgba(245, 158, 11, 0.38);
-  color: #fbbf24;
-}
-
-.bdr-micro-check-pill.is-checked {
-  background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.36);
-  color: #34d399;
-}
-
-[data-theme="light"] .bdr-micro-check-pill {
-  background: #f4f4f5;
-  border-color: #e4e4e7;
-  color: #71717a;
-}
-
-[data-theme="light"] .bdr-micro-check-pill.is-running {
-  background: #fffbeb;
-  border-color: rgba(217, 119, 6, 0.35);
-  color: #b45309;
-}
-
-[data-theme="light"] .bdr-micro-check-pill.is-checked {
-  background: #ecfdf5;
-  border-color: rgba(5, 150, 105, 0.32);
-  color: #047857;
-}
-
-.bdr-micro-check-ico {
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* Interactive Rail & Amount Playground Bar inside Control Dock */
-.bdr-sim-preset-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  padding-top: 6px;
-  border-top: 1px solid #18181b;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease;
 }
 
-[data-theme="light"] .bdr-sim-preset-row {
-  border-top-color: #f1f5f9;
+.bdr-sim-bar.is-active {
+  border-color: rgba(16, 185, 129, 0.36);
 }
 
-.bdr-sim-preset-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.bdr-sim-preset-lbl {
-  font-size: 0.62rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #71717a;
-  margin-right: 3px;
-}
-
-.bdr-sim-preset-pill {
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 6px;
-  border: 1px solid #222226;
-  background: #111113;
-  color: #a1a1aa;
-  font-family: inherit;
-  font-size: 0.66rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.bdr-sim-preset-pill.mono {
-  font-family: var(--font-mono, monospace);
-}
-
-.bdr-sim-preset-pill:hover {
-  color: #ffffff;
-  border-color: #3f3f46;
-}
-
-.bdr-sim-preset-pill.active {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.45);
-  color: #34d399;
-  font-weight: 600;
-}
-
-[data-theme="light"] .bdr-sim-preset-pill {
-  background: #f8fafc;
+[data-theme="light"] .bdr-sim-bar {
+  background: #ffffff;
   border-color: #e4e4e7;
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.05);
+}
+
+[data-theme="light"] .bdr-sim-bar.is-active {
+  border-color: rgba(5, 150, 105, 0.36);
+}
+
+.bdr-sim-bar-caption {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.72rem;
+  line-height: 1.32;
+  color: #a1a1aa;
+  animation: bdrRecordSlideIn 0.22s ease both;
+}
+
+[data-theme="light"] .bdr-sim-bar-caption {
   color: #52525b;
 }
 
-[data-theme="light"] .bdr-sim-preset-pill:hover {
-  color: #09090b;
-  border-color: #d4d4d8;
+.bdr-sim-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
-[data-theme="light"] .bdr-sim-preset-pill.active {
-  background: #ecfdf5;
-  border-color: rgba(5, 150, 105, 0.42);
-  color: #047857;
+.bdr-sim-dot-btn {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: #2e2e32;
+  cursor: pointer;
+  transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+}
+
+.bdr-sim-dot-btn:hover {
+  background: #52525b;
+}
+
+.bdr-sim-dot-btn.is-selected {
+  background: #71717a;
+}
+
+.bdr-sim-dot-btn.is-done {
+  background: rgba(16, 185, 129, 0.6);
+}
+
+.bdr-sim-dot-btn.is-current {
+  width: 16px;
+  background: #10b981;
+}
+
+[data-theme="light"] .bdr-sim-dot-btn {
+  background: #d4d4d8;
+}
+
+[data-theme="light"] .bdr-sim-dot-btn.is-done {
+  background: rgba(5, 150, 105, 0.55);
+}
+
+[data-theme="light"] .bdr-sim-dot-btn.is-current {
+  background: #059669;
+}
+
+.bdr-sim-mini-reset {
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #71717a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.bdr-sim-mini-reset:hover {
+  color: #ffffff;
+  background: #1f1f23;
+}
+
+[data-theme="light"] .bdr-sim-mini-reset:hover {
+  color: #09090b;
+  background: #f4f4f5;
 }
 
 @media (max-width: 520px) {
-  .bdr-sim-preset-row {
+  .bdr-sim-bar {
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
-  .bdr-micro-checks {
-    flex-wrap: wrap;
+  .bdr-sim-bar-caption {
+    order: 3;
+    flex: 1 1 100%;
   }
-  .bdr-sim-story-tag {
-    display: none;
+  .bdr-sim-dots {
+    margin-left: auto;
   }
 }
 
