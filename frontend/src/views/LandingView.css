@@ -1540,6 +1540,11 @@
   stroke: #34d399;
 }
 
+.bdr-port-node.is-hidden-for-nav {
+  opacity: 0 !important;
+  transition: opacity 0.14s ease;
+}
+
 .bdr-step-arrow.is-sim-lit {
   color: #10b981;
   opacity: 1;
@@ -2023,6 +2028,44 @@
 .bdr-stage-card-chip {
   fill: var(--viz-text-secondary);
   opacity: 0.75;
+}
+
+.bdr-stage-card-rail-pill {
+  fill: rgba(255, 255, 255, 0.08);
+  stroke: rgba(161, 161, 170, 0.45);
+  stroke-width: 0.85;
+  transition: fill 0.2s ease, stroke 0.2s ease;
+}
+
+.bdr-stage-card-rail-pill.is-locked {
+  fill: rgba(16, 185, 129, 0.24);
+  stroke: #34d399;
+}
+
+.bdr-stage-card-rail-code {
+  fill: var(--viz-text-primary);
+  font-size: 5.4px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-family: var(--font-mono, monospace);
+}
+
+.bdr-stage-card-rail-pill.is-locked + .bdr-stage-card-rail-code {
+  fill: #6ee7b7;
+}
+
+[data-theme="light"] .bdr-stage-card-rail-pill {
+  fill: rgba(0, 0, 0, 0.06);
+  stroke: rgba(113, 113, 122, 0.4);
+}
+
+[data-theme="light"] .bdr-stage-card-rail-pill.is-locked {
+  fill: #ecfdf5;
+  stroke: #059669;
+}
+
+[data-theme="light"] .bdr-stage-card-rail-pill.is-locked + .bdr-stage-card-rail-code {
+  fill: #047857;
 }
 
 .bdr-stage-card-dot {
@@ -3330,6 +3373,68 @@
   border-color: rgba(16, 185, 129, 0.4);
   color: #34d399;
   font-weight: 600;
+}
+
+.bdr-rail-picker-strip {
+  gap: 5px;
+}
+
+.bdr-rail-pick-chip {
+  cursor: pointer;
+  padding: 2px 8px;
+  font-family: inherit;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.18s ease, box-shadow 0.16s ease;
+}
+
+.bdr-rail-pick-chip.is-scanning {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.65);
+  color: #fbbf24;
+  transform: translateY(-1px) scale(1.05);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+}
+
+.bdr-rail-pick-chip.is-rail-locked {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.72);
+  color: #6ee7b7;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.32);
+  animation: bdrRailLockPop 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bdr-rail-pick-chip.is-dimmed {
+  opacity: 0.36;
+  transform: scale(0.95);
+}
+
+.bdr-story-flow-strip.is-rail-chosen-enter {
+  animation: bdrRecordSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes bdrRailLockPop {
+  0% {
+    transform: scale(0.92);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+[data-theme="light"] .bdr-rail-pick-chip.is-scanning {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #b45309;
+  box-shadow: 0 0 8px rgba(217, 119, 6, 0.2);
+}
+
+[data-theme="light"] .bdr-rail-pick-chip.is-rail-locked {
+  background: #ecfdf5;
+  border-color: #059669;
+  color: #047857;
+  box-shadow: 0 0 10px rgba(5, 150, 105, 0.18);
 }
 
 [data-theme="light"] .bdr-story-chip {

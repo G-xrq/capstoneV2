@@ -86,6 +86,12 @@ const formatShortLocation = (rawLoc) => {
 };
 
 const FLOW_STEPS = ['donate', 'verify', 'record', 'track'];
+const SIM_PAYMENT_RAILS = [
+  { id: 'gcash', label: 'GCash', code: 'GC', refNo: 'GC-94821' },
+  { id: 'maya', label: 'Maya', code: 'MY', refNo: 'MY-58204' },
+  { id: 'bank', label: 'Bank', code: 'BK', refNo: 'BK-71409' },
+  { id: 'card', label: 'Card', code: 'CD', refNo: 'CD-39162' }
+];
 const SIM_DONATION_PHP = 5000;
 const SIM_STAGE_MS = 3800;
 const SIM_TOTAL_MS = SIM_STAGE_MS * FLOW_STEPS.length;
@@ -125,11 +131,15 @@ const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct, simCtx = null
   const isPending = Boolean(isSimLive && !simCtx.subDone);
 
   switch (step) {
-    case 'donate':
+    case 'donate': {
+      const railLabel = simCtx?.rail?.label || 'GCash';
+      const railLocked = Boolean(simCtx?.railLocked);
       return {
         title: 'Multi-Rail Donation',
         stage: 'Step 1',
-        status: isSimLive ? (isPending ? 'Sending ₱5K...' : 'Received') : 'Received',
+        status: isSimLive
+          ? (isPending ? (railLocked ? `Sending via ${railLabel}...` : 'Choosing Rail...') : `${railLabel} Received`)
+          : 'Received',
         isPending,
         field1Label: 'Payment Rails',
         field1Value: 'GCash · Maya · Bank · Card',
@@ -137,6 +147,7 @@ const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct, simCtx = null
         field2Value: orgName,
         isLedgerLink: false
       };
+    }
     case 'verify':
       return {
         title: 'AI Receipt Check',
@@ -386,12 +397,20 @@ export default function LandingView({
   const [simCreditAmount, setSimCreditAmount] = useState(0);
   const [simScrambleHash, setSimScrambleHash] = useState('0x8f32...c41e');
   const [simRunId, setSimRunId] = useState(0);
+  const [simRailIdx, setSimRailIdx] = useState(0);
+  const [simRailCursorIdx, setSimRailCursorIdx] = useState(0);
+  const [simRailLocked, setSimRailLocked] = useState(false);
+  const [simShowRailPicker, setSimShowRailPicker] = useState(true);
 
   // Unified 60fps requestAnimationFrame SVG Path Physics Refs (zero SMIL clock bugs; freezes accurately mid-flight on pause)
   const simClockMsRef = useRef(0);
   const simLastStageRef = useRef(-1);
   const simLastMicroRef = useRef(-1);
   const simCreditedRef = useRef(false);
+  const simRailIdxRef = useRef(0);
+  const simRailRunSeqRef = useRef(0);
+  const simRailLockedRef = useRef(false);
+  const simShowRailPickerRef = useRef(true);
   const pathDonateRef = useRef(null);
   const pathH1Ref = useRef(null);
   const pathH2Ref = useRef(null);
@@ -718,7 +737,8 @@ export default function LandingView({
       if (p <= 0.24) {
         positionPacketOnPath(pathDonateRef.current, donateFrac, '₱5,000');
       } else if (p >= 0.82) {
-        positionPacketOnPath(pathH1Ref.current, h1Frac, 'GCash ✓');
+        const chosenRail = SIM_PAYMENT_RAILS[simRailIdxRef.current] || SIM_PAYMENT_RAILS[0];
+        positionPacketOnPath(pathH1Ref.current, h1Frac, `${chosenRail.label} ✓`);
       } else {
         hidePacketVisuals();
       }
@@ -792,7 +812,7 @@ export default function LandingView({
   );
 
   // Interactive Live Donation Lifecycle Simulation Orchestrator (Single 60fps Clock)
-  const startFlowSimulation = useCallback((startIndex = 0) => {
+  const startFlowSimulation = useCallback((startIndex = 0, explicitRailIdx = null) => {
     const safeIdx = Math.max(0, Math.min(FLOW_STEPS.length - 1, startIndex));
     clearAutoAdvanceTimer();
     const startMs = safeIdx * SIM_STAGE_MS;
@@ -800,6 +820,24 @@ export default function LandingView({
     simLastStageRef.current = safeIdx;
     simLastMicroRef.current = 0;
     simCreditedRef.current = false;
+
+    let nextRailIdx = simRailIdxRef.current;
+    if (typeof explicitRailIdx === 'number' && explicitRailIdx >= 0 && explicitRailIdx < SIM_PAYMENT_RAILS.length) {
+      nextRailIdx = explicitRailIdx;
+    } else if (safeIdx === 0) {
+      // Automatically cycle across GCash -> Maya -> Bank -> Card on each run so every rail gets showcased
+      nextRailIdx = simRailRunSeqRef.current % SIM_PAYMENT_RAILS.length;
+      simRailRunSeqRef.current += 1;
+    }
+    simRailIdxRef.current = nextRailIdx;
+    const isAlreadyLocked = safeIdx > 0 || explicitRailIdx !== null;
+    simRailLockedRef.current = isAlreadyLocked;
+    simShowRailPickerRef.current = safeIdx === 0 && explicitRailIdx === null;
+    setSimRailIdx(nextRailIdx);
+    setSimRailCursorIdx(isAlreadyLocked ? nextRailIdx : 0);
+    setSimRailLocked(isAlreadyLocked);
+    setSimShowRailPicker(safeIdx === 0 && explicitRailIdx === null);
+
     setSimStepIdx(safeIdx);
     setActiveFlowStep(FLOW_STEPS[safeIdx]);
     setSimMicroPhase(0);
@@ -862,6 +900,8 @@ export default function LandingView({
     let rafId = null;
     let lastTs = performance.now();
     let lastScrambleTs = 0;
+    let lastRailTickTs = 0;
+    let railScanStep = 0;
 
     const frame = (now) => {
       const dt = Math.min(50, Math.max(0, now - lastTs));
@@ -891,6 +931,27 @@ export default function LandingView({
         micro = p < 0.24 ? 0 : p < 0.44 ? 1 : p < 0.58 ? 2 : 3;
       } else {
         micro = p < 0.22 ? 0 : p < 0.44 ? 1 : p < 0.62 ? 2 : 3;
+      }
+
+      // Animated Payment Rail Roulette during Step 1 Phase 0 -> Locks onto chosen rail at p >= 0.24 -> Transitions to transfer strip at p >= 0.38
+      if (stageIdx === 0) {
+        if (!simRailLockedRef.current) {
+          if (p < 0.24) {
+            if (now - lastRailTickTs >= 115) {
+              lastRailTickTs = now;
+              railScanStep = (railScanStep + 1) % SIM_PAYMENT_RAILS.length;
+              setSimRailCursorIdx(railScanStep);
+            }
+          } else {
+            simRailLockedRef.current = true;
+            setSimRailCursorIdx(simRailIdxRef.current);
+            setSimRailLocked(true);
+          }
+        }
+        if (simShowRailPickerRef.current && p >= 0.38) {
+          simShowRailPickerRef.current = false;
+          setSimShowRailPicker(false);
+        }
       }
 
       if (stageIdx !== simLastStageRef.current) {
@@ -997,6 +1058,11 @@ export default function LandingView({
   );
   const isSimVisualActive = simState === 'playing' || simState === 'paused' || simState === 'complete';
   const simSubDone = simState === 'complete' || simMicroPhase >= 2;
+  const activeSimRail = SIM_PAYMENT_RAILS[simRailIdx] || SIM_PAYMENT_RAILS[0];
+  const displaySimRail =
+    isSimVisualActive && activeFlowStep === 'donate' && !simRailLocked
+      ? (SIM_PAYMENT_RAILS[simRailCursorIdx] || activeSimRail)
+      : activeSimRail;
   const completedStepCount =
     simState === 'complete'
       ? FLOW_STEPS.length
@@ -1014,7 +1080,9 @@ export default function LandingView({
           isActive: true,
           subDone: simSubDone,
           credited: simCredited,
-          scrambleHash: simScrambleHash
+          scrambleHash: simScrambleHash,
+          rail: activeSimRail,
+          railLocked: simRailLocked
         }
       : null
   );
@@ -1689,8 +1757,13 @@ export default function LandingView({
                       <circle key={`shock-top-${simRunId}`} cx="480" cy="63" r="4" className="bdr-sim-shockwave-ring" />
                     )}
 
-                    {/* Hardware Port Nodes (Always Crisp Above Card Borders) */}
-                    <circle cx="0" cy="63" r="2.75" className={`bdr-port-node active ${isSimVisualActive ? 'is-sim-lit' : ''}`} />
+                    {/* Hardware Port Nodes (Top card edge ports hide cleanly on hover so < and > arrows are never overlaid) */}
+                    <circle
+                      cx="0"
+                      cy="63"
+                      r="2.75"
+                      className={`bdr-port-node active ${isSimVisualActive ? 'is-sim-lit' : ''} ${isHeroCardHovered ? 'is-hidden-for-nav' : ''}`}
+                    />
                     <circle cx="0" cy="197" r="2.75" className={`bdr-port-node active ${isSimVisualActive && (simStepIdx > 0 || simMicroPhase >= 1 || simState === 'complete') ? 'is-sim-lit' : ''}`} />
                     {activeFlowStep === 'donate' && (
                       <circle cx="51" cy="240" r="2.6" className={`bdr-port-node active ${isSimVisualActive ? 'is-sim-lit' : ''}`} />
@@ -1714,7 +1787,12 @@ export default function LandingView({
                       className={`bdr-port-node active ${isSimVisualActive ? 'is-sim-lit' : ''}`}
                     />
                     <circle cx="480" cy="197" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && (simStepIdx >= 3 || simState === 'complete') ? 'is-sim-lit' : ''}`} />
-                    <circle cx="480" cy="63" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${simCredited ? 'is-sim-lit' : ''}`} />
+                    <circle
+                      cx="480"
+                      cy="63"
+                      r="2.75"
+                      className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${simCredited ? 'is-sim-lit' : ''} ${isHeroCardHovered ? 'is-hidden-for-nav' : ''}`}
+                    />
 
                     {/* True 60fps Traveling Energy Comet Orb (Unclipped Above Cards & Arrows) */}
                     <g ref={packetGroupRef} style={{ opacity: 0 }}>
@@ -2042,12 +2120,15 @@ export default function LandingView({
                           {/* Contactless NFC Waves above Card */}
                           <path d="M27 36.5A8 8 0 0 1 39 36.5" className="bdr-nfc-arc a1" />
                           <path d="M23.5 34.2A12 12 0 0 1 42.5 34.2" className="bdr-nfc-arc a2" />
-                          {/* Payment Rail Card with Contactless Tap Lift */}
+                          {/* Payment Rail Card with Contactless Tap Lift & Live Rail Badge */}
                           <g className="bdr-donate-card-group">
                             <rect x="12" y="39" width="42" height="20" rx="4" className="bdr-stage-card-shell" />
                             <line x1="12" y1="45.5" x2="54" y2="45.5" className="bdr-stage-card-stripe" />
-                            <rect x="16.5" y="50" width="10" height="3" rx="1" className="bdr-stage-card-chip" />
-                            <circle cx="47" cy="51.5" r="2.4" className="bdr-stage-card-dot" />
+                            <rect x="16" y="48.5" width="16" height="7.5" rx="2" className={`bdr-stage-card-rail-pill ${isSimVisualActive && simRailLocked ? 'is-locked' : ''}`} />
+                            <text x="24" y="54.2" textAnchor="middle" className="bdr-stage-card-rail-code">
+                              {displaySimRail.code}
+                            </text>
+                            <circle cx="47" cy="52" r="2.4" className="bdr-stage-card-dot" />
                           </g>
                           {/* Vault Lock Checkmark Badge (pops & draws check in Phase 2+) */}
                           <g className="bdr-vault-check">
@@ -2245,18 +2326,38 @@ export default function LandingView({
                         <div className="bdr-story-body">
                           {/* Live Stage-Specific Telemetry Strip */}
                           {activeFlowStep === 'donate' && (
-                            <div className="bdr-story-flow-strip">
-                              <span className="bdr-story-chip is-done">GCash</span>
-                              <span className="bdr-story-sep">→</span>
-                              <span className={`bdr-story-chip mono ${simMicroPhase >= 1 ? 'is-done' : 'is-busy'}`}>₱5,000 PHP</span>
-                              <span className="bdr-story-sep">→</span>
-                              <span className={`bdr-story-chip ${simMicroPhase >= 2 ? 'is-done' : ''}`}>Campaign Escrow</span>
-                            </div>
+                            simShowRailPicker ? (
+                              <div className="bdr-story-flow-strip bdr-rail-picker-strip" role="group" aria-label="Selecting payment rail">
+                                {SIM_PAYMENT_RAILS.map((rail, rIdx) => {
+                                  const isScanningHit = !simRailLocked && simRailCursorIdx === rIdx;
+                                  const isChosen = simRailLocked && simRailIdx === rIdx;
+                                  return (
+                                    <button
+                                      key={rail.id}
+                                      type="button"
+                                      className={`bdr-story-chip bdr-rail-pick-chip ${isScanningHit ? 'is-scanning' : ''} ${isChosen ? 'is-done is-rail-locked' : ''} ${simRailLocked && !isChosen ? 'is-dimmed' : ''}`}
+                                      onClick={() => startFlowSimulation(0, rIdx)}
+                                      title={`Simulate donation via ${rail.label}`}
+                                    >
+                                      {isChosen ? '✓ ' : ''}{rail.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <div key={`donate-flow-${activeSimRail.id}`} className="bdr-story-flow-strip is-rail-chosen-enter">
+                                <span className="bdr-story-chip is-done is-rail-locked">✓ {activeSimRail.label}</span>
+                                <span className="bdr-story-sep">→</span>
+                                <span className={`bdr-story-chip mono ${simMicroPhase >= 2 ? 'is-done' : 'is-busy'}`}>₱5,000 PHP</span>
+                                <span className="bdr-story-sep">→</span>
+                                <span className={`bdr-story-chip ${simMicroPhase >= 2 ? 'is-done' : ''}`}>Campaign Escrow</span>
+                              </div>
+                            )
                           )}
                           {activeFlowStep === 'verify' && (
                             <div className="bdr-story-flow-strip">
                               <span className={`bdr-story-chip mono ${simMicroPhase >= 0 ? (simMicroPhase >= 1 ? 'is-done' : 'is-busy') : ''}`}>
-                                {simMicroPhase >= 1 ? '✓ ' : ''}Ref #GC-94821
+                                {simMicroPhase >= 1 ? '✓ ' : ''}Ref #{activeSimRail.refNo}
                               </span>
                               <span className={`bdr-story-chip ${simMicroPhase >= 1 ? (simMicroPhase >= 2 ? 'is-done' : 'is-busy') : ''}`}>
                                 {simMicroPhase >= 2 ? '✓ ' : ''}₱5,000 Match
