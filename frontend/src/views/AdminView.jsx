@@ -1501,13 +1501,24 @@ export default function AdminView({
 
   // ── CRITICAL: FETCH ALL DATA ON INITIAL MOUNT ───────────────
   useEffect(() => {
-    loadOrganizations();
-    loadDonors();
-    loadDisputes();
-    loadAuditLogs();
-    loadFinancialLedger();
-    loadDisbursements();
-    if (contract) loadModerators();
+    let cancelled = false;
+    const tasks = [
+      loadOrganizations(),
+      loadDonors(),
+      loadDisputes(),
+      loadAuditLogs(),
+      loadFinancialLedger(),
+      loadDisbursements()
+    ];
+    if (contract) tasks.push(loadModerators());
+    Promise.allSettled(tasks).finally(() => {
+      if (!cancelled) {
+        window.dispatchEvent(new CustomEvent('bbdrts_workspace_ready', { detail: { role: 'admin' } }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [contract, walletAddress]);
 
   useRealtimeSync(

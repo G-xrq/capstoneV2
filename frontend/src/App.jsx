@@ -33,7 +33,7 @@ import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { useToast } from './context/ToastContext';
 import { useWorkspaceDomTranslator } from './utils/workspaceDomTranslator';
 import { useGlobalModalScrollLock } from './utils/globalModalScrollLock';
-import { useAccentThemeEngine } from './utils/accentThemeEngine';
+import { useAccentThemeEngine, syncAccentThemeNow } from './utils/accentThemeEngine';
 import { normalizeAccentTheme } from './data/accentThemes';
 import './App.css';
 import { isLocalhost, API_URL, apiFetch } from './config';
@@ -435,7 +435,33 @@ export default function App() {
   const reducedMotion = workspacePrefs.reducedMotion;
   const highContrast = workspacePrefs.highContrast;
   const lowBandwidthMode = workspacePrefs.lowBandwidthMode;
-  const hasBootSession = Boolean(dbUser || (authLoading && typeof window !== 'undefined' && localStorage.getItem('bbdrts_token')));
+  /* ── Smooth Auth Transition (Live Network, Preferences & Workspace Preload Handshake) ── */
+  const loginProceedRef = useRef(null);
+  const [authTransition, setAuthTransition] = useState({
+    active: false,
+    closing: false,
+    type: 'login', // 'login' | 'logout'
+    stage: 1,      // 1..5
+    title: '',
+    subtitle: '',
+    role: '',
+    user: null,
+    latencyMs: 42,
+    slowNetwork: false
+  });
+
+  const handleContinueAnyway = useCallback(() => {
+    if (typeof loginProceedRef.current === 'function') {
+      loginProceedRef.current('user_skip');
+    }
+  }, []);
+
+  const isLoginTransition = Boolean(authTransition.active && authTransition.type === 'login');
+  const hasBootSession = Boolean(
+    dbUser ||
+    (isLoginTransition && authTransition.user) ||
+    (authLoading && typeof window !== 'undefined' && localStorage.getItem('bbdrts_token'))
+  );
   const themeMode = hasBootSession ? (workspacePrefs.themePreference || publicTheme) : publicTheme;
   const theme = hasBootSession
     ? (workspacePrefs.themePreference === 'system'
@@ -445,21 +471,18 @@ export default function App() {
             : publicTheme))
     : publicTheme;
 
-  /* ── Smooth Auth Transition (Live Network & Web3 Handshake Synchronization) ── */
-  const [authTransition, setAuthTransition] = useState({
-    active: false,
-    closing: false,
-    type: 'login', // 'login' | 'logout'
-    stage: 1,      // 1, 2, 3, 4
-    title: '',
-    role: '',
-    user: null,
-    latencyMs: 42
-  });
-
-  // Dashboard customization ONLY applies when the signed-in user's dashboard itself is active (or restoring session on refresh to prevent accent flash)
-  const isDashboardViewActive = Boolean(dbUser && !showAuth && !isAdminAuthScreen && !authTransition.active && !showOnboardingModal);
-  const isAccentBootPreserved = Boolean(authLoading && !showAuth && !isAdminAuthScreen && typeof window !== 'undefined' && localStorage.getItem('bbdrts_token'));
+  // Dashboard customization applies as soon as the signed-in dashboard mounts (including behind the login loading overlay so zero default-color frames flash)
+  const isDashboardViewActive = Boolean(
+    dbUser &&
+    !showAuth &&
+    !isAdminAuthScreen &&
+    !showOnboardingModal &&
+    (!authTransition.active || authTransition.type === 'login')
+  );
+  const isAccentBootPreserved = Boolean(
+    (authLoading && !showAuth && !isAdminAuthScreen && typeof window !== 'undefined' && localStorage.getItem('bbdrts_token')) ||
+    (isLoginTransition && !showOnboardingModal)
+  );
 
   // Global React-safe UI translator for authenticated pages, modals, notifications, dropdowns, and portals
   useWorkspaceDomTranslator(language, isDashboardViewActive);
@@ -529,16 +552,17 @@ export default function App() {
   const hydrateUserWorkspacePrefs = (targetUser, { isNewRegistration = false } = {}) => {
     clearLegacyGlobalPrefKeys();
     if (!targetUser) {
-      setWorkspacePrefs({ ...DEFAULT_WORKSPACE_PREFS });
+      const defaults = { ...DEFAULT_WORKSPACE_PREFS };
+      setWorkspacePrefs(defaults);
       saveBootPrefsSnapshot(null);
-      return;
+      return defaults;
     }
     if (isNewRegistration) {
       const cleanNew = { ...DEFAULT_WORKSPACE_PREFS };
       setWorkspacePrefs(cleanNew);
       saveBootPrefsSnapshot(cleanNew);
       window.dispatchEvent(new CustomEvent('bbdrts_interface_mode_changed', { detail: { mode: cleanNew.experienceMode } }));
-      return;
+      return cleanNew;
     }
     const key = getUserPrefsKey(targetUser);
     const localSaved = key ? parsePrefsObj(localStorage.getItem(key)) : {};
@@ -553,6 +577,7 @@ export default function App() {
       } catch (_) {}
     }
     window.dispatchEvent(new CustomEvent('bbdrts_interface_mode_changed', { detail: { mode: resolved.experienceMode } }));
+    return resolved;
   };
 
   const setInterfaceMode = (newMode) => {
@@ -665,7 +690,7 @@ export default function App() {
     const token = localStorage.getItem('bbdrts_token');
     const failsafeTimer = setTimeout(() => {
       setAuthLoading(false);
-    }, 800);
+    }, 2500);
 
     if (token) {
       fetch(`${API_URL}/api/auth/me`, {
@@ -923,83 +948,237 @@ export default function App() {
       localStorage.getItem('bbdrts_needs_onboarding') === 'true'
     );
     setPresenceEventHint(isNewSignup ? 'account_created' : 'login');
-    hydrateUserWorkspacePrefs(user, { isNewRegistration: isNewSignup });
-    const assignedRole = user?.role || 'donor';
-    const startPing = performance.now();
 
-    // Stage 1: Validating Session Token
+    let resolvedUser = user;
+    let resolvedPrefs = hydrateUserWorkspacePrefs(resolvedUser, { isNewRegistration: isNewSignup });
+    if (!isNewSignup) {
+      syncAccentThemeNow(resolvedPrefs.accentTheme, true);
+    }
+
+    const assignedRole = resolvedUser?.role || 'donor';
+    const startPing = performance.now();
+    const TOTAL_PRELOAD_BUDGET_MS = 6000;
+    const SLOW_NETWORK_PROMPT_MS = 2600;
+
+    let userSkipped = false;
+    let resolveProceed = null;
+    const proceedPromise = new Promise((resolve) => {
+      resolveProceed = (reason = 'proceed') => {
+        if (reason === 'user_skip') userSkipped = true;
+        resolve(reason);
+      };
+    });
+    loginProceedRef.current = resolveProceed;
+
+    const remainingBudgetMs = (minMs = 900) => {
+      const elapsed = performance.now() - startPing;
+      return Math.max(minMs, TOTAL_PRELOAD_BUDGET_MS - elapsed);
+    };
+
+    const raceWithGrace = (taskPromise, maxMs) => {
+      if (userSkipped) return Promise.resolve('user_skip');
+      let timerId = null;
+      const timeoutPromise = new Promise((resolve) => {
+        timerId = setTimeout(() => resolve('timeout'), Math.max(100, maxMs));
+      });
+      return Promise.race([
+        Promise.resolve(taskPromise).then(() => 'done').catch(() => 'error'),
+        timeoutPromise,
+        proceedPromise
+      ]).finally(() => {
+        if (timerId) clearTimeout(timerId);
+      });
+    };
+
+    const waitAnimFrames = (count = 2) =>
+      new Promise((resolve) => {
+        let left = count;
+        const step = () => {
+          left -= 1;
+          if (left <= 0) resolve();
+          else window.requestAnimationFrame(step);
+        };
+        window.requestAnimationFrame(step);
+      });
+
+    // Show slow-network escape hatch if loading takes longer than 2.6s
+    const slowNetworkTimer = setTimeout(() => {
+      setAuthTransition(prev =>
+        prev.active && prev.type === 'login' && prev.stage < 5
+          ? {
+              ...prev,
+              slowNetwork: true,
+              subtitle: 'Slow connection detected — still loading workspace...'
+            }
+          : prev
+      );
+    }, SLOW_NETWORK_PROMPT_MS);
+
+    let cleanupWorkspaceListener = null;
+
+    // Stage 1: Validating Session & Hydrating Preferences
     setAuthTransition({
       active: true,
       closing: false,
       type: 'login',
       stage: 1,
       title: 'Signing you in...',
-      subtitle: 'Validating cryptographic session token...',
+      subtitle: 'Syncing profile & display preferences...',
       role: assignedRole,
-      user,
-      latencyMs: 32
+      user: resolvedUser,
+      latencyMs: 32,
+      slowNetwork: false
     });
 
     try {
       const authToken = token || localStorage.getItem('bbdrts_token');
 
-      // ── Stage 1: Session Token (~260ms) ──
-      await new Promise(r => setTimeout(r, 260));
+      // Kick off authoritative profile/preferences sync + campaigns + avatar preload in parallel
+      const freshProfilePromise = (authToken && authToken !== 'direct_admin_access_token')
+        ? fetch(`${API_URL}/api/auth/me?_t=${Date.now()}`, {
+            headers: { 'Authorization': `Bearer ${authToken}` },
+            cache: 'no-store'
+          })
+            .then(res => (res.ok ? res.json() : null))
+            .then(data => {
+              if (data?.user) {
+                resolvedUser = { ...resolvedUser, ...data.user };
+                resolvedPrefs = hydrateUserWorkspacePrefs(resolvedUser, { isNewRegistration: isNewSignup });
+                if (!isNewSignup) {
+                  syncAccentThemeNow(resolvedPrefs.accentTheme, true);
+                }
+                setAuthTransition(prev =>
+                  prev.active ? { ...prev, user: resolvedUser } : prev
+                );
+              }
+            })
+            .catch(() => null)
+        : Promise.resolve();
 
-      // ── Stage 2: Syncing Role Governance Permissions (~260ms; views fetch their own live state on mount) ──
-      setAuthTransition(prev => ({
-        ...prev,
-        stage: 2,
-        title: 'Signing you in...',
-        subtitle: `Syncing ${assignedRole ? (assignedRole.charAt(0).toUpperCase() + assignedRole.slice(1)) : 'donor'} governance permissions...`
-      }));
-      await new Promise(r => setTimeout(r, 260));
+      const campaignsPromise = fetchCampaigns().catch(() => null);
 
-      // ── Stage 3: Connecting Sepolia EVM & Campaigns (~320ms) ──
-      setAuthTransition(prev => ({
-        ...prev,
-        stage: 3,
-        title: 'Connecting Network...',
-        subtitle: 'Connecting Sepolia EVM & campaign ledger...'
-      }));
+      const avatarPreloadPromise = resolvedUser?.avatar_url
+        ? new Promise((resolve) => {
+            const img = new Image();
+            img.onload = resolve;
+            img.onerror = resolve;
+            img.src = resolvedUser.avatar_url;
+          })
+        : Promise.resolve();
+
+      // Stage 1: Wait for authoritative profile & preferences (capped for slow connections)
+      await raceWithGrace(freshProfilePromise, 2400);
+
+      // Stage 2: Syncing Campaigns & Applying Theme
+      if (!userSkipped) {
+        setAuthTransition(prev => ({
+          ...prev,
+          stage: 2,
+          title: 'Loading Workspace...',
+          subtitle: prev.slowNetwork
+            ? prev.subtitle
+            : 'Syncing active relief campaigns & preferences...'
+        }));
+      }
+
       const userIsAnon = Boolean(
-        user?.is_anonymous ||
-        (typeof user?.preferences === 'object' ? (user?.preferences?.is_anonymous || user?.preferences?.anonymous) : false)
+        resolvedUser?.is_anonymous ||
+        (typeof resolvedUser?.preferences === 'object'
+          ? (resolvedUser?.preferences?.is_anonymous || resolvedUser?.preferences?.anonymous)
+          : false)
       );
       localStorage.setItem('bbdrts_anon_default', String(userIsAnon));
-      if (user?.id || user?.email) {
-        localStorage.setItem('bbdrts_anon_default_' + (user.id || user.email), String(userIsAnon));
+      if (resolvedUser?.id || resolvedUser?.email) {
+        localStorage.setItem('bbdrts_anon_default_' + (resolvedUser.id || resolvedUser.email), String(userIsAnon));
       }
-      fetchCampaigns().catch(() => null);
-      await new Promise(r => setTimeout(r, 320));
 
-      // ── Stage 4: Mounting Dashboard Workspace (~320ms) ──
-      setAuthTransition(prev => ({
-        ...prev,
-        stage: 4,
-        title: 'Mounting Workspace...',
-        subtitle: 'Initializing relief workspace telemetry...'
-      }));
-      setDbUser(user);
+      // Apply theme/accent/text-size attributes before mounting dashboard views
+      if (!isNewSignup) {
+        const root = document.documentElement;
+        root.setAttribute('data-dashboard-active', 'true');
+        root.setAttribute('data-text-size', resolvedPrefs.textSize || 'normal');
+        syncAccentThemeNow(resolvedPrefs.accentTheme, true);
+      }
+
+      await raceWithGrace(Promise.all([campaignsPromise, avatarPreloadPromise]), remainingBudgetMs(1200));
+
+      // Stage 3 & 4: Mount Dashboard Behind Overlay & Await Initial View Data
+      if (!userSkipped) {
+        setAuthTransition(prev => ({
+          ...prev,
+          stage: 3,
+          title: 'Preparing Dashboard...',
+          subtitle: prev.slowNetwork
+            ? prev.subtitle
+            : 'Loading your dashboard telemetry & records...'
+        }));
+      }
+
+      const workspaceReadyPromise = new Promise((resolve) => {
+        const onReady = () => {
+          window.removeEventListener('bbdrts_workspace_ready', onReady);
+          cleanupWorkspaceListener = null;
+          resolve('ready');
+        };
+        cleanupWorkspaceListener = () => {
+          window.removeEventListener('bbdrts_workspace_ready', onReady);
+        };
+        window.addEventListener('bbdrts_workspace_ready', onReady);
+      });
+
+      // Mount dashboard behind the loading screen (with preferences & accent already active)
+      setDbUser(resolvedUser);
       setShowAuth(false);
-      await new Promise(r => setTimeout(r, 320));
 
-      // ── Stage 5: ALL CHECKED! Slight delay after check all (~700ms) ──
+      if (!userSkipped) {
+        setAuthTransition(prev => ({
+          ...prev,
+          stage: 4,
+          title: 'Finalizing Layout...',
+          subtitle: prev.slowNetwork
+            ? prev.subtitle
+            : 'Applying theme, metrics & live ledger...'
+        }));
+      }
+
+      // Wait for mounted dashboard view (Donor/Org/Admin) to finish initial data load (or slow-network ceiling / skip)
+      await raceWithGrace(workspaceReadyPromise, remainingBudgetMs(1200));
+
+      // Wait for fonts (brief cap) + 2 paint frames so React flushes data & accent engine colors all DOM/SVG nodes before reveal
+      if (!userSkipped && typeof document !== 'undefined' && document.fonts?.ready) {
+        await raceWithGrace(document.fonts.ready, 350);
+      }
+      await waitAnimFrames(2);
+      if (!isNewSignup) {
+        syncAccentThemeNow(resolvedPrefs.accentTheme, true);
+      }
+      await waitAnimFrames(1);
+
+      clearTimeout(slowNetworkTimer);
+      loginProceedRef.current = null;
+      if (cleanupWorkspaceListener) cleanupWorkspaceListener();
+
+      // Stage 5: Ready!
       const elapsedPing = Math.round(performance.now() - startPing);
       setAuthTransition(prev => ({
         ...prev,
         stage: 5,
-        title: `Welcome, ${user?.name || user?.email || 'Authorized User'}!`,
-        subtitle: 'Workspace ready · Access granted',
-        latencyMs: Math.max(16, Math.min(elapsedPing, 60))
+        slowNetwork: false,
+        title: `Welcome, ${resolvedUser?.name || resolvedUser?.email || 'Authorized User'}!`,
+        subtitle: userSkipped
+          ? 'Entering workspace · Background sync active'
+          : 'Workspace ready · Access granted',
+        latencyMs: Math.max(16, Math.min(elapsedPing, 999))
       }));
 
-      // Explicit pause to let user see all 4 verified checks
-      await new Promise(r => setTimeout(r, 700));
+      // Snappy ready pause (bypassed immediately if user clicked Continue anyway)
+      if (!userSkipped) {
+        await new Promise(r => setTimeout(r, 420));
+      }
 
-      // ── Smooth Exit ──
+      // Smooth Exit revealing a 100% themed, preloaded dashboard
       setAuthTransition(prev => ({ ...prev, closing: true }));
-      await new Promise(r => setTimeout(r, 260));
+      await new Promise(r => setTimeout(r, 220));
 
       setAuthTransition({
         active: false,
@@ -1010,17 +1189,24 @@ export default function App() {
         subtitle: '',
         role: '',
         user: null,
-        latencyMs: 32
+        latencyMs: 32,
+        slowNetwork: false
       });
 
-      if (isNewSignup && user?.role !== 'admin') {
+      if (isNewSignup && resolvedUser?.role !== 'admin') {
         setShowOnboardingModal(true);
       }
 
     } catch (err) {
       console.warn('Network sync notice during auth transition:', err);
-      setDbUser(user);
+      clearTimeout(slowNetworkTimer);
+      loginProceedRef.current = null;
+      if (cleanupWorkspaceListener) cleanupWorkspaceListener();
+      setDbUser(resolvedUser);
       setShowAuth(false);
+      if (!isNewSignup) {
+        syncAccentThemeNow(resolvedPrefs.accentTheme, true);
+      }
       setAuthTransition({
         active: false,
         closing: false,
@@ -1030,9 +1216,10 @@ export default function App() {
         subtitle: '',
         role: '',
         user: null,
-        latencyMs: 32
+        latencyMs: 32,
+        slowNetwork: false
       });
-      if (isNewSignup && user?.role !== 'admin') {
+      if (isNewSignup && resolvedUser?.role !== 'admin') {
         setShowOnboardingModal(true);
       }
     }
@@ -1517,6 +1704,7 @@ export default function App() {
         <div 
           className={`auth-transition-backdrop ${authTransition.closing ? 'closing' : ''}`} 
           data-theme={theme}
+          data-accent-theme={authTransition.type === 'login' ? accentTheme : 'emerald'}
           role="dialog"
           aria-modal="true"
           aria-labelledby="auth-transition-title"
@@ -1598,6 +1786,20 @@ export default function App() {
                   </p>
                 </div>
               </div>
+
+              {authTransition.type === 'login' && authTransition.slowNetwork && authTransition.stage < 5 && (
+                <div className="auth-transition-slow-bar">
+                  <span className="auth-transition-slow-hint">Taking longer than usual</span>
+                  <button
+                    type="button"
+                    className="auth-transition-skip-btn"
+                    onClick={handleContinueAnyway}
+                  >
+                    <span>Continue now</span>
+                    <span className="material-symbols-outlined">arrow_forward</span>
+                  </button>
+                </div>
+              )}
 
               {/* Minimalist Telemetry Footer */}
               <div className="auth-transition-footer">

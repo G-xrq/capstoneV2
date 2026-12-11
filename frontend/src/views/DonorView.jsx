@@ -779,8 +779,18 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
   };
 
   useEffect(() => {
-    fetchMyDonations();
-    fetchPendingIntents();
+    let cancelled = false;
+    Promise.allSettled([
+      fetchMyDonations(),
+      fetchPendingIntents()
+    ]).finally(() => {
+      if (!cancelled) {
+        window.dispatchEvent(new CustomEvent('bbdrts_workspace_ready', { detail: { role: 'donor' } }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [walletAddress]);
 
   // Live real-time sync: immediately reflect new donations, manual verifications, and disbursements

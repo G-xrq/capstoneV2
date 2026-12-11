@@ -227,6 +227,24 @@ function restoreInlineAccentOverrides() {
 }
 
 /**
+ * Synchronously applies the accent theme attribute, CSSOM tokenization, and inline/SVG
+ * recoloring right now (used before dismissing the login loading overlay so zero default
+ * accent frames ever flash).
+ */
+export function syncAccentThemeNow(accentTheme = 'emerald', isActive = true) {
+  if (typeof document === 'undefined' || !document.body) return;
+  const root = document.documentElement;
+  const activeAccent = isActive ? (accentTheme || 'emerald') : 'emerald';
+  root.setAttribute('data-accent-theme', activeAccent);
+  if (activeAccent === 'emerald') {
+    restoreInlineAccentOverrides();
+    return;
+  }
+  ensureStylesheetsTokenizedInPlace();
+  applyInlineAccentOverrides();
+}
+
+/**
  * Syncs the active dashboard Accent Color Theme onto <html>, tokenizes stylesheet accent
  * declarations in place (preserving exact CSS cascade order and specificity), and adapts
  * inline styles & SVG accents across authenticated views and portals.

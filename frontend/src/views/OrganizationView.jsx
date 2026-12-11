@@ -2348,9 +2348,19 @@ export default function OrganizationView({
   };
 
   useEffect(() => {
-    fetchOrgDonations();
-    fetchPendingDonations();
-    fetchKycData();
+    let cancelled = false;
+    Promise.allSettled([
+      fetchOrgDonations(),
+      fetchPendingDonations(),
+      fetchKycData()
+    ]).finally(() => {
+      if (!cancelled) {
+        window.dispatchEvent(new CustomEvent('bbdrts_workspace_ready', { detail: { role: 'organization' } }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Filter & Sort All Campaigns
