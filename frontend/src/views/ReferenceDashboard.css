@@ -96,9 +96,10 @@ body[data-sidebar-collapsed="true"] {
 
 /* ── Sidebar Header Strip (Portal Identity + Collapse Button) ── */
 .ref-sidebar-header-strip {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 0;
   padding: 0;
   height: 52px;
@@ -108,23 +109,22 @@ body[data-sidebar-collapsed="true"] {
   box-sizing: border-box;
   width: 100%;
   flex-shrink: 0;
-  overflow: visible;
+  overflow: hidden;
 }
 
 .ref-sidebar-brand-group {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 0;
   min-width: 0;
-  padding-left: 2px;
-  margin-right: 8px;
+  flex: 1 1 auto;
+  padding: 0 42px 0 0;
+  margin: 0;
   height: 40px;
   white-space: nowrap;
   overflow: hidden;
-  max-width: 170px;
   opacity: 1;
-  transition: max-width 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
-              opacity 140ms ease;
+  transition: padding-right 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .ref-sidebar-portal-tag {
@@ -143,6 +143,14 @@ body[data-sidebar-collapsed="true"] {
   justify-content: center;
 }
 
+.ref-sidebar-header-strip .ref-portal-icon {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  transform: scale(1);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
 .ref-portal-title {
   font-size: 0.76rem;
   font-weight: 700;
@@ -152,9 +160,15 @@ body[data-sidebar-collapsed="true"] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  opacity: 1;
+  transition: opacity 140ms ease;
 }
 
 .ref-sidebar-collapse-toggle {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   background: transparent;
   border: none;
   border-radius: 8px;
@@ -169,8 +183,9 @@ body[data-sidebar-collapsed="true"] {
               color 0.15s ease;
   padding: 0;
   flex-shrink: 0;
-  margin-left: auto;
+  margin: 0;
   box-sizing: border-box;
+  z-index: 2;
 }
 
 .ref-sidebar-collapse-toggle:hover {
@@ -183,7 +198,9 @@ body[data-sidebar-collapsed="true"] {
   width: 18px;
   height: 18px;
   color: var(--text-muted);
-  transition: color 0.15s ease;
+  opacity: 1;
+  transform: scale(1);
+  transition: color 0.15s ease, opacity 160ms ease, transform 160ms ease;
   flex-shrink: 0;
 }
 
@@ -209,17 +226,26 @@ body[data-sidebar-collapsed="true"] {
 }
 
 .ref-sidebar.collapsed .ref-sidebar-brand-group {
-  max-width: 0 !important;
-  opacity: 0 !important;
-  margin-right: 0 !important;
-  padding-left: 0 !important;
+  flex: 0 0 40px !important;
+  width: 40px !important;
+  max-width: 40px !important;
+  opacity: 1 !important;
+  margin: 0 !important;
+  padding: 0 !important;
   pointer-events: none !important;
   overflow: hidden !important;
 }
 
+.ref-sidebar.collapsed .ref-portal-title {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 90ms ease !important;
+}
+
 .ref-sidebar.collapsed .ref-sidebar-header-strip {
+  position: relative !important;
   display: flex !important;
-  justify-content: space-between !important;
+  justify-content: flex-start !important;
   align-items: center !important;
   width: 100% !important;
   height: 52px !important;
@@ -233,18 +259,45 @@ body[data-sidebar-collapsed="true"] {
 }
 
 .ref-sidebar.collapsed .ref-sidebar-collapse-toggle {
-  margin-left: auto !important;
-  margin-right: 0 !important;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
+  position: absolute !important;
+  right: 0 !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  margin: 0 !important;
   width: 40px !important;
   height: 40px !important;
   border-radius: 8px !important;
   border: none !important;
+  background: transparent;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   box-sizing: border-box !important;
+}
+
+/* Collapsed idle state: display portal icon; cross-fade to expand toggle on hover or keyboard focus */
+.ref-sidebar.collapsed .ref-sidebar-collapse-toggle .ref-sidebar-toggle-icon {
+  opacity: 0;
+  transform: scale(0.84);
+}
+
+.ref-sidebar.collapsed .ref-sidebar-header-strip:hover .ref-portal-icon,
+.ref-sidebar.collapsed .ref-sidebar-header-strip:has(.ref-sidebar-collapse-toggle:focus-visible) .ref-portal-icon {
+  opacity: 0;
+  transform: scale(0.84);
+}
+
+.ref-sidebar.collapsed .ref-sidebar-header-strip:hover .ref-sidebar-collapse-toggle,
+.ref-sidebar.collapsed .ref-sidebar-collapse-toggle:focus-visible {
+  background: var(--bg-inset);
+  color: var(--text-primary);
+}
+
+.ref-sidebar.collapsed .ref-sidebar-header-strip:hover .ref-sidebar-toggle-icon,
+.ref-sidebar.collapsed .ref-sidebar-collapse-toggle:focus-visible .ref-sidebar-toggle-icon {
+  opacity: 1;
+  transform: scale(1);
+  color: var(--text-primary);
 }
 
 .ref-sidebar.collapsed .ref-toggle-line-expanded {
