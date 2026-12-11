@@ -1536,18 +1536,8 @@ export default function LandingView({
                     <span ref={payloadPillTextRef}>₱5,000</span>
                   </div>
 
-                  {/* SVG Architectural Connecting Pipeline Bus (Height 126 + 28 + 86 + 28 + 112 = 380) */}
+                  {/* SVG Base Architectural Connecting Pipeline Bus (Height 126 + 28 + 86 + 28 + 112 = 380) */}
                   <svg className="bdr-flow-svg" viewBox="0 0 480 380" preserveAspectRatio="none" fill="none" aria-hidden="true">
-                    <defs>
-                      <filter id="bdrPacketGlow" x="-120%" y="-120%" width="340%" height="340%">
-                        <feGaussianBlur stdDeviation="3.2" result="blur" />
-                        <feMerge>
-                          <feMergeNode in="blur" />
-                          <feMergeNode in="SourceGraphic" />
-                        </feMerge>
-                      </filter>
-                    </defs>
-
                     {/* Base Structural Circuit Rails (Always Crisp Monochrome) */}
                     <path
                       ref={pathDonateRef}
@@ -1571,6 +1561,25 @@ export default function LandingView({
                       d="M 303 240 V 244 A 10 10 0 0 1 293 254 H 61 A 10 10 0 0 0 51 264 V 268"
                       className={!isSimVisualActive && activeFlowStep === 'record' ? 'bdr-wire-active' : 'bdr-wire-inflow'}
                     />
+                    {/* Active-Step Precision Drop Bus linking Donate / Verify / Track cleanly down to Bottom Detail Card (51,268) */}
+                    {activeFlowStep === 'donate' && (
+                      <path
+                        d="M 51 240 V 268"
+                        className={isSimVisualActive ? 'bdr-wire-sim-subbus' : 'bdr-wire-active'}
+                      />
+                    )}
+                    {activeFlowStep === 'verify' && (
+                      <path
+                        d="M 177 240 V 244 A 10 10 0 0 1 167 254 H 61 A 10 10 0 0 0 51 264 V 268"
+                        className={isSimVisualActive ? 'bdr-wire-sim-subbus' : 'bdr-wire-active'}
+                      />
+                    )}
+                    {activeFlowStep === 'track' && (
+                      <path
+                        d="M 429 240 V 244 A 10 10 0 0 1 419 254 H 61 A 10 10 0 0 0 51 264 V 268"
+                        className={isSimVisualActive ? 'bdr-wire-sim-subbus' : 'bdr-wire-active'}
+                      />
+                    )}
                     <path
                       ref={pathH3Ref}
                       d="M 354 197 H 378"
@@ -1591,7 +1600,15 @@ export default function LandingView({
                           className="bdr-wire-active bdr-wire-pulse"
                         />
                         <path
-                          d="M 303 240 V 244 A 10 10 0 0 1 293 254 H 61 A 10 10 0 0 0 51 264 V 268"
+                          d={
+                            activeFlowStep === 'donate'
+                              ? 'M 51 240 V 268'
+                              : activeFlowStep === 'verify'
+                                ? 'M 177 240 V 244 A 10 10 0 0 1 167 254 H 61 A 10 10 0 0 0 51 264 V 268'
+                                : activeFlowStep === 'track'
+                                  ? 'M 429 240 V 244 A 10 10 0 0 1 419 254 H 61 A 10 10 0 0 0 51 264 V 268'
+                                  : 'M 303 240 V 244 A 10 10 0 0 1 293 254 H 61 A 10 10 0 0 0 51 264 V 268'
+                          }
                           className="bdr-wire-active bdr-wire-pulse wire-delay-1"
                         />
                         <path
@@ -1638,38 +1655,72 @@ export default function LandingView({
                       className="bdr-wire-sim-laser"
                       style={{ opacity: 0 }}
                     />
+                  </svg>
 
-                    {/* Impact Shockwave Rings on Ledger Seal (51,268) and Campaign Credit (480,63) */}
+                  {/* Top Z-Index SVG Overlay: Unclipped Hardware Ports, Arrival Impact Ripples & 60fps Comet Orb */}
+                  <svg className="bdr-flow-svg bdr-flow-svg-overlay" viewBox="0 0 480 380" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                    <defs>
+                      <filter id="bdrPacketGlow" x="-120%" y="-120%" width="340%" height="340%">
+                        <feGaussianBlur stdDeviation="3.2" result="blur" />
+                        <feMerge>
+                          <feMergeNode in="blur" />
+                          <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                      </filter>
+                    </defs>
+
+                    {/* Arrival Impact Shockwave Rings on Every Major Handoff Port */}
+                    {isSimVisualActive && activeFlowStep === 'donate' && simMicroPhase >= 1 && (
+                      <circle key={`shock-don-${simRunId}`} cx="0" cy="197" r="3.2" className="bdr-sim-shockwave-ring soft" />
+                    )}
+                    {isSimVisualActive && activeFlowStep === 'verify' && (
+                      <circle key={`shock-ver-${simRunId}`} cx="126" cy="197" r="3.2" className="bdr-sim-shockwave-ring soft" />
+                    )}
+                    {isSimVisualActive && activeFlowStep === 'record' && (
+                      <circle key={`shock-rec-in-${simRunId}`} cx="252" cy="197" r="3.2" className="bdr-sim-shockwave-ring soft" />
+                    )}
                     {isSimVisualActive && activeFlowStep === 'record' && simMicroPhase >= 3 && (
                       <circle key={`shock-rec-${simRunId}`} cx="51" cy="268" r="3.5" className="bdr-sim-shockwave-ring" />
+                    )}
+                    {isSimVisualActive && activeFlowStep === 'track' && (
+                      <circle key={`shock-trk-in-${simRunId}`} cx="378" cy="197" r="3.2" className="bdr-sim-shockwave-ring soft" />
                     )}
                     {simCredited && (
                       <circle key={`shock-top-${simRunId}`} cx="480" cy="63" r="4" className="bdr-sim-shockwave-ring" />
                     )}
 
-                    {/* Hardware Port Nodes */}
+                    {/* Hardware Port Nodes (Always Crisp Above Card Borders) */}
                     <circle cx="0" cy="63" r="2.75" className={`bdr-port-node active ${isSimVisualActive ? 'is-sim-lit' : ''}`} />
-                    <circle cx="0" cy="197" r="2.75" className={`bdr-port-node active ${isSimVisualActive && (simStepIdx >= 0) ? 'is-sim-lit' : ''}`} />
+                    <circle cx="0" cy="197" r="2.75" className={`bdr-port-node active ${isSimVisualActive && (simStepIdx > 0 || simMicroPhase >= 1 || simState === 'complete') ? 'is-sim-lit' : ''}`} />
+                    {activeFlowStep === 'donate' && (
+                      <circle cx="51" cy="240" r="2.6" className={`bdr-port-node active ${isSimVisualActive ? 'is-sim-lit' : ''}`} />
+                    )}
+                    {activeFlowStep === 'verify' && (
+                      <circle cx="177" cy="240" r="2.6" className={`bdr-port-node active ${isSimVisualActive ? 'is-sim-lit' : ''}`} />
+                    )}
                     <circle
                       cx="303"
                       cy="240"
                       r="2.75"
                       className={`bdr-port-node ${activeFlowStep === 'record' ? 'active' : ''} ${isSimVisualActive && (simStepIdx >= 2 || simState === 'complete') ? 'is-sim-lit' : ''}`}
                     />
+                    {activeFlowStep === 'track' && (
+                      <circle cx="429" cy="240" r="2.6" className={`bdr-port-node active ${isSimVisualActive ? 'is-sim-lit' : ''}`} />
+                    )}
                     <circle
                       cx="51"
                       cy="268"
                       r="2.75"
-                      className={`bdr-port-node ${activeFlowStep === 'record' ? 'active' : ''} ${isSimVisualActive && ((simStepIdx === 2 && simMicroPhase >= 3) || simStepIdx >= 3 || simState === 'complete') ? 'is-sim-lit' : ''}`}
+                      className={`bdr-port-node active ${isSimVisualActive ? 'is-sim-lit' : ''}`}
                     />
                     <circle cx="480" cy="197" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && (simStepIdx >= 3 || simState === 'complete') ? 'is-sim-lit' : ''}`} />
                     <circle cx="480" cy="63" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${simCredited ? 'is-sim-lit' : ''}`} />
 
-                    {/* True 60fps Traveling Energy Comet Orb (Halo + Core + Specular Spark) */}
+                    {/* True 60fps Traveling Energy Comet Orb (Unclipped Above Cards & Arrows) */}
                     <g ref={packetGroupRef} style={{ opacity: 0 }}>
-                      <circle r="10.5" className="bdr-sim-packet-halo" />
-                      <circle r="4.6" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)" />
-                      <circle r="1.9" className="bdr-sim-packet-core" />
+                      <circle r="11" className="bdr-sim-packet-halo" />
+                      <circle r="4.8" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)" />
+                      <circle r="2" className="bdr-sim-packet-core" />
                     </g>
                   </svg>
 
@@ -1686,6 +1737,12 @@ export default function LandingView({
                       setIsHeroCardHovered(false);
                     }}
                   >
+                    {simCredited && (
+                      <div key={`credit-toast-${simRunId}`} className="bdr-campaign-credit-toast" aria-live="polite">
+                        <span className="bdr-credit-dot" aria-hidden="true" />
+                        <span>+₱{SIM_DONATION_PHP.toLocaleString()} Credited On-Chain</span>
+                      </div>
+                    )}
                     <button
                       type="button"
                       className="bdr-campaign-nav-btn prev"
@@ -1959,7 +2016,7 @@ export default function LandingView({
                   <div className={`bdr-record-card ${isSimVisualActive ? `is-sim-live sim-mode-${activeFlowStep}` : ''} ${isSimVisualActive && !stepDetails.isPending ? 'is-step-confirmed' : ''}`}>
                     {/* Left: Stage-Specific Phase-Choreographed Mini-Film */}
                     <div
-                      className={`bdr-record-cube-col is-stage-${activeFlowStep} ${isSimVisualActive ? `is-sim-stage sim-phase-${simState === 'complete' ? 3 : simMicroPhase}` : ''} ${isSimVisualActive && activeFlowStep === 'verify' && stepDetails.isPending ? 'is-ocr-scanning' : ''} ${isSimVisualActive && activeFlowStep === 'record' ? 'is-block-sealing' : ''} ${isSimVisualActive && !stepDetails.isPending ? 'is-stage-locked' : ''}`}
+                      className={`bdr-record-cube-col is-stage-${activeFlowStep} ${isSimVisualActive ? `is-sim-stage sim-phase-${simState === 'complete' ? 3 : simMicroPhase}` : ''} ${simState === 'complete' ? 'is-sim-complete' : ''} ${isSimVisualActive && activeFlowStep === 'verify' && stepDetails.isPending ? 'is-ocr-scanning' : ''} ${isSimVisualActive && activeFlowStep === 'record' ? 'is-block-sealing' : ''} ${isSimVisualActive && !stepDetails.isPending ? 'is-stage-locked' : ''}`}
                     >
                       {activeFlowStep === 'donate' ? (
                         <svg key={`stage-donate-${simRunId}`} className="bdr-stage-svg bdr-stage-donate-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
