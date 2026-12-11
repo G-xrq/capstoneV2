@@ -676,9 +676,21 @@ export default function LandingView({
 
     const stageIdx = Math.min(3, Math.floor(clockMs / SIM_STAGE_MS));
     const p = Math.max(0, Math.min(1, (clockMs - stageIdx * SIM_STAGE_MS) / SIM_STAGE_MS));
-    // Processing bar fills 0% -> 100% BEFORE the outgoing beacon ever leaves the tile
-    const exitStart = stageIdx === 3 ? 0.62 : 0.84;
-    const workFrac = Math.min(1, p / exitStart);
+    // Strict sequence per stage:
+    //  Stage 0 (Donate): 0.00..0.24 incoming ₱5,000 arrives -> 0.24..0.82 bar fills 0..100% -> 0.82..1.00 GCash ✓ departs
+    //  Stage 1 (Verify): 0.00..0.82 bar fills 0..100% -> 0.82..1.00 OCR 99.8% departs
+    //  Stage 2 (Record): 0.00..0.58 bar fills 0..100% -> 0.58..0.82 SHA-256 drops to ledger card -> 0.82..1.00 0x8f32 ✓ departs
+    //  Stage 3 (Track):  0.00..0.62 bar fills 0..100% -> 0.62..0.90 +₱5,000 returns to top campaign card
+    let workFrac = 0;
+    if (stageIdx === 0) {
+      workFrac = p <= 0.24 ? 0 : Math.min(1, (p - 0.24) / 0.58);
+    } else if (stageIdx === 1) {
+      workFrac = Math.min(1, p / 0.82);
+    } else if (stageIdx === 2) {
+      workFrac = Math.min(1, p / 0.58);
+    } else {
+      workFrac = Math.min(1, p / 0.62);
+    }
 
     // Update 4-segment timeline & active tile bottom hairline at true 60fps
     for (let i = 0; i < 4; i++) {
@@ -694,18 +706,18 @@ export default function LandingView({
 
     // Paint synchronized emerald laser trails + glowing comet packet along exact SVG paths
     if (stageIdx === 0) {
-      const donateFrac = Math.min(1, p / 0.30);
+      const donateFrac = Math.min(1, p / 0.24);
       setSvgTrailProgress(trailDonateRef.current, easeInOutCubic(donateFrac));
-      const h1Frac = p > exitStart ? (p - exitStart) / (1 - exitStart) : 0;
+      const h1Frac = p > 0.82 ? (p - 0.82) / 0.18 : 0;
       setSvgTrailProgress(trailH1Ref.current, easeInOutCubic(h1Frac));
       setSvgTrailProgress(trailH2Ref.current, 0);
       setSvgTrailProgress(trailRecordRef.current, 0);
       setSvgTrailProgress(trailH3Ref.current, 0);
       setSvgTrailProgress(trailTrackRef.current, 0);
 
-      if (p <= 0.30) {
+      if (p <= 0.24) {
         positionPacketOnPath(pathDonateRef.current, donateFrac, '₱5,000');
-      } else if (p >= exitStart) {
+      } else if (p >= 0.82) {
         positionPacketOnPath(pathH1Ref.current, h1Frac, 'GCash ✓');
       } else {
         hidePacketVisuals();
@@ -713,13 +725,13 @@ export default function LandingView({
     } else if (stageIdx === 1) {
       setSvgTrailProgress(trailDonateRef.current, 1);
       setSvgTrailProgress(trailH1Ref.current, 1);
-      const h2Frac = p > exitStart ? (p - exitStart) / (1 - exitStart) : 0;
+      const h2Frac = p > 0.82 ? (p - 0.82) / 0.18 : 0;
       setSvgTrailProgress(trailH2Ref.current, easeInOutCubic(h2Frac));
       setSvgTrailProgress(trailRecordRef.current, 0);
       setSvgTrailProgress(trailH3Ref.current, 0);
       setSvgTrailProgress(trailTrackRef.current, 0);
 
-      if (p >= exitStart) {
+      if (p >= 0.82) {
         positionPacketOnPath(pathH2Ref.current, h2Frac, 'OCR 99.8%');
       } else {
         hidePacketVisuals();
@@ -728,15 +740,16 @@ export default function LandingView({
       setSvgTrailProgress(trailDonateRef.current, 1);
       setSvgTrailProgress(trailH1Ref.current, 1);
       setSvgTrailProgress(trailH2Ref.current, 1);
-      const recFrac = Math.min(1, p / 0.32);
+      // SHA-256 beacon ONLY departs Record AFTER Record's process bar hits 100% (p >= 0.58)
+      const recFrac = p > 0.58 ? Math.min(1, (p - 0.58) / 0.24) : 0;
       setSvgTrailProgress(trailRecordRef.current, easeInOutCubic(recFrac));
-      const h3Frac = p > exitStart ? (p - exitStart) / (1 - exitStart) : 0;
+      const h3Frac = p > 0.82 ? (p - 0.82) / 0.18 : 0;
       setSvgTrailProgress(trailH3Ref.current, easeInOutCubic(h3Frac));
       setSvgTrailProgress(trailTrackRef.current, 0);
 
-      if (p <= 0.32) {
+      if (p >= 0.58 && p < 0.82) {
         positionPacketOnPath(pathRecordRef.current, recFrac, 'SHA-256');
-      } else if (p >= exitStart) {
+      } else if (p >= 0.82) {
         positionPacketOnPath(pathH3Ref.current, h3Frac, '0x8f32 ✓');
       } else {
         hidePacketVisuals();
@@ -747,11 +760,11 @@ export default function LandingView({
       setSvgTrailProgress(trailH2Ref.current, 1);
       setSvgTrailProgress(trailRecordRef.current, 1);
       setSvgTrailProgress(trailH3Ref.current, 1);
-      // Beacon ONLY leaves Track AFTER Track's process bar hits 100% (p >= 0.62)
-      const trackFrac = p > exitStart ? Math.min(1, (p - exitStart) / 0.26) : 0;
+      // Return beacon ONLY leaves Track AFTER Track's process bar hits 100% (p >= 0.62)
+      const trackFrac = p > 0.62 ? Math.min(1, (p - 0.62) / 0.28) : 0;
       setSvgTrailProgress(trailTrackRef.current, easeInOutCubic(trackFrac));
 
-      if (p >= exitStart && p <= 0.88) {
+      if (p >= 0.62 && p <= 0.90) {
         positionPacketOnPath(pathTrackRef.current, trackFrac, '+₱5,000');
       } else {
         hidePacketVisuals();
@@ -867,10 +880,18 @@ export default function LandingView({
 
       const stageIdx = Math.min(3, Math.floor(clockMs / SIM_STAGE_MS));
       const p = (clockMs - stageIdx * SIM_STAGE_MS) / SIM_STAGE_MS;
-      // 4-phase choreography: 0=Act A, 1=Act B, 2=Locked/Confirmed, 3=Bar 100% Full & Beacon Handoff
-      const micro = stageIdx === 3
-        ? (p < 0.24 ? 0 : p < 0.46 ? 1 : p < 0.62 ? 2 : 3)
-        : (p < 0.32 ? 0 : p < 0.62 ? 1 : p < 0.84 ? 2 : 3);
+      // 4-phase choreography locked to each stage's exact bar-fill & beacon-departure milestones:
+      // 0=Act A, 1=Act B, 2=Confirmed/Sealed, 3=Bar 100% Full & Beacon Handoff
+      let micro = 0;
+      if (stageIdx === 0) {
+        micro = p < 0.24 ? 0 : p < 0.62 ? 1 : p < 0.82 ? 2 : 3;
+      } else if (stageIdx === 1) {
+        micro = p < 0.30 ? 0 : p < 0.60 ? 1 : p < 0.82 ? 2 : 3;
+      } else if (stageIdx === 2) {
+        micro = p < 0.24 ? 0 : p < 0.44 ? 1 : p < 0.58 ? 2 : 3;
+      } else {
+        micro = p < 0.22 ? 0 : p < 0.44 ? 1 : p < 0.62 ? 2 : 3;
+      }
 
       if (stageIdx !== simLastStageRef.current) {
         simLastStageRef.current = stageIdx;
@@ -892,8 +913,8 @@ export default function LandingView({
         setSimScrambleHash(makeRandomShortHash());
       }
 
-      // Exact payoff trigger when Step 4 orb arrives at Top Campaign right port (480, 63) at p >= 0.88
-      if (stageIdx === 3 && p >= 0.88 && !simCreditedRef.current) {
+      // Exact payoff trigger when Step 4 orb arrives at Top Campaign right port (480, 63) at p >= 0.90
+      if (stageIdx === 3 && p >= 0.90 && !simCreditedRef.current) {
         simCreditedRef.current = true;
         setSimCredited(true);
       }
@@ -1619,7 +1640,7 @@ export default function LandingView({
                     />
 
                     {/* Impact Shockwave Rings on Ledger Seal (51,268) and Campaign Credit (480,63) */}
-                    {isSimVisualActive && activeFlowStep === 'record' && simSubDone && (
+                    {isSimVisualActive && activeFlowStep === 'record' && simMicroPhase >= 3 && (
                       <circle key={`shock-rec-${simRunId}`} cx="51" cy="268" r="3.5" className="bdr-sim-shockwave-ring" />
                     )}
                     {simCredited && (
@@ -1639,7 +1660,7 @@ export default function LandingView({
                       cx="51"
                       cy="268"
                       r="2.75"
-                      className={`bdr-port-node ${activeFlowStep === 'record' ? 'active' : ''} ${isSimVisualActive && ((simStepIdx === 2 && simMicroPhase >= 1) || simStepIdx >= 3 || simState === 'complete') ? 'is-sim-lit' : ''}`}
+                      className={`bdr-port-node ${activeFlowStep === 'record' ? 'active' : ''} ${isSimVisualActive && ((simStepIdx === 2 && simMicroPhase >= 3) || simStepIdx >= 3 || simState === 'complete') ? 'is-sim-lit' : ''}`}
                     />
                     <circle cx="480" cy="197" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && (simStepIdx >= 3 || simState === 'complete') ? 'is-sim-lit' : ''}`} />
                     <circle cx="480" cy="63" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${simCredited ? 'is-sim-lit' : ''}`} />
@@ -1790,10 +1811,13 @@ export default function LandingView({
                     {/* Step 1: Donate */}
                     <button
                       type="button"
-                      className={`bdr-flow-step-btn ${activeFlowStep === 'donate' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'donate' ? 'is-sim-focus' : ''} ${completedStepCount >= 1 ? 'is-sim-done' : ''}`}
+                      className={`bdr-flow-step-btn ${activeFlowStep === 'donate' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'donate' ? 'is-sim-focus is-donating' : ''} ${completedStepCount >= 1 ? 'is-sim-done' : ''}`}
                       onClick={() => handleSelectFlowStep('donate')}
                       title="Step 1: Send donation"
                     >
+                      {isSimVisualActive && activeFlowStep === 'donate' && !simSubDone && (
+                        <span className="bdr-step-pay-shimmer" aria-hidden="true" />
+                      )}
                       {completedStepCount >= 1 && (
                         <span className="bdr-step-done-dot" aria-hidden="true">
                           <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
@@ -1802,10 +1826,11 @@ export default function LandingView({
                         </span>
                       )}
                       <div className="bdr-step-icon-box">
-                        <svg width="20" height="16" viewBox="0 0 22 18" fill="none">
+                        <svg width="20" height="16" viewBox="0 0 22 18" fill="none" className="bdr-tile-card-svg">
                           <rect x="1.25" y="1.75" width="19.5" height="14.5" rx="2.5" stroke="currentColor" strokeWidth="1.5" />
                           <line x1="1.5" y1="6.25" x2="20.5" y2="6.25" stroke="currentColor" strokeWidth="1.5" />
                           <rect x="4" y="10.25" width="4.5" height="2" rx="0.6" fill="currentColor" />
+                          <circle cx="16.5" cy="11.25" r="1.4" fill="currentColor" className="bdr-tile-card-led" />
                         </svg>
                       </div>
                       <span className="bdr-step-label">Donate</span>
@@ -1840,9 +1865,9 @@ export default function LandingView({
                         </span>
                       )}
                       <div className="bdr-step-icon-box">
-                        <svg width="18" height="20" viewBox="0 0 20 22" fill="none">
+                        <svg width="18" height="20" viewBox="0 0 20 22" fill="none" className="bdr-tile-shield-svg">
                           <path d="M10 1.75L2.75 5.25V10.75C2.75 15.25 5.85 19.25 10 20.75C14.15 19.25 17.25 15.25 17.25 10.75V5.25L10 1.75Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                          <path d="M6.75 11.25L9 13.5L13.5 8.75" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M6.75 11.25L9 13.5L13.5 8.75" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="bdr-tile-shield-check" />
                         </svg>
                       </div>
                       <span className="bdr-step-label">Verify</span>
@@ -1866,6 +1891,9 @@ export default function LandingView({
                       onClick={() => handleSelectFlowStep('record')}
                       title="Step 3: Save permanent public record"
                     >
+                      {isSimVisualActive && activeFlowStep === 'record' && (
+                        <span className="bdr-step-seal-ring" aria-hidden="true" />
+                      )}
                       {completedStepCount >= 3 && (
                         <span className="bdr-step-done-dot" aria-hidden="true">
                           <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
@@ -1874,10 +1902,10 @@ export default function LandingView({
                         </span>
                       )}
                       <div className="bdr-step-icon-box">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                          <polygon points="12,2.25 20.25,6.75 12,11.25 3.75,6.75" className="bdr-cube-face-top" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                          <polygon points="3.75,6.75 12,11.25 12,20.5 3.75,16" className="bdr-cube-face-left" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                          <polygon points="12,11.25 20.25,6.75 20.25,16 12,20.5" className="bdr-cube-face-right" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="bdr-tile-cube-svg">
+                          <polygon points="12,2.25 20.25,6.75 12,11.25 3.75,6.75" className="bdr-cube-face-top bdr-tile-face-top" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                          <polygon points="3.75,6.75 12,11.25 12,20.5 3.75,16" className="bdr-cube-face-left bdr-tile-face-left" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                          <polygon points="12,11.25 20.25,6.75 20.25,16 12,20.5" className="bdr-cube-face-right bdr-tile-face-right" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
                         </svg>
                       </div>
                       <span className="bdr-step-label">Record</span>
@@ -1901,6 +1929,9 @@ export default function LandingView({
                       onClick={() => handleSelectFlowStep('track')}
                       title="Step 4: Track aid delivery"
                     >
+                      {isSimVisualActive && activeFlowStep === 'track' && (
+                        <span className="bdr-step-radar-pulse" aria-hidden="true" />
+                      )}
                       {completedStepCount >= 4 && (
                         <span className="bdr-step-done-dot" aria-hidden="true">
                           <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
@@ -1935,30 +1966,36 @@ export default function LandingView({
                           {/* Top Campaign Escrow Vault Slot */}
                           <rect x="16" y="7" width="34" height="10" rx="3" className="bdr-vault-slot" />
                           <line x1="22" y1="12" x2="44" y2="12" className="bdr-vault-slit" />
-                          {/* Deposit Ripple expanding from Vault */}
+                          {/* Deposit Ripples expanding from Vault */}
                           <circle cx="33" cy="14" r="7" className="bdr-pay-ripple r1" />
-                          <circle cx="33" cy="14" r="12" className="bdr-pay-ripple r2" />
+                          <circle cx="33" cy="14" r="11" className="bdr-pay-ripple r2" />
                           {/* Upward Animated Transfer Beam */}
                           <line x1="33" y1="36" x2="33" y2="16" className="bdr-pay-stream" />
-                          {/* Rising PHP Coins flowing from Card into Escrow Vault */}
-                          <g className="bdr-pay-coin-main">
+                          {/* Dual Staggered Rising PHP Coins flowing from Card into Escrow Vault */}
+                          <g className="bdr-pay-coin-main c1">
                             <circle cx="33" cy="31" r="7.5" className="bdr-pay-coin-bg" />
                             <text x="33" y="34.5" textAnchor="middle" className="bdr-pay-coin-glyph">₱</text>
+                          </g>
+                          <g className="bdr-pay-coin-main c2">
+                            <circle cx="33" cy="31" r="6" className="bdr-pay-coin-bg" />
+                            <text x="33" y="34" textAnchor="middle" className="bdr-pay-coin-glyph small">₱</text>
                           </g>
                           <circle cx="24" cy="34" r="2.1" className="bdr-pay-spark p1" />
                           <circle cx="42" cy="34" r="2.1" className="bdr-pay-spark p2" />
                           {/* Contactless NFC Waves above Card */}
                           <path d="M27 36.5A8 8 0 0 1 39 36.5" className="bdr-nfc-arc a1" />
                           <path d="M23.5 34.2A12 12 0 0 1 42.5 34.2" className="bdr-nfc-arc a2" />
-                          {/* Payment Rail Card */}
-                          <rect x="12" y="39" width="42" height="20" rx="4" className="bdr-stage-card-shell" />
-                          <line x1="12" y1="45.5" x2="54" y2="45.5" className="bdr-stage-card-stripe" />
-                          <rect x="16.5" y="50" width="10" height="3" rx="1" className="bdr-stage-card-chip" />
-                          <circle cx="47" cy="51.5" r="2.4" className="bdr-stage-card-dot" />
-                          {/* Vault Lock Checkmark Badge (pops in Phase 2+) */}
+                          {/* Payment Rail Card with Contactless Tap Lift */}
+                          <g className="bdr-donate-card-group">
+                            <rect x="12" y="39" width="42" height="20" rx="4" className="bdr-stage-card-shell" />
+                            <line x1="12" y1="45.5" x2="54" y2="45.5" className="bdr-stage-card-stripe" />
+                            <rect x="16.5" y="50" width="10" height="3" rx="1" className="bdr-stage-card-chip" />
+                            <circle cx="47" cy="51.5" r="2.4" className="bdr-stage-card-dot" />
+                          </g>
+                          {/* Vault Lock Checkmark Badge (pops & draws check in Phase 2+) */}
                           <g className="bdr-vault-check">
                             <circle cx="49" cy="12" r="6.5" className="bdr-ocr-seal-bg" />
-                            <path d="M46.3 12.2L48.1 14L51.8 10.2" className="bdr-ocr-seal-check" />
+                            <path d="M46.3 12.2L48.1 14L51.8 10.2" className="bdr-vault-check-path" />
                           </g>
                         </svg>
                       ) : activeFlowStep === 'verify' ? (
@@ -1966,10 +2003,10 @@ export default function LandingView({
                           <defs>
                             <linearGradient id="bdrOcrCone" x1="0" y1="0" x2="0" y2="1">
                               <stop offset="0%" stopColor="#34d399" stopOpacity="0" />
-                              <stop offset="100%" stopColor="#34d399" stopOpacity="0.34" />
+                              <stop offset="100%" stopColor="#34d399" stopOpacity="0.36" />
                             </linearGradient>
                           </defs>
-                          {/* AI Targeting Corner Brackets */}
+                          {/* AI Targeting Corner Brackets (snap inward to lock onto receipt) */}
                           <path d="M11 16V10H17M49 10H55V16M55 50V56H49M17 56H11V50" className="bdr-ocr-brackets" />
                           {/* Receipt Document */}
                           <g className="bdr-ocr-doc-group">
@@ -1986,7 +2023,7 @@ export default function LandingView({
                             <line x1="22" y1="39" x2="39" y2="39" className="bdr-ocr-line-draw l3" />
                             <line x1="22" y1="46" x2="34" y2="46" className="bdr-ocr-line-draw l4" />
                           </g>
-                          {/* Sweeping Laser + Soft Glow Cone (Active during Phase 0-1) */}
+                          {/* Sweeping Laser + Soft Glow Cone (Sweeps full receipt height during Phase 0-1) */}
                           <g className="bdr-ocr-laser-group">
                             <rect x="14" y="0" width="38" height="12" fill="url(#bdrOcrCone)" />
                             <line x1="13" y1="12" x2="53" y2="12" className="bdr-ocr-laser-bar" />
@@ -2001,7 +2038,7 @@ export default function LandingView({
                         <svg key={`stage-track-${simRunId}`} className="bdr-stage-svg bdr-stage-track-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
                           <defs>
                             <linearGradient id="bdrRadarSweepGrad" x1="0" y1="0" x2="1" y2="1">
-                              <stop offset="0%" stopColor="#34d399" stopOpacity="0.45" />
+                              <stop offset="0%" stopColor="#34d399" stopOpacity="0.48" />
                               <stop offset="100%" stopColor="#34d399" stopOpacity="0" />
                             </linearGradient>
                           </defs>
@@ -2010,8 +2047,9 @@ export default function LandingView({
                           <line x1="33" y1="6" x2="33" y2="56" className="bdr-radar-axis" />
                           <circle cx="33" cy="31" r="24" className="bdr-radar-ring-outer" />
                           <circle cx="33" cy="31" r="14" className="bdr-radar-ring-mid" />
-                          {/* 360-Degree Rotating Live Geospatial Radar Sweep Wedge */}
+                          {/* 360-Degree Rotating Live Geospatial Radar Sweep Wedge (invisible r=24 bounds guarantee dead-center rotation) */}
                           <g className="bdr-radar-sweep">
+                            <circle cx="33" cy="31" r="24" fill="none" stroke="none" />
                             <path d="M33 31 L33 7 A24 24 0 0 1 54 19 Z" fill="url(#bdrRadarSweepGrad)" />
                             <line x1="33" y1="31" x2="33" y2="7" className="bdr-radar-sweep-line" />
                           </g>
@@ -2042,21 +2080,29 @@ export default function LandingView({
                               <circle cx="33" cy="33" r="22.5" className="bdr-cube-orbit inner" />
                             </>
                           )}
-                          {/* Orthogonal Projection Rays + Inward Cryptographic Data Stream */}
+                          {/* Orthogonal Projection Rays */}
                           <line x1="9" y1="45" x2="33" y2="33" className="bdr-cube-ray" strokeWidth="1.15" strokeDasharray="2.5 2.5" />
                           <line x1="57" y1="45" x2="33" y2="33" className="bdr-cube-ray" strokeWidth="1.15" strokeDasharray="2.5 2.5" />
                           <line x1="33" y1="53" x2="33" y2="60" className="bdr-cube-ray" strokeWidth="1.15" strokeDasharray="2.5 2.5" />
                           <circle cx="9" cy="45" r="2" className="bdr-cube-dot d1" />
                           <circle cx="57" cy="45" r="2" className="bdr-cube-dot d2" />
                           <circle cx="33" cy="60" r="2" className="bdr-cube-dot d3" />
+                          {/* Glowing Cryptographic Data Packets streaming INWARD along all 3 rays */}
+                          {isSimVisualActive && (
+                            <>
+                              <circle cx="9" cy="45" r="2.2" className="bdr-cube-pkt p1" />
+                              <circle cx="57" cy="45" r="2.2" className="bdr-cube-pkt p2" />
+                              <circle cx="33" cy="60" r="2.2" className="bdr-cube-pkt p3" />
+                            </>
+                          )}
                           {/* Outward Seal Shockwave Ring (Fires when Block Locks in Phase 2+) */}
                           <circle cx="33" cy="33" r="6" className="bdr-cube-seal-ring" />
-                          {/* Exploding -> Snapping 3D Isometric Block Faces */}
+                          {/* Assembling -> Snapping 3D Isometric Block Faces */}
                           <g className="bdr-cube-body">
                             <polygon points="33,12 52,22.5 33,33 14,22.5" className="bdr-cube-face-top bdr-face-top-anim" strokeWidth="1.35" strokeLinejoin="round" />
                             <polygon points="14,22.5 33,33 33,53 14,42.5" className="bdr-cube-face-left bdr-face-left-anim" strokeWidth="1.35" strokeLinejoin="round" />
                             <polygon points="33,33 52,22.5 52,42.5 33,53" className="bdr-cube-face-right bdr-face-right-anim" strokeWidth="1.35" strokeLinejoin="round" />
-                            <circle cx="33" cy="33" r="2.5" className="bdr-cube-center-node" />
+                            <circle cx="33" cy="33" r="2.6" className="bdr-cube-center-node" />
                           </g>
                         </svg>
                       )}
@@ -2178,14 +2224,14 @@ export default function LandingView({
                           )}
                           {activeFlowStep === 'track' && (
                             <div className="bdr-story-flow-strip">
-                              <span className={`bdr-story-chip mono ${simCredited ? 'is-done' : 'is-busy'}`}>
+                              <span className={`bdr-story-chip ${simMicroPhase >= 1 || simCredited ? 'is-done' : 'is-busy'}`}>
+                                {simMicroPhase >= 1 || simCredited ? '✓ ' : ''}GPS Tagged
+                              </span>
+                              <span className={`bdr-story-chip ${simMicroPhase >= 2 || simCredited ? 'is-done' : simMicroPhase >= 1 ? 'is-busy' : ''}`}>
+                                {simMicroPhase >= 2 || simCredited ? '✓ ' : ''}Photo Proof
+                              </span>
+                              <span className={`bdr-story-chip mono ${simCredited ? 'is-done' : simMicroPhase >= 2 ? 'is-busy' : ''}`}>
                                 {simCredited ? '✓ ' : ''}+₱5,000 Live
-                              </span>
-                              <span className={`bdr-story-chip ${simCredited ? 'is-done' : ''}`}>
-                                {simCredited ? '✓ ' : ''}GPS Tagged
-                              </span>
-                              <span className={`bdr-story-chip ${simCredited ? 'is-done' : ''}`}>
-                                {simCredited ? '✓ ' : ''}Photo Proof
                               </span>
                             </div>
                           )}
