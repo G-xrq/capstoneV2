@@ -144,7 +144,7 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   position: relative;
   width: 100%;
   min-width: 0;
@@ -1400,52 +1400,99 @@
 }
 
 /* ============================================================
-   INTERACTIVE LIVE DONATION FLOW SIMULATION (CHOREOGRAPHED DEMO)
+   INTERACTIVE LIVE DONATION FLOW SIMULATION (60FPS PATH ENGINE)
    ============================================================ */
 
-/* Active emerald simulation circuit rails & traveling comet orb */
-.bdr-wire-sim-active {
+/* Synchronized 60fps emerald laser circuit trail + glowing comet orb */
+.bdr-wire-sim-laser {
   stroke: #10b981;
-  stroke-width: 1.75;
-  fill: none;
-  transition: stroke 0.25s ease, stroke-width 0.25s ease;
-}
-
-.bdr-wire-sim-beam {
-  stroke: #34d399;
-  stroke-width: 2.35;
-  stroke-dasharray: 28 240;
+  stroke-width: 1.9;
   stroke-linecap: round;
   fill: none;
-  animation: bdrSimBeamRush 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.52));
+  transition: opacity 0.16s ease;
 }
 
-[data-theme="light"] .bdr-wire-sim-active {
+[data-theme="light"] .bdr-wire-sim-laser {
   stroke: #059669;
+  filter: drop-shadow(0 0 3px rgba(5, 150, 105, 0.35));
 }
 
-[data-theme="light"] .bdr-wire-sim-beam {
-  stroke: #10b981;
-}
-
-@keyframes bdrSimBeamRush {
-  from {
-    stroke-dashoffset: 268;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
+.bdr-sim-packet-halo {
+  fill: rgba(16, 185, 129, 0.28);
 }
 
 .bdr-sim-packet-orb {
   fill: #34d399;
-  stroke: #ffffff;
-  stroke-width: 1.1;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1;
+}
+
+.bdr-sim-packet-core {
+  fill: #ffffff;
+}
+
+[data-theme="light"] .bdr-sim-packet-halo {
+  fill: rgba(5, 150, 105, 0.24);
 }
 
 [data-theme="light"] .bdr-sim-packet-orb {
   fill: #059669;
   stroke: #ffffff;
+}
+
+/* Floating glassmorphic payload pill riding in 1:1 lockstep with the glowing orb */
+.bdr-sim-payload-pill {
+  position: absolute;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 8px;
+  border-radius: 9999px;
+  background: rgba(6, 22, 17, 0.92);
+  border: 1px solid rgba(52, 211, 153, 0.58);
+  color: #6ee7b7;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.63rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -150%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), 0 0 12px rgba(16, 185, 129, 0.28);
+  transition: opacity 0.14s ease;
+  will-change: left, top, opacity;
+}
+
+[data-theme="light"] .bdr-sim-payload-pill {
+  background: rgba(236, 253, 245, 0.96);
+  border-color: rgba(5, 150, 105, 0.55);
+  color: #047857;
+  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.18);
+}
+
+.bdr-sim-payload-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 6px #34d399;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .bdr-sim-payload-dot {
+  background: #059669;
+  box-shadow: none;
+}
+
+/* Spotlight Depth Mode: gently recedes inactive tiles so the active step owns the focus */
+.bdr-process-visualizer.is-spotlight-mode .bdr-flow-step-btn:not(.is-sim-focus):not(.is-sim-done) {
+  opacity: 0.54;
+}
+
+.bdr-process-visualizer.is-spotlight-mode .bdr-flow-step-btn.is-sim-done:not(.is-sim-focus) {
+  opacity: 0.84;
 }
 
 .bdr-port-node.is-sim-lit {
@@ -1456,33 +1503,6 @@
 .bdr-step-arrow.is-sim-lit {
   color: #10b981;
   opacity: 1;
-}
-
-.bdr-step-arrow.is-firing {
-  color: #34d399;
-  filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.85));
-  animation: bdrArrowNudge 0.72s ease-in-out infinite;
-}
-
-.bdr-step-float-tag.is-locked {
-  background: #10b981;
-  border-color: #34d399;
-  color: #03150e;
-}
-
-[data-theme="light"] .bdr-step-float-tag.is-locked {
-  background: #059669;
-  border-color: #059669;
-  color: #ffffff;
-}
-
-@keyframes bdrArrowNudge {
-  0%, 100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(2.5px);
-  }
 }
 
 /* Top campaign card live simulation reactions */
@@ -2289,152 +2309,306 @@
   }
 }
 
-/* Razor-thin emerald progress hairline gliding along the active step tile's bottom edge */
+/* Top Floating Walkthrough Control Header (Zero Box Bloat, Above Diagram) */
+.bdr-sim-topbar {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+  box-sizing: border-box;
+}
+
+.bdr-sim-topbar-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bdr-sim-topbar-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #52525b;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bdr-sim-topbar-dot.is-pulsing {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.9);
+  animation: bdrStoryDotPulse 1.05s ease-in-out infinite;
+}
+
+.bdr-sim-topbar-dot.is-done {
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.55);
+}
+
+.bdr-sim-topbar-label {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #71717a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: bdrRecordSlideIn 0.22s ease both;
+}
+
+.bdr-sim-topbar.is-live .bdr-sim-topbar-label {
+  color: #34d399;
+}
+
+[data-theme="light"] .bdr-sim-topbar-label {
+  color: #71717a;
+}
+
+[data-theme="light"] .bdr-sim-topbar.is-live .bdr-sim-topbar-label {
+  color: #047857;
+}
+
+.bdr-sim-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bdr-sim-icon-reset {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid #262626;
+  background: #0d0d0f;
+  color: #a1a1aa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.bdr-sim-icon-reset:hover {
+  color: #ffffff;
+  border-color: #3f3f46;
+  background: #18181b;
+}
+
+[data-theme="light"] .bdr-sim-icon-reset {
+  background: #ffffff;
+  border-color: #e4e4e7;
+  color: #52525b;
+}
+
+[data-theme="light"] .bdr-sim-icon-reset:hover {
+  color: #09090b;
+  background: #f4f4f5;
+}
+
+/* Razor-thin 60fps emerald progress hairline along the active step tile's bottom edge */
 .bdr-step-tile-bar {
   position: absolute;
   left: 0;
   bottom: 0;
   height: 2px;
-  width: 0;
+  width: 0%;
   background: linear-gradient(90deg, #059669, #34d399);
   pointer-events: none;
-  animation-name: bdrSimChipFill;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
+  will-change: width;
 }
 
-.bdr-step-tile-bar.is-paused {
-  animation-play-state: paused;
+/* Live Cinematic Storyboard Content inside Bottom Card (Exact 112px height lock preserved) */
+.bdr-record-card.is-sim-live {
+  padding: 11px 16px;
 }
 
-/* Minimal Single-Line Playback & Narration Bar (Zero Clutter) */
-.bdr-sim-bar {
-  width: 100%;
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: rgba(10, 10, 10, 0.86);
-  border: 1px solid #1f1f1f;
+.bdr-record-card.is-sim-live .bdr-record-content {
+  gap: 6px;
+}
+
+.bdr-record-card.is-sim-live .bdr-record-header-row {
+  padding-bottom: 5px;
+}
+
+.bdr-story-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.bdr-story-flow-strip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  transition: border-color 0.2s ease;
-}
-
-.bdr-sim-bar.is-active {
-  border-color: rgba(16, 185, 129, 0.36);
-}
-
-[data-theme="light"] .bdr-sim-bar {
-  background: #ffffff;
-  border-color: #e4e4e7;
-  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.05);
-}
-
-[data-theme="light"] .bdr-sim-bar.is-active {
-  border-color: rgba(5, 150, 105, 0.36);
-}
-
-.bdr-sim-bar-caption {
-  margin: 0;
-  flex: 1;
+  gap: 5px;
   min-width: 0;
-  font-size: 0.72rem;
-  line-height: 1.32;
-  color: #a1a1aa;
-  animation: bdrRecordSlideIn 0.22s ease both;
+  overflow: hidden;
 }
 
-[data-theme="light"] .bdr-sim-bar-caption {
+.bdr-story-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid #26262a;
+  color: #a1a1aa;
+  font-size: 0.62rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.bdr-story-chip.mono {
+  font-family: var(--font-mono, monospace);
+}
+
+.bdr-story-chip.is-busy {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+}
+
+.bdr-story-chip.is-done {
+  background: rgba(16, 185, 129, 0.13);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #34d399;
+  font-weight: 600;
+}
+
+[data-theme="light"] .bdr-story-chip {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
   color: #52525b;
 }
 
-.bdr-sim-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+[data-theme="light"] .bdr-story-chip.is-busy {
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.38);
+  color: #b45309;
+}
+
+[data-theme="light"] .bdr-story-chip.is-done {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.38);
+  color: #047857;
+}
+
+.bdr-story-sep {
+  font-size: 0.66rem;
+  color: #52525b;
   flex-shrink: 0;
 }
 
-.bdr-sim-dot-btn {
-  width: 6px;
-  height: 6px;
-  padding: 0;
+.bdr-story-caption {
+  margin: 0;
+  font-size: 0.69rem;
+  line-height: 1.32;
+  color: var(--viz-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Whisper-Thin 4-Segment Interactive Timeline (Below Diagram, Zero Box Clutter) */
+.bdr-sim-timeline {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 2px;
+  box-sizing: border-box;
+}
+
+.bdr-sim-tl-seg {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 0;
   border: none;
-  border-radius: 9999px;
-  background: #2e2e32;
-  cursor: pointer;
-  transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
-}
-
-.bdr-sim-dot-btn:hover {
-  background: #52525b;
-}
-
-.bdr-sim-dot-btn.is-selected {
-  background: #71717a;
-}
-
-.bdr-sim-dot-btn.is-done {
-  background: rgba(16, 185, 129, 0.6);
-}
-
-.bdr-sim-dot-btn.is-current {
-  width: 16px;
-  background: #10b981;
-}
-
-[data-theme="light"] .bdr-sim-dot-btn {
-  background: #d4d4d8;
-}
-
-[data-theme="light"] .bdr-sim-dot-btn.is-done {
-  background: rgba(5, 150, 105, 0.55);
-}
-
-[data-theme="light"] .bdr-sim-dot-btn.is-current {
-  background: #059669;
-}
-
-.bdr-sim-mini-reset {
-  width: 20px;
-  height: 20px;
-  margin-left: 2px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
   background: transparent;
-  color: #71717a;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  text-align: left;
+  font-family: inherit;
 }
 
-.bdr-sim-mini-reset:hover {
+.bdr-sim-tl-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: #222226;
+  overflow: hidden;
+}
+
+[data-theme="light"] .bdr-sim-tl-track {
+  background: #e4e4e7;
+}
+
+.bdr-sim-tl-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #059669, #34d399);
+  will-change: width;
+}
+
+.bdr-sim-tl-label {
+  font-size: 0.64rem;
+  font-weight: 500;
+  color: #71717a;
+  letter-spacing: 0.01em;
+  transition: color 0.16s ease;
+}
+
+.bdr-sim-tl-seg:hover .bdr-sim-tl-label {
+  color: #d4d4d8;
+}
+
+.bdr-sim-tl-seg.is-active .bdr-sim-tl-label {
   color: #ffffff;
-  background: #1f1f23;
+  font-weight: 600;
 }
 
-[data-theme="light"] .bdr-sim-mini-reset:hover {
+.bdr-sim-tl-seg.is-done:not(.is-active) .bdr-sim-tl-label {
+  color: #34d399;
+}
+
+[data-theme="light"] .bdr-sim-tl-seg:hover .bdr-sim-tl-label {
   color: #09090b;
-  background: #f4f4f5;
+}
+
+[data-theme="light"] .bdr-sim-tl-seg.is-active .bdr-sim-tl-label {
+  color: #09090b;
+}
+
+[data-theme="light"] .bdr-sim-tl-seg.is-done:not(.is-active) .bdr-sim-tl-label {
+  color: #047857;
 }
 
 @media (max-width: 520px) {
-  .bdr-sim-bar {
-    flex-wrap: wrap;
-    gap: 8px;
+  .bdr-sim-topbar-label {
+    font-size: 0.6rem;
   }
-  .bdr-sim-bar-caption {
-    order: 3;
-    flex: 1 1 100%;
+  .bdr-sim-payload-pill {
+    font-size: 0.58rem;
+    padding: 2px 6px;
   }
-  .bdr-sim-dots {
-    margin-left: auto;
+  .bdr-story-caption {
+    white-space: normal;
   }
 }
 
