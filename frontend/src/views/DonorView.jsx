@@ -154,6 +154,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
   const [unlockedTierModal, setUnlockedTierModal] = useState(null);
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [showTechDetails, setShowTechDetails] = useState(false);
+  const [showFullBio, setShowFullBio] = useState(false);
 
   // Responsive Left-Flush Sidebar State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
@@ -1253,7 +1254,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
 
                 <div className="dbo-hero-content">
                   <div className="dbo-hero-main-row">
-                    <div className="dbo-hero-identity" id="tour-donor-identity">
+                    <div className={`dbo-hero-identity${currentUser?.bio && String(currentUser.bio).trim() ? ' has-bio' : ''}`} id="tour-donor-identity">
                       <div className="dbo-hero-avatar">
                         {currentUser?.avatar_url && (currentUser.avatar_url.startsWith('data:') || currentUser.avatar_url.startsWith('http')) ? (
                           <img src={currentUser.avatar_url} alt="Profile" />
@@ -1274,11 +1275,28 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                             verified
                           </span>
                         </div>
-                        {currentUser?.bio && String(currentUser.bio).trim() && (
-                          <p className="dbo-hero-sub">
-                            {String(currentUser.bio).trim()}
-                          </p>
-                        )}
+                        {(() => {
+                          const bioText = currentUser?.bio ? String(currentUser.bio).trim() : '';
+                          if (!bioText) return null;
+                          const isLongBio = bioText.length > 120 || bioText.includes('\n');
+                          return (
+                            <div className="dbo-hero-bio-wrap">
+                              <p className={`dbo-hero-sub${isLongBio && !showFullBio ? ' is-clamped' : ''}`}>
+                                {bioText}
+                              </p>
+                              {isLongBio && (
+                                <button
+                                  type="button"
+                                  className="dbo-hero-bio-toggle"
+                                  onClick={() => setShowFullBio((prev) => !prev)}
+                                  aria-expanded={showFullBio}
+                                >
+                                  {showFullBio ? 'Show less' : 'Show more'}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
