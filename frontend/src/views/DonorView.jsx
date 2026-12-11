@@ -170,6 +170,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
   }, [mobileSidebarOpen]);
 
   const toggleSidebar = () => {
+    if (typeof document !== 'undefined' && document.activeElement?.closest?.('.ref-sidebar-collapse-toggle')) {
+      document.activeElement.blur();
+    }
     setIsSidebarCollapsed(prev => {
       const next = !prev;
       try {
