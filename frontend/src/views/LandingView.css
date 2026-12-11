@@ -2030,42 +2030,159 @@
   opacity: 0.75;
 }
 
-.bdr-stage-card-rail-pill {
-  fill: rgba(255, 255, 255, 0.08);
-  stroke: rgba(161, 161, 170, 0.45);
+/* 4-Method Sliding Payment Carousel inside the 66x66 Donate Visual Box */
+.bdr-donate-rail-track {
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.bdr-rail-obj-shell {
+  fill: rgba(255, 255, 255, 0.045);
+  stroke: var(--viz-cube-stroke);
+  stroke-width: 1.35;
+}
+
+.bdr-rail-obj-shell.rail-gcash {
+  stroke: rgba(56, 189, 248, 0.78);
+  fill: rgba(56, 189, 248, 0.08);
+}
+
+.bdr-rail-obj-shell.rail-maya {
+  stroke: rgba(52, 211, 153, 0.78);
+  fill: rgba(16, 185, 129, 0.08);
+}
+
+.bdr-rail-obj-shell.rail-card {
+  stroke: rgba(251, 191, 36, 0.72);
+  fill: rgba(251, 191, 36, 0.07);
+}
+
+.bdr-rail-phone-screen {
+  fill: rgba(56, 189, 248, 0.12);
+  stroke: rgba(56, 189, 248, 0.35);
   stroke-width: 0.85;
-  transition: fill 0.2s ease, stroke 0.2s ease;
 }
 
-.bdr-stage-card-rail-pill.is-locked {
-  fill: rgba(16, 185, 129, 0.24);
+.bdr-rail-phone-bar {
+  stroke: var(--viz-text-muted);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.bdr-rail-emblem-ring.rail-gcash {
+  fill: rgba(56, 189, 248, 0.22);
+  stroke: #38bdf8;
+  stroke-width: 1.25;
+}
+
+.bdr-rail-emblem-box.rail-maya {
+  fill: rgba(16, 185, 129, 0.22);
   stroke: #34d399;
+  stroke-width: 1.2;
 }
 
-.bdr-stage-card-rail-code {
-  fill: var(--viz-text-primary);
-  font-size: 5.4px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  font-family: var(--font-mono, monospace);
+.bdr-rail-emblem-glyph {
+  font-size: 9px;
+  font-weight: 800;
+  font-family: var(--font-sans, system-ui, sans-serif);
 }
 
-.bdr-stage-card-rail-pill.is-locked + .bdr-stage-card-rail-code {
+.bdr-rail-emblem-glyph.rail-gcash {
+  fill: #7dd3fc;
+}
+
+.bdr-rail-emblem-glyph.rail-maya {
   fill: #6ee7b7;
+  font-size: 9.5px;
 }
 
-[data-theme="light"] .bdr-stage-card-rail-pill {
-  fill: rgba(0, 0, 0, 0.06);
-  stroke: rgba(113, 113, 122, 0.4);
+.bdr-rail-detail-line {
+  stroke: var(--viz-text-secondary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.75;
 }
 
-[data-theme="light"] .bdr-stage-card-rail-pill.is-locked {
-  fill: #ecfdf5;
+.bdr-rail-detail-line.dim {
+  opacity: 0.42;
+}
+
+.bdr-rail-bank-roof {
+  fill: rgba(167, 139, 250, 0.2);
+  stroke: #a78bfa;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+.bdr-rail-bank-beam {
+  stroke: #a78bfa;
+  stroke-width: 1.1;
+}
+
+.bdr-rail-bank-pillar {
+  fill: rgba(167, 139, 250, 0.28);
+  stroke: rgba(196, 181, 253, 0.75);
+  stroke-width: 0.85;
+}
+
+.bdr-rail-bank-base {
+  fill: rgba(167, 139, 250, 0.22);
+  stroke: #a78bfa;
+  stroke-width: 1.15;
+}
+
+.bdr-rail-emv-chip {
+  fill: rgba(251, 191, 36, 0.26);
+  stroke: #fbbf24;
+  stroke-width: 1;
+}
+
+.bdr-rail-emv-cut {
+  stroke: rgba(251, 191, 36, 0.7);
+  stroke-width: 0.75;
+}
+
+.bdr-rail-card-mc.left {
+  fill: rgba(239, 68, 68, 0.75);
+}
+
+.bdr-rail-card-mc.right {
+  fill: rgba(251, 191, 36, 0.78);
+}
+
+[data-theme="light"] .bdr-rail-obj-shell.rail-gcash {
+  stroke: #0284c7;
+  fill: rgba(2, 132, 199, 0.08);
+}
+
+[data-theme="light"] .bdr-rail-emblem-glyph.rail-gcash {
+  fill: #0369a1;
+}
+
+[data-theme="light"] .bdr-rail-obj-shell.rail-maya {
   stroke: #059669;
+  fill: rgba(5, 150, 105, 0.08);
 }
 
-[data-theme="light"] .bdr-stage-card-rail-pill.is-locked + .bdr-stage-card-rail-code {
+[data-theme="light"] .bdr-rail-emblem-glyph.rail-maya {
   fill: #047857;
+}
+
+[data-theme="light"] .bdr-rail-bank-roof,
+[data-theme="light"] .bdr-rail-bank-base {
+  stroke: #6d28d9;
+  fill: rgba(109, 40, 217, 0.12);
+}
+
+[data-theme="light"] .bdr-rail-bank-pillar {
+  stroke: #7c3aed;
+  fill: rgba(124, 58, 237, 0.16);
+}
+
+[data-theme="light"] .bdr-rail-obj-shell.rail-card {
+  stroke: #d97706;
+  fill: rgba(217, 119, 6, 0.07);
 }
 
 .bdr-stage-card-dot {
@@ -3375,66 +3492,187 @@
   font-weight: 600;
 }
 
-.bdr-rail-picker-strip {
-  gap: 5px;
+/* Dynamic Island Morphing Segmented Rail Selector (Silky Glider -> Lock -> Smooth Collapse/Expand) */
+.bdr-rail-morph-row {
+  gap: 0;
 }
 
-.bdr-rail-pick-chip {
-  cursor: pointer;
-  padding: 2px 8px;
+.bdr-rail-dock {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #26262a;
+  flex-shrink: 0;
+  transition: border-color 0.25s ease, background-color 0.25s ease, padding 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bdr-rail-glider {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 58px;
+  height: calc(100% - 4px);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, opacity 0.2s ease;
+}
+
+.bdr-rail-morph-row.is-rail-locked .bdr-rail-glider {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: var(--rail-accent, #34d399);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--rail-accent, #34d399) 35%, transparent);
+}
+
+.bdr-rail-morph-row.is-rail-collapsed .bdr-rail-glider {
+  opacity: 0;
+}
+
+.bdr-rail-morph-row.is-rail-collapsed .bdr-rail-dock {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.bdr-rail-seg-btn {
+  position: relative;
+  z-index: 1;
+  width: 58px;
+  padding: 2.5px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #71717a;
   font-family: inherit;
-  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.18s ease, box-shadow 0.16s ease;
+  font-size: 0.62rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1), padding 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease, color 0.18s ease, background-color 0.22s ease, border-color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.bdr-rail-pick-chip.is-scanning {
-  background: rgba(245, 158, 11, 0.16);
-  border-color: rgba(245, 158, 11, 0.65);
-  color: #fbbf24;
-  transform: translateY(-1px) scale(1.05);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+.bdr-rail-seg-btn.is-active {
+  color: #fafafa;
+  font-weight: 600;
 }
 
-.bdr-rail-pick-chip.is-rail-locked {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(52, 211, 153, 0.72);
+.bdr-rail-seg-btn.is-chosen {
+  color: #ffffff;
+  font-weight: 600;
+  animation: bdrRailClickPress 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bdr-rail-morph-row.is-rail-collapsed .bdr-rail-seg-btn:not(.is-chosen) {
+  width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-width: 0;
+}
+
+.bdr-rail-morph-row.is-rail-collapsed .bdr-rail-seg-btn.is-chosen {
+  width: auto;
+  padding: 2px 8px;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.42);
   color: #6ee7b7;
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.32);
-  animation: bdrRailLockPop 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.bdr-rail-pick-chip.is-dimmed {
-  opacity: 0.36;
-  transform: scale(0.95);
+.bdr-rail-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  opacity: 0.65;
+  transition: opacity 0.18s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.bdr-story-flow-strip.is-rail-chosen-enter {
-  animation: bdrRecordSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+.bdr-rail-seg-btn.is-active .bdr-rail-dot,
+.bdr-rail-seg-btn.is-chosen .bdr-rail-dot {
+  opacity: 1;
+  transform: scale(1.15);
+  box-shadow: 0 0 6px currentColor;
 }
 
-@keyframes bdrRailLockPop {
+.bdr-rail-transfer-tail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  margin-left: 0;
+  transform: translateX(-6px);
+  pointer-events: none;
+  transition: max-width 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s 0.08s ease, margin-left 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bdr-rail-morph-row.is-rail-collapsed .bdr-rail-transfer-tail {
+  max-width: 240px;
+  opacity: 1;
+  margin-left: 5px;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+@keyframes bdrRailClickPress {
   0% {
-    transform: scale(0.92);
+    transform: scale(1);
   }
-  55% {
-    transform: scale(1.1);
+  38% {
+    transform: scale(0.93);
+  }
+  75% {
+    transform: scale(1.03);
   }
   100% {
     transform: scale(1);
   }
 }
 
-[data-theme="light"] .bdr-rail-pick-chip.is-scanning {
-  background: #fef3c7;
-  border-color: #d97706;
-  color: #b45309;
-  box-shadow: 0 0 8px rgba(217, 119, 6, 0.2);
+[data-theme="light"] .bdr-rail-dock {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
 }
 
-[data-theme="light"] .bdr-rail-pick-chip.is-rail-locked {
+[data-theme="light"] .bdr-rail-glider {
+  background: #ffffff;
+  border-color: #d4d4d8;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="light"] .bdr-rail-morph-row.is-rail-locked .bdr-rail-glider {
   background: #ecfdf5;
   border-color: #059669;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.16);
+}
+
+[data-theme="light"] .bdr-rail-seg-btn {
+  color: #71717a;
+}
+
+[data-theme="light"] .bdr-rail-seg-btn.is-active,
+[data-theme="light"] .bdr-rail-seg-btn.is-chosen {
+  color: #09090b;
+}
+
+[data-theme="light"] .bdr-rail-morph-row.is-rail-collapsed .bdr-rail-seg-btn.is-chosen {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.42);
   color: #047857;
-  box-shadow: 0 0 10px rgba(5, 150, 105, 0.18);
 }
 
 [data-theme="light"] .bdr-story-chip {
@@ -4007,6 +4245,13 @@
   .bdr-stage-svg {
     width: 44px;
     height: 44px;
+  }
+  .bdr-rail-glider,
+  .bdr-rail-seg-btn {
+    width: 48px;
+    font-size: 0.56rem;
+    padding-left: 3px;
+    padding-right: 3px;
   }
   .bdr-record-meta-grid {
     grid-template-columns: 1fr 1fr;

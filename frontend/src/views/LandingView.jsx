@@ -87,10 +87,17 @@ const formatShortLocation = (rawLoc) => {
 
 const FLOW_STEPS = ['donate', 'verify', 'record', 'track'];
 const SIM_PAYMENT_RAILS = [
-  { id: 'gcash', label: 'GCash', code: 'GC', refNo: 'GC-94821' },
-  { id: 'maya', label: 'Maya', code: 'MY', refNo: 'MY-58204' },
-  { id: 'bank', label: 'Bank', code: 'BK', refNo: 'BK-71409' },
-  { id: 'card', label: 'Card', code: 'CD', refNo: 'CD-39162' }
+  { id: 'gcash', label: 'GCash', code: 'GC', refNo: 'GC-94821', accent: '#38bdf8' },
+  { id: 'maya', label: 'Maya', code: 'MY', refNo: 'MY-58204', accent: '#34d399' },
+  { id: 'bank', label: 'Bank', code: 'BK', refNo: 'BK-71409', accent: '#a78bfa' },
+  { id: 'card', label: 'Card', code: 'CD', refNo: 'CD-39162', accent: '#fbbf24' }
+];
+// Adjacent-only 3-stop glide paths so the rail glider & SVG carousel slide smoothly slot-by-slot (never teleporting)
+const SIM_RAIL_GLIDE_PATHS = [
+  [2, 1, 0], // Bank -> Maya -> GCash
+  [3, 2, 1], // Card -> Bank -> Maya
+  [0, 1, 2], // GCash -> Maya -> Bank
+  [1, 2, 3]  // Maya -> Bank -> Card
 ];
 const SIM_DONATION_PHP = 5000;
 const SIM_STAGE_MS = 3800;
@@ -400,7 +407,7 @@ export default function LandingView({
   const [simRailIdx, setSimRailIdx] = useState(0);
   const [simRailCursorIdx, setSimRailCursorIdx] = useState(0);
   const [simRailLocked, setSimRailLocked] = useState(false);
-  const [simShowRailPicker, setSimShowRailPicker] = useState(true);
+  const [simRailCollapsed, setSimRailCollapsed] = useState(false);
 
   // Unified 60fps requestAnimationFrame SVG Path Physics Refs (zero SMIL clock bugs; freezes accurately mid-flight on pause)
   const simClockMsRef = useRef(0);
@@ -410,7 +417,8 @@ export default function LandingView({
   const simRailIdxRef = useRef(0);
   const simRailRunSeqRef = useRef(0);
   const simRailLockedRef = useRef(false);
-  const simShowRailPickerRef = useRef(true);
+  const simRailCollapsedRef = useRef(false);
+  const simRailLastStepRef = useRef(-1);
   const pathDonateRef = useRef(null);
   const pathH1Ref = useRef(null);
   const pathH2Ref = useRef(null);
@@ -426,7 +434,6 @@ export default function LandingView({
   const packetGroupRef = useRef(null);
   const payloadPillRef = useRef(null);
   const payloadPillTextRef = useRef(null);
-  const timelineFillRefs = useRef([null, null, null, null]);
   const tileBarRefs = useRef([null, null, null, null]);
   const tiltStageRef = useRef(null);
   const visualizerRef = useRef(null);
@@ -675,7 +682,6 @@ export default function LandingView({
       setSvgTrailProgress(trailH3Ref.current, 0);
       setSvgTrailProgress(trailTrackRef.current, 0);
       hidePacketVisuals();
-      timelineFillRefs.current.forEach((el) => { if (el) el.style.width = '0%'; });
       tileBarRefs.current.forEach((el) => { if (el) el.style.width = '0%'; });
       return;
     }
@@ -688,7 +694,6 @@ export default function LandingView({
       setSvgTrailProgress(trailH3Ref.current, 1);
       setSvgTrailProgress(trailTrackRef.current, 1);
       hidePacketVisuals();
-      timelineFillRefs.current.forEach((el) => { if (el) el.style.width = '100%'; });
       tileBarRefs.current.forEach((el) => { if (el) el.style.width = '0%'; });
       return;
     }
@@ -696,7 +701,7 @@ export default function LandingView({
     const stageIdx = Math.min(3, Math.floor(clockMs / SIM_STAGE_MS));
     const p = Math.max(0, Math.min(1, (clockMs - stageIdx * SIM_STAGE_MS) / SIM_STAGE_MS));
     // Strict sequence per stage:
-    //  Stage 0 (Donate): 0.00..0.24 incoming ₱5,000 arrives -> 0.24..0.82 bar fills 0..100% -> 0.82..1.00 GCash ✓ departs
+    //  Stage 0 (Donate): 0.00..0.24 incoming ₱5,000 arrives -> 0.24..0.82 bar fills 0..100% -> 0.82..1.00 <Rail> ✓ departs
     //  Stage 1 (Verify): 0.00..0.82 bar fills 0..100% -> 0.82..1.00 OCR 99.8% departs
     //  Stage 2 (Record): 0.00..0.58 bar fills 0..100% -> 0.58..0.82 SHA-256 drops to ledger card -> 0.82..1.00 0x8f32 ✓ departs
     //  Stage 3 (Track):  0.00..0.62 bar fills 0..100% -> 0.62..0.90 +₱5,000 returns to top campaign card
@@ -711,12 +716,8 @@ export default function LandingView({
       workFrac = Math.min(1, p / 0.62);
     }
 
-    // Update 4-segment timeline & active tile bottom hairline at true 60fps
+    // Update active tile bottom hairline at true 60fps
     for (let i = 0; i < 4; i++) {
-      const seg = timelineFillRefs.current[i];
-      if (seg) {
-        seg.style.width = i < stageIdx ? '100%' : i === stageIdx ? `${(workFrac * 100).toFixed(2)}%` : '0%';
-      }
       const tbar = tileBarRefs.current[i];
       if (tbar) {
         tbar.style.width = i === stageIdx ? `${(workFrac * 100).toFixed(2)}%` : '0%';
@@ -831,12 +832,15 @@ export default function LandingView({
     }
     simRailIdxRef.current = nextRailIdx;
     const isAlreadyLocked = safeIdx > 0 || explicitRailIdx !== null;
+    const glidePath = SIM_RAIL_GLIDE_PATHS[nextRailIdx] || [0, 1, nextRailIdx];
+    const startCursor = isAlreadyLocked ? nextRailIdx : glidePath[0];
     simRailLockedRef.current = isAlreadyLocked;
-    simShowRailPickerRef.current = safeIdx === 0 && explicitRailIdx === null;
+    simRailCollapsedRef.current = safeIdx > 0;
+    simRailLastStepRef.current = isAlreadyLocked ? 2 : 0;
     setSimRailIdx(nextRailIdx);
-    setSimRailCursorIdx(isAlreadyLocked ? nextRailIdx : 0);
+    setSimRailCursorIdx(startCursor);
     setSimRailLocked(isAlreadyLocked);
-    setSimShowRailPicker(safeIdx === 0 && explicitRailIdx === null);
+    setSimRailCollapsed(safeIdx > 0);
 
     setSimStepIdx(safeIdx);
     setActiveFlowStep(FLOW_STEPS[safeIdx]);
@@ -900,8 +904,6 @@ export default function LandingView({
     let rafId = null;
     let lastTs = performance.now();
     let lastScrambleTs = 0;
-    let lastRailTickTs = 0;
-    let railScanStep = 0;
 
     const frame = (now) => {
       const dt = Math.min(50, Math.max(0, now - lastTs));
@@ -933,24 +935,26 @@ export default function LandingView({
         micro = p < 0.22 ? 0 : p < 0.44 ? 1 : p < 0.62 ? 2 : 3;
       }
 
-      // Animated Payment Rail Roulette during Step 1 Phase 0 -> Locks onto chosen rail at p >= 0.24 -> Transitions to transfer strip at p >= 0.38
+      // Silky adjacent-step Payment Rail Glider (0.00..0.24 glides slot-by-slot -> 0.24 locks -> 0.40 Dynamic Island morph)
       if (stageIdx === 0) {
         if (!simRailLockedRef.current) {
+          const path = SIM_RAIL_GLIDE_PATHS[simRailIdxRef.current] || [0, 1, simRailIdxRef.current];
           if (p < 0.24) {
-            if (now - lastRailTickTs >= 115) {
-              lastRailTickTs = now;
-              railScanStep = (railScanStep + 1) % SIM_PAYMENT_RAILS.length;
-              setSimRailCursorIdx(railScanStep);
+            const stepIdx = p < 0.08 ? 0 : p < 0.16 ? 1 : 2;
+            if (stepIdx !== simRailLastStepRef.current) {
+              simRailLastStepRef.current = stepIdx;
+              setSimRailCursorIdx(path[stepIdx]);
             }
           } else {
             simRailLockedRef.current = true;
+            simRailLastStepRef.current = 2;
             setSimRailCursorIdx(simRailIdxRef.current);
             setSimRailLocked(true);
           }
         }
-        if (simShowRailPickerRef.current && p >= 0.38) {
-          simShowRailPickerRef.current = false;
-          setSimShowRailPicker(false);
+        if (!simRailCollapsedRef.current && p >= 0.40) {
+          simRailCollapsedRef.current = true;
+          setSimRailCollapsed(true);
         }
       }
 
@@ -1059,10 +1063,11 @@ export default function LandingView({
   const isSimVisualActive = simState === 'playing' || simState === 'paused' || simState === 'complete';
   const simSubDone = simState === 'complete' || simMicroPhase >= 2;
   const activeSimRail = SIM_PAYMENT_RAILS[simRailIdx] || SIM_PAYMENT_RAILS[0];
-  const displaySimRail =
+  const displayRailIdx =
     isSimVisualActive && activeFlowStep === 'donate' && !simRailLocked
-      ? (SIM_PAYMENT_RAILS[simRailCursorIdx] || activeSimRail)
-      : activeSimRail;
+      ? simRailCursorIdx
+      : simRailIdx;
+  const displaySimRail = SIM_PAYMENT_RAILS[displayRailIdx] || activeSimRail;
   const completedStepCount =
     simState === 'complete'
       ? FLOW_STEPS.length
@@ -2098,6 +2103,11 @@ export default function LandingView({
                     >
                       {activeFlowStep === 'donate' ? (
                         <svg key={`stage-donate-${simRunId}`} className="bdr-stage-svg bdr-stage-donate-svg" viewBox="0 0 66 66" fill="none" aria-hidden="true">
+                          <defs>
+                            <clipPath id="bdrDonateRailClip">
+                              <rect x="6" y="34" width="54" height="28" rx="4" />
+                            </clipPath>
+                          </defs>
                           {/* Top Campaign Escrow Vault Slot */}
                           <rect x="16" y="7" width="34" height="10" rx="3" className="bdr-vault-slot" />
                           <line x1="22" y1="12" x2="44" y2="12" className="bdr-vault-slit" />
@@ -2106,7 +2116,7 @@ export default function LandingView({
                           <circle cx="33" cy="14" r="11" className="bdr-pay-ripple r2" />
                           {/* Upward Animated Transfer Beam */}
                           <line x1="33" y1="36" x2="33" y2="16" className="bdr-pay-stream" />
-                          {/* Dual Staggered Rising PHP Coins flowing from Card into Escrow Vault */}
+                          {/* Dual Staggered Rising PHP Coins flowing from chosen payment rail into Escrow Vault */}
                           <g className="bdr-pay-coin-main c1">
                             <circle cx="33" cy="31" r="7.5" className="bdr-pay-coin-bg" />
                             <text x="33" y="34.5" textAnchor="middle" className="bdr-pay-coin-glyph">₱</text>
@@ -2117,19 +2127,61 @@ export default function LandingView({
                           </g>
                           <circle cx="24" cy="34" r="2.1" className="bdr-pay-spark p1" />
                           <circle cx="42" cy="34" r="2.1" className="bdr-pay-spark p2" />
-                          {/* Contactless NFC Waves above Card */}
+                          {/* Contactless NFC Waves above chosen payment method */}
                           <path d="M27 36.5A8 8 0 0 1 39 36.5" className="bdr-nfc-arc a1" />
                           <path d="M23.5 34.2A12 12 0 0 1 42.5 34.2" className="bdr-nfc-arc a2" />
-                          {/* Payment Rail Card with Contactless Tap Lift & Live Rail Badge */}
-                          <g className="bdr-donate-card-group">
-                            <rect x="12" y="39" width="42" height="20" rx="4" className="bdr-stage-card-shell" />
-                            <line x1="12" y1="45.5" x2="54" y2="45.5" className="bdr-stage-card-stripe" />
-                            <rect x="16" y="48.5" width="16" height="7.5" rx="2" className={`bdr-stage-card-rail-pill ${isSimVisualActive && simRailLocked ? 'is-locked' : ''}`} />
-                            <text x="24" y="54.2" textAnchor="middle" className="bdr-stage-card-rail-code">
-                              {displaySimRail.code}
-                            </text>
-                            <circle cx="47" cy="52" r="2.4" className="bdr-stage-card-dot" />
+
+                          {/* 4-Method Smooth Sliding Payment Rail Carousel (1:1 synced with segmented glider) */}
+                          <g clipPath="url(#bdrDonateRailClip)">
+                            <g className="bdr-donate-card-group">
+                              <g
+                                className="bdr-donate-rail-track"
+                                style={{ transform: `translateX(${-displayRailIdx * 54}px)` }}
+                              >
+                                {/* Slot 0: GCash Smartphone E-Wallet */}
+                                <g transform="translate(0, 0)">
+                                  <rect x="20.5" y="36.5" width="25" height="23.5" rx="4" className="bdr-rail-obj-shell rail-gcash" />
+                                  <rect x="23" y="39" width="20" height="16.5" rx="2" className="bdr-rail-phone-screen" />
+                                  <circle cx="33" cy="47.2" r="5.6" className="bdr-rail-emblem-ring rail-gcash" />
+                                  <text x="33" y="50.4" textAnchor="middle" className="bdr-rail-emblem-glyph rail-gcash">G</text>
+                                  <line x1="29.5" y1="57.8" x2="36.5" y2="57.8" className="bdr-rail-phone-bar" />
+                                </g>
+
+                                {/* Slot 1: Maya Digital Wallet Card */}
+                                <g transform="translate(54, 0)">
+                                  <rect x="12" y="38.5" width="42" height="21" rx="4.5" className="bdr-rail-obj-shell rail-maya" />
+                                  <rect x="15.5" y="42" width="14" height="14" rx="3" className="bdr-rail-emblem-box rail-maya" />
+                                  <text x="22.5" y="52" textAnchor="middle" className="bdr-rail-emblem-glyph rail-maya">m</text>
+                                  <line x1="33.5" y1="45.5" x2="49.5" y2="45.5" className="bdr-rail-detail-line" />
+                                  <line x1="33.5" y1="50" x2="44.5" y2="50" className="bdr-rail-detail-line dim" />
+                                  <circle cx="48.5" cy="54" r="2.2" className="bdr-stage-card-dot" />
+                                </g>
+
+                                {/* Slot 2: Bank Building (InstaPay / PESONet) */}
+                                <g transform="translate(108, 0)">
+                                  <polygon points="33,36.8 50,43.2 16,43.2" className="bdr-rail-bank-roof" />
+                                  <line x1="18" y1="43.5" x2="48" y2="43.5" className="bdr-rail-bank-beam" />
+                                  <rect x="20.5" y="45" width="3.6" height="10" rx="0.8" className="bdr-rail-bank-pillar" />
+                                  <rect x="27.6" y="45" width="3.6" height="10" rx="0.8" className="bdr-rail-bank-pillar" />
+                                  <rect x="34.8" y="45" width="3.6" height="10" rx="0.8" className="bdr-rail-bank-pillar" />
+                                  <rect x="41.9" y="45" width="3.6" height="10" rx="0.8" className="bdr-rail-bank-pillar" />
+                                  <rect x="15.5" y="55.8" width="35" height="3.6" rx="1.4" className="bdr-rail-bank-base" />
+                                </g>
+
+                                {/* Slot 3: EMV Chip Credit / Debit Card */}
+                                <g transform="translate(162, 0)">
+                                  <rect x="12" y="38.5" width="42" height="21" rx="4" className="bdr-rail-obj-shell rail-card" />
+                                  <line x1="12" y1="44.8" x2="54" y2="44.8" className="bdr-stage-card-stripe" />
+                                  <rect x="16.5" y="48.2" width="9.5" height="7" rx="1.6" className="bdr-rail-emv-chip" />
+                                  <line x1="16.5" y1="51.7" x2="26" y2="51.7" className="bdr-rail-emv-cut" />
+                                  <line x1="21.2" y1="48.2" x2="21.2" y2="55.2" className="bdr-rail-emv-cut" />
+                                  <circle cx="43.5" cy="52" r="3" className="bdr-rail-card-mc left" />
+                                  <circle cx="47.3" cy="52" r="3" className="bdr-rail-card-mc right" />
+                                </g>
+                              </g>
+                            </g>
                           </g>
+
                           {/* Vault Lock Checkmark Badge (pops & draws check in Phase 2+) */}
                           <g className="bdr-vault-check">
                             <circle cx="49" cy="12" r="6.5" className="bdr-ocr-seal-bg" />
@@ -2326,33 +2378,40 @@ export default function LandingView({
                         <div className="bdr-story-body">
                           {/* Live Stage-Specific Telemetry Strip */}
                           {activeFlowStep === 'donate' && (
-                            simShowRailPicker ? (
-                              <div className="bdr-story-flow-strip bdr-rail-picker-strip" role="group" aria-label="Selecting payment rail">
+                            <div
+                              className={`bdr-story-flow-strip bdr-rail-morph-row ${simRailLocked ? 'is-rail-locked' : ''} ${simRailCollapsed ? 'is-rail-collapsed' : ''}`}
+                              style={{ '--rail-accent': displaySimRail.accent }}
+                            >
+                              <div className="bdr-rail-dock" role="group" aria-label="Payment rail selector">
+                                <span
+                                  className="bdr-rail-glider"
+                                  style={{ transform: `translateX(${displayRailIdx * 100}%)` }}
+                                  aria-hidden="true"
+                                />
                                 {SIM_PAYMENT_RAILS.map((rail, rIdx) => {
-                                  const isScanningHit = !simRailLocked && simRailCursorIdx === rIdx;
+                                  const isActiveSlot = displayRailIdx === rIdx;
                                   const isChosen = simRailLocked && simRailIdx === rIdx;
                                   return (
                                     <button
                                       key={rail.id}
                                       type="button"
-                                      className={`bdr-story-chip bdr-rail-pick-chip ${isScanningHit ? 'is-scanning' : ''} ${isChosen ? 'is-done is-rail-locked' : ''} ${simRailLocked && !isChosen ? 'is-dimmed' : ''}`}
+                                      className={`bdr-rail-seg-btn ${isActiveSlot ? 'is-active' : ''} ${isChosen ? 'is-chosen' : ''}`}
                                       onClick={() => startFlowSimulation(0, rIdx)}
                                       title={`Simulate donation via ${rail.label}`}
                                     >
-                                      {isChosen ? '✓ ' : ''}{rail.label}
+                                      <span className="bdr-rail-dot" style={{ background: rail.accent }} aria-hidden="true" />
+                                      <span className="bdr-rail-name">{rail.label}</span>
                                     </button>
                                   );
                                 })}
                               </div>
-                            ) : (
-                              <div key={`donate-flow-${activeSimRail.id}`} className="bdr-story-flow-strip is-rail-chosen-enter">
-                                <span className="bdr-story-chip is-done is-rail-locked">✓ {activeSimRail.label}</span>
+                              <div className="bdr-rail-transfer-tail" aria-hidden={!simRailCollapsed}>
                                 <span className="bdr-story-sep">→</span>
                                 <span className={`bdr-story-chip mono ${simMicroPhase >= 2 ? 'is-done' : 'is-busy'}`}>₱5,000 PHP</span>
                                 <span className="bdr-story-sep">→</span>
-                                <span className={`bdr-story-chip ${simMicroPhase >= 2 ? 'is-done' : ''}`}>Campaign Escrow</span>
+                                <span className={`bdr-story-chip ${simMicroPhase >= 2 ? 'is-done' : ''}`}>Escrow</span>
                               </div>
-                            )
+                            </div>
                           )}
                           {activeFlowStep === 'verify' && (
                             <div className="bdr-story-flow-strip">
@@ -2404,33 +2463,6 @@ export default function LandingView({
                   </div>
 
                 </div>
-              </div>
-
-              {/* Whisper-Thin 4-Segment Interactive Timeline (Directly synced to 60fps clock) */}
-              <div className={`bdr-sim-timeline ${isSimVisualActive ? 'is-live' : ''}`} role="tablist" aria-label="Walkthrough timeline">
-                {FLOW_STEPS.map((stepKey, idx) => {
-                  const label = stepKey.charAt(0).toUpperCase() + stepKey.slice(1);
-                  const isDone = completedStepCount > idx;
-                  const isActive = activeFlowStep === stepKey;
-                  return (
-                    <button
-                      key={stepKey}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      className={`bdr-sim-tl-seg ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
-                      onClick={() => handleSelectFlowStep(stepKey)}
-                    >
-                      <span className="bdr-sim-tl-track">
-                        <span
-                          ref={(el) => { timelineFillRefs.current[idx] = el; }}
-                          className="bdr-sim-tl-fill"
-                        />
-                      </span>
-                      <span className="bdr-sim-tl-label">{label}</span>
-                    </button>
-                  );
-                })}
               </div>
             </div>
 
