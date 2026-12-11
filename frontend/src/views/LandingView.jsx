@@ -85,18 +85,43 @@ const formatShortLocation = (rawLoc) => {
   return cleaned[0] || 'Southern Leyte, PH';
 };
 
-const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct) => {
+const FLOW_STEPS = ['donate', 'verify', 'record', 'track'];
+const SIM_DONATION_PHP = 5000;
+const SIM_STEP_DURATION_MS = 2900;
+const SIM_SUBSTEP_LOCK_MS = 1150;
+const SIM_STEP_NARRATIVE = {
+  donate: 'Donor sends ₱5,000 via GCash, Maya, Bank, or Card directly to an accredited campaign.',
+  verify: 'AI OCR inspects the payment receipt, validates the reference number & NGO status.',
+  record: 'Gasless relayer anchors a tamper-proof cryptographic hash onto Ethereum Sepolia.',
+  track: 'Campaign totals update live (+₱5,000) with public GPS & photo delivery proof.'
+};
+
+const makeRandomShortHash = () => {
+  const hex = '0123456789abcdef';
+  let a = '';
+  let b = '';
+  for (let i = 0; i < 4; i++) {
+    a += hex[Math.floor(Math.random() * 16)];
+    b += hex[Math.floor(Math.random() * 16)];
+  }
+  return `0x${a}...${b}`;
+};
+
+const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct, simCtx = null) => {
   const orgName = getOrgDisplayName(camp?.orgAddress, camp?.orgName, camp?.id);
   const shortLoc = formatShortLocation(camp?.locationRegion || camp?.location_region);
+  const isSimLive = Boolean(simCtx && simCtx.isActive);
+  const isPending = Boolean(isSimLive && !simCtx.subDone);
 
   switch (step) {
     case 'donate':
       return {
         title: 'Multi-Rail Donation',
         stage: 'Step 1',
-        status: 'Received',
-        field1Label: 'Payment Rails',
-        field1Value: 'GCash · Maya · Bank · Card',
+        status: isSimLive ? (isPending ? 'Receiving...' : 'Received') : 'Received',
+        isPending,
+        field1Label: isSimLive ? 'Incoming Contribution' : 'Payment Rails',
+        field1Value: isSimLive ? `GCash · +₱${SIM_DONATION_PHP.toLocaleString()} PHP` : 'GCash · Maya · Bank · Card',
         field2Label: 'Recipient NGO',
         field2Value: orgName,
         isLedgerLink: false
@@ -105,22 +130,32 @@ const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct) => {
       return {
         title: 'AI Receipt Check',
         stage: 'Step 2',
-        status: 'Verified',
+        status: isSimLive ? (isPending ? 'Scanning OCR...' : 'Verified') : 'Verified',
+        isPending,
         field1Label: 'Verification',
-        field1Value: 'AI OCR Receipt & Ref No.',
+        field1Value: isSimLive
+          ? (isPending ? 'Reading Ref #GC-94821...' : 'Ref #GC-94821 · Authentic')
+          : 'AI OCR Receipt & Ref No.',
         field2Label: 'Escrow Rule',
-        field2Value: 'Checked Before Release',
+        field2Value: isSimLive && !isPending ? 'SEC-Accredited NGO Match' : 'Checked Before Release',
         isLedgerLink: false
       };
     case 'track':
       return {
         title: 'Relief Progress',
         stage: 'Step 4',
-        status: (camp?.disbursementStatus === 'DISBURSED' || camp?.disbursementStatus === 'COMPLETED') ? 'Disbursed' : (camp?.disbursementStatus === 'PARTIALLY_DISBURSED' ? 'Partially Disbursed' : 'Live'),
-        field1Label: 'Location',
-        field1Value: shortLoc,
+        status: isSimLive
+          ? (isPending ? 'Updating Ledger...' : 'Audited Live')
+          : ((camp?.disbursementStatus === 'DISBURSED' || camp?.disbursementStatus === 'COMPLETED')
+              ? 'Disbursed'
+              : (camp?.disbursementStatus === 'PARTIALLY_DISBURSED' ? 'Partially Disbursed' : 'Live')),
+        isPending,
+        field1Label: isSimLive ? 'Public Proof' : 'Location',
+        field1Value: isSimLive ? `${shortLoc} · GPS & Photos` : shortLoc,
         field2Label: 'Raised so far',
-        field2Value: `₱${raisedPhp.toLocaleString()} (${pct}%)`,
+        field2Value: isSimLive && simCtx.credited
+          ? `₱${raisedPhp.toLocaleString()} (+₱${SIM_DONATION_PHP.toLocaleString()})`
+          : `₱${raisedPhp.toLocaleString()} (${pct}%)`,
         isLedgerLink: false
       };
     case 'record':
@@ -128,12 +163,13 @@ const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct) => {
       return {
         title: 'Blockchain Record',
         stage: 'Step 3',
-        status: 'Confirmed',
+        status: isSimLive ? (isPending ? 'Anchoring...' : 'Confirmed') : 'Confirmed',
+        isPending,
         field1Label: 'Transaction Hash',
-        field1Value: '0x8f32...c41e',
+        field1Value: isSimLive && isPending && simCtx.scrambleHash ? simCtx.scrambleHash : '0x8f32...c41e',
         field2Label: 'Network Ledger',
-        field2Value: 'Sepolia Public Ledger',
-        isLedgerLink: true
+        field2Value: isSimLive && isPending ? 'Sealing Sepolia Block...' : 'Sepolia Public Ledger',
+        isLedgerLink: !(isSimLive && isPending)
       };
   }
 };
@@ -267,14 +303,17 @@ function HeroCampaignTextPane({ camp, categoryLabel, orgName }) {
   );
 }
 
-function HeroMetricRow({ metrics }) {
+function HeroMetricRow({ metrics, simBonusPhp = 0 }) {
   return (
     <>
       <span className="bdr-campaign-amount">
         ₱{metrics.raisedPhp.toLocaleString()}{' '}
         <span className="bdr-campaign-target">/ ₱{metrics.targetPhp.toLocaleString()}</span>
+        {simBonusPhp > 0 && (
+          <span className="bdr-campaign-sim-delta">+₱{simBonusPhp.toLocaleString()}</span>
+        )}
       </span>
-      <span className="bdr-campaign-pct">{metrics.pct}%</span>
+      <span className={`bdr-campaign-pct ${simBonusPhp > 0 ? 'is-sim-boosted' : ''}`}>{metrics.pct}%</span>
     </>
   );
 }
@@ -333,6 +372,12 @@ export default function LandingView({
   theme
 }) {
   const [activeFlowStep, setActiveFlowStep] = useState('record');
+  const [simState, setSimState] = useState('idle'); // 'idle' | 'playing' | 'paused' | 'complete'
+  const [simStepIdx, setSimStepIdx] = useState(0);
+  const [simSubDone, setSimSubDone] = useState(false);
+  const [simCredited, setSimCredited] = useState(false);
+  const [simScrambleHash, setSimScrambleHash] = useState('0x8f32...c41e');
+  const [simRunId, setSimRunId] = useState(0);
   const tiltStageRef = useRef(null);
   const visualizerRef = useRef(null);
   const tiltStateRef = useRef({
@@ -524,15 +569,107 @@ export default function LandingView({
   const advanceHeroSlide = useCallback(
     (dir = 'next') => {
       clearAutoAdvanceTimer();
+      setSimCredited(false);
+      setSimState((prev) => (prev === 'complete' ? 'idle' : prev));
       setHeroSlider((prev) => computeNextHeroState(prev, dir, validHeroPool));
     },
     [clearAutoAdvanceTimer, validHeroPool]
   );
 
-  // Auto-advance to another randomized campaign only when unhovered and strictly matching current seq
+  // Interactive Live Donation Lifecycle Simulation Orchestrator
+  const startFlowSimulation = useCallback((startIndex = 0) => {
+    const safeIdx = Math.max(0, Math.min(FLOW_STEPS.length - 1, startIndex));
+    clearAutoAdvanceTimer();
+    setSimStepIdx(safeIdx);
+    setActiveFlowStep(FLOW_STEPS[safeIdx]);
+    setSimSubDone(false);
+    setSimCredited(false);
+    setSimScrambleHash(makeRandomShortHash());
+    setSimRunId((prev) => prev + 1);
+    setSimState('playing');
+  }, [clearAutoAdvanceTimer]);
+
+  const toggleFlowSimulation = useCallback(() => {
+    if (simState === 'playing') {
+      setSimState('paused');
+    } else if (simState === 'paused') {
+      setSimRunId((prev) => prev + 1);
+      setSimState('playing');
+    } else {
+      startFlowSimulation(0);
+    }
+  }, [simState, startFlowSimulation]);
+
+  const resetFlowSimulation = useCallback(() => {
+    setSimState('idle');
+    setSimStepIdx(0);
+    setSimSubDone(false);
+    setSimCredited(false);
+    setActiveFlowStep('record');
+  }, []);
+
+  const handleSelectFlowStep = useCallback((stepKey) => {
+    const idx = FLOW_STEPS.indexOf(stepKey);
+    setActiveFlowStep(stepKey);
+    if (simState === 'playing' || simState === 'paused') {
+      if (idx >= 0) {
+        setSimStepIdx(idx);
+        setSimSubDone(false);
+        setSimCredited(false);
+        setSimRunId((prev) => prev + 1);
+        setSimState('playing');
+      }
+    } else if (simState === 'complete') {
+      setSimState('idle');
+      setSimCredited(false);
+    }
+  }, [simState]);
+
+  useEffect(() => {
+    if (simState !== 'playing') return undefined;
+    const stepKey = FLOW_STEPS[simStepIdx] || 'donate';
+    setActiveFlowStep(stepKey);
+    setSimSubDone(false);
+
+    let hashInterval = null;
+    if (stepKey === 'record') {
+      setSimScrambleHash(makeRandomShortHash());
+      hashInterval = setInterval(() => {
+        setSimScrambleHash(makeRandomShortHash());
+      }, 85);
+    }
+
+    const subTimer = setTimeout(() => {
+      if (hashInterval) {
+        clearInterval(hashInterval);
+        hashInterval = null;
+      }
+      setSimScrambleHash('0x8f32...c41e');
+      setSimSubDone(true);
+      if (stepKey === 'track') {
+        setSimCredited(true);
+      }
+    }, SIM_SUBSTEP_LOCK_MS);
+
+    const stepTimer = setTimeout(() => {
+      if (simStepIdx < FLOW_STEPS.length - 1) {
+        setSimStepIdx((prev) => prev + 1);
+      } else {
+        setSimState('complete');
+      }
+    }, SIM_STEP_DURATION_MS);
+
+    return () => {
+      if (hashInterval) clearInterval(hashInterval);
+      clearTimeout(subTimer);
+      clearTimeout(stepTimer);
+    };
+  }, [simState, simStepIdx, simRunId]);
+
+  // Auto-advance to another randomized campaign only when unhovered, not simulating, and strictly matching current seq
   useEffect(() => {
     clearAutoAdvanceTimer();
-    if (isHeroCardHovered || validHeroPool.length <= 1) return;
+    if (isHeroCardHovered || simState !== 'idle' || validHeroPool.length <= 1) return;
 
     const scheduledSeq = heroSlider.seq;
     heroAutoTimerRef.current = setTimeout(() => {
@@ -545,22 +682,53 @@ export default function LandingView({
     }, HERO_SLIDE_INTERVAL_MS);
 
     return clearAutoAdvanceTimer;
-  }, [heroSlider.seq, isHeroCardHovered, validHeroPool, clearAutoAdvanceTimer]);
+  }, [heroSlider.seq, isHeroCardHovered, simState, validHeroPool, clearAutoAdvanceTimer]);
 
-  const activeMetrics = useMemo(
+  const baseActiveMetrics = useMemo(
     () => computeHeroCampaignDisplay(activeHeroCampaign),
     [activeHeroCampaign]
   );
+  const activeMetrics = useMemo(() => {
+    if (!simCredited) return baseActiveMetrics;
+    const boostedRaised = baseActiveMetrics.raisedPhp + SIM_DONATION_PHP;
+    const tgt = baseActiveMetrics.targetPhp;
+    const boostedPct =
+      tgt > 0
+        ? boostedRaised >= tgt
+          ? '100'
+          : progressPct(boostedRaised, tgt)
+        : baseActiveMetrics.pct;
+    return {
+      ...baseActiveMetrics,
+      raisedPhp: boostedRaised,
+      pct: boostedPct
+    };
+  }, [baseActiveMetrics, simCredited]);
   const exitingMetrics = useMemo(
     () => (exitingHeroSlide?.camp ? computeHeroCampaignDisplay(exitingHeroSlide.camp) : null),
     [exitingHeroSlide]
   );
+  const isSimVisualActive = simState === 'playing' || simState === 'paused' || simState === 'complete';
+  const completedStepCount =
+    simState === 'complete'
+      ? FLOW_STEPS.length
+      : (simState === 'playing' || simState === 'paused')
+        ? simStepIdx + (simSubDone ? 1 : 0)
+        : 0;
   const stepDetails = getHeroStepDetails(
     activeFlowStep,
     activeHeroCampaign,
     activeMetrics.raisedPhp,
     activeMetrics.targetPhp,
-    activeMetrics.pct
+    activeMetrics.pct,
+    isSimVisualActive
+      ? {
+          isActive: true,
+          subDone: simState === 'complete' ? true : simSubDone,
+          credited: simCredited,
+          scrambleHash: simScrambleHash
+        }
+      : null
   );
 
   const [loadingCampaigns, setLoadingCampaigns] = useState(() => {
@@ -992,7 +1160,10 @@ export default function LandingView({
                 onMouseMove={handleVisualizerMouseMove}
                 onMouseLeave={handleVisualizerMouseLeave}
               >
-                <div className="bdr-process-visualizer" ref={visualizerRef}>
+                <div
+                  className={`bdr-process-visualizer ${isSimVisualActive ? `is-simulating sim-step-${activeFlowStep}` : ''} ${simState === 'complete' ? 'is-sim-complete' : ''}`}
+                  ref={visualizerRef}
+                >
                   {/* Bounded Architectural Dot-Matrix Backdrop (Strict Vercel Geist Monochrome) */}
                   <div className="bdr-process-backdrop" aria-hidden="true" />
                   {/* Subtle Interactive Monochrome Cursor Sheen */}
@@ -1000,56 +1171,120 @@ export default function LandingView({
 
                   {/* SVG Architectural Connecting Pipeline Bus (Height 126 + 28 + 86 + 28 + 112 = 380) */}
                   <svg className="bdr-flow-svg" viewBox="0 0 480 380" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                    <defs>
+                      <filter id="bdrPacketGlow" x="-80%" y="-80%" width="260%" height="260%">
+                        <feGaussianBlur stdDeviation="2.6" result="blur" />
+                        <feMerge>
+                          <feMergeNode in="blur" />
+                          <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                      </filter>
+                    </defs>
+
                     {/* 1. Left Inflow Rail: Top Campaign (0,63) -> Donate (0,197) */}
                     <path
+                      id="bdrPathDonate"
                       d="M 0 63 H -10 A 10 10 0 0 0 -20 73 V 187 A 10 10 0 0 0 -10 197 H 0"
-                      className={activeFlowStep === 'donate' ? 'bdr-wire-active' : 'bdr-wire-inflow'}
+                      className={
+                        isSimVisualActive && (activeFlowStep === 'donate' || completedStepCount >= 1)
+                          ? 'bdr-wire-sim-active'
+                          : activeFlowStep === 'donate'
+                            ? 'bdr-wire-active'
+                            : 'bdr-wire-inflow'
+                      }
                     />
                     <path
                       d="M 0 63 H -10 A 10 10 0 0 0 -20 73 V 187 A 10 10 0 0 0 -10 197 H 0"
-                      className="bdr-wire-active bdr-wire-pulse"
+                      className={
+                        isSimVisualActive && activeFlowStep === 'donate'
+                          ? 'bdr-wire-sim-beam'
+                          : 'bdr-wire-active bdr-wire-pulse'
+                      }
                     />
-                    <circle cx="0" cy="63" r="2.75" className="bdr-port-node active" />
-                    <circle cx="0" cy="197" r="2.75" className="bdr-port-node active" />
+                    {simState === 'playing' && activeFlowStep === 'donate' && (
+                      <circle key={`pkt-donate-${simRunId}`} r="4.2" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
+                        <animateMotion dur="1.12s" repeatCount="1" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.22 1 0.36 1">
+                          <mpath href="#bdrPathDonate" />
+                        </animateMotion>
+                      </circle>
+                    )}
+                    <circle cx="0" cy="63" r="2.75" className={`bdr-port-node active ${isSimVisualActive && (activeFlowStep === 'donate' || completedStepCount >= 1) ? 'is-sim-lit' : ''}`} />
+                    <circle cx="0" cy="197" r="2.75" className={`bdr-port-node active ${isSimVisualActive && (activeFlowStep === 'donate' || completedStepCount >= 1) ? 'is-sim-lit' : ''}`} />
 
                     {/* 2. On-Chain Recording Bus: Record on Blockchain (303,240) -> Blockchain Record (51,268) */}
                     <path
+                      id="bdrPathRecord"
                       d="M 303 240 V 244 A 10 10 0 0 1 293 254 H 61 A 10 10 0 0 0 51 264 V 268"
-                      className={activeFlowStep === 'record' ? 'bdr-wire-active' : 'bdr-wire-inflow'}
+                      className={
+                        isSimVisualActive && (activeFlowStep === 'record' || completedStepCount >= 3)
+                          ? 'bdr-wire-sim-active'
+                          : activeFlowStep === 'record'
+                            ? 'bdr-wire-active'
+                            : 'bdr-wire-inflow'
+                      }
                     />
                     <path
                       d="M 303 240 V 244 A 10 10 0 0 1 293 254 H 61 A 10 10 0 0 0 51 264 V 268"
-                      className="bdr-wire-active bdr-wire-pulse wire-delay-1"
+                      className={
+                        isSimVisualActive && activeFlowStep === 'record'
+                          ? 'bdr-wire-sim-beam'
+                          : 'bdr-wire-active bdr-wire-pulse wire-delay-1'
+                      }
                     />
+                    {simState === 'playing' && activeFlowStep === 'record' && (
+                      <circle key={`pkt-record-${simRunId}`} r="4.2" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
+                        <animateMotion dur="1.12s" repeatCount="1" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.22 1 0.36 1">
+                          <mpath href="#bdrPathRecord" />
+                        </animateMotion>
+                      </circle>
+                    )}
                     <circle
                       cx="303"
                       cy="240"
                       r="2.75"
-                      className={activeFlowStep === 'record' ? 'bdr-port-node active' : 'bdr-port-node'}
+                      className={`bdr-port-node ${activeFlowStep === 'record' ? 'active' : ''} ${isSimVisualActive && (activeFlowStep === 'record' || completedStepCount >= 3) ? 'is-sim-lit' : ''}`}
                     />
                     <circle
                       cx="51"
                       cy="268"
                       r="2.75"
-                      className={activeFlowStep === 'record' ? 'bdr-port-node active' : 'bdr-port-node'}
+                      className={`bdr-port-node ${activeFlowStep === 'record' ? 'active' : ''} ${isSimVisualActive && (activeFlowStep === 'record' || completedStepCount >= 3) ? 'is-sim-lit' : ''}`}
                     />
 
                     {/* 3. Right Feedback Loop Rail: Track (480,197) -> Top Campaign (480,63) */}
                     <path
+                      id="bdrPathTrack"
                       d="M 480 197 H 490 A 10 10 0 0 0 500 187 V 73 A 10 10 0 0 0 490 63 H 480"
-                      className={activeFlowStep === 'track' ? 'bdr-wire-active' : 'bdr-wire-inflow'}
+                      className={
+                        isSimVisualActive && (activeFlowStep === 'track' || simCredited)
+                          ? 'bdr-wire-sim-active'
+                          : activeFlowStep === 'track'
+                            ? 'bdr-wire-active'
+                            : 'bdr-wire-inflow'
+                      }
                     />
                     <path
                       d="M 480 197 H 490 A 10 10 0 0 0 500 187 V 73 A 10 10 0 0 0 490 63 H 480"
-                      className="bdr-wire-active bdr-wire-pulse wire-delay-2"
+                      className={
+                        isSimVisualActive && activeFlowStep === 'track'
+                          ? 'bdr-wire-sim-beam'
+                          : 'bdr-wire-active bdr-wire-pulse wire-delay-2'
+                      }
                     />
-                    <circle cx="480" cy="197" r="2.75" className={activeFlowStep === 'track' ? 'bdr-port-node active' : 'bdr-port-node'} />
-                    <circle cx="480" cy="63" r="2.75" className={activeFlowStep === 'track' ? 'bdr-port-node active' : 'bdr-port-node'} />
+                    {simState === 'playing' && activeFlowStep === 'track' && (
+                      <circle key={`pkt-track-${simRunId}`} r="4.2" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
+                        <animateMotion dur="1.12s" repeatCount="1" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.22 1 0.36 1">
+                          <mpath href="#bdrPathTrack" />
+                        </animateMotion>
+                      </circle>
+                    )}
+                    <circle cx="480" cy="197" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && (activeFlowStep === 'track' || simCredited) ? 'is-sim-lit' : ''}`} />
+                    <circle cx="480" cy="63" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && (activeFlowStep === 'track' || simCredited) ? 'is-sim-lit' : ''}`} />
                   </svg>
 
                   {/* 1. Top Card: Randomized Live Relief Campaign Showcase */}
                   <div
-                    className="bdr-campaign-card"
+                    className={`bdr-campaign-card ${simCredited ? 'is-sim-credited' : ''} ${isSimVisualActive && activeFlowStep === 'donate' ? 'is-sim-sending' : ''}`}
                     onMouseEnter={() => {
                       heroHoveredRef.current = true;
                       clearAutoAdvanceTimer();
@@ -1060,6 +1295,12 @@ export default function LandingView({
                       setIsHeroCardHovered(false);
                     }}
                   >
+                    {simCredited && (
+                      <div className="bdr-campaign-credit-toast" aria-live="polite">
+                        <span className="bdr-credit-dot" />
+                        <span>+₱{SIM_DONATION_PHP.toLocaleString()} Verified On-Chain</span>
+                      </div>
+                    )}
                     <button
                       type="button"
                       className="bdr-campaign-nav-btn prev"
@@ -1134,7 +1375,7 @@ export default function LandingView({
                       <div className="bdr-campaign-progress-wrap">
                         <div className="bdr-campaign-progress-bar">
                           <div
-                            className="bdr-campaign-progress-fill"
+                            className={`bdr-campaign-progress-fill ${simCredited ? 'is-sim-boosted' : ''}`}
                             style={{ width: `${Math.min(100, Math.max(0, Number(activeMetrics.pct) || 0))}%` }}
                           />
                         </div>
@@ -1143,7 +1384,7 @@ export default function LandingView({
                             key={`metric-${heroSlider.seq}`}
                             className={`bdr-campaign-metric-row ${heroSlider.seq > 0 ? 'is-entering' : ''}`}
                           >
-                            <HeroMetricRow metrics={activeMetrics} />
+                            <HeroMetricRow metrics={activeMetrics} simBonusPhp={simCredited ? SIM_DONATION_PHP : 0} />
                           </div>
                           {exitingHeroSlide && exitingMetrics && (
                             <div
@@ -1185,10 +1426,20 @@ export default function LandingView({
                     {/* Step 1: Donate */}
                     <button
                       type="button"
-                      className={`bdr-flow-step-btn ${activeFlowStep === 'donate' ? 'active' : ''}`}
-                      onClick={() => setActiveFlowStep('donate')}
+                      className={`bdr-flow-step-btn ${activeFlowStep === 'donate' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'donate' ? 'is-sim-focus' : ''} ${completedStepCount >= 1 ? 'is-sim-done' : ''}`}
+                      onClick={() => handleSelectFlowStep('donate')}
                       title="Step 1: Send donation"
                     >
+                      {isSimVisualActive && activeFlowStep === 'donate' && (
+                        <span className="bdr-step-float-tag" aria-hidden="true">+₱5,000</span>
+                      )}
+                      {completedStepCount >= 1 && (
+                        <span className="bdr-step-done-dot" aria-hidden="true">
+                          <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
+                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </span>
+                      )}
                       <div className="bdr-step-icon-box">
                         <svg width="20" height="16" viewBox="0 0 22 18" fill="none">
                           <rect x="1.25" y="1.75" width="19.5" height="14.5" rx="2.5" stroke="currentColor" strokeWidth="1.5" />
@@ -1199,7 +1450,7 @@ export default function LandingView({
                       <span className="bdr-step-label">Donate</span>
                     </button>
 
-                    <div className={`bdr-step-arrow ${activeFlowStep === 'verify' ? 'lit' : ''}`} aria-hidden="true">
+                    <div className={`bdr-step-arrow ${activeFlowStep === 'verify' ? 'lit' : ''} ${isSimVisualActive && completedStepCount >= 1 ? 'is-sim-lit' : ''}`} aria-hidden="true">
                       <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
                         <path d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
@@ -1208,10 +1459,20 @@ export default function LandingView({
                     {/* Step 2: Verify */}
                     <button
                       type="button"
-                      className={`bdr-flow-step-btn ${activeFlowStep === 'verify' ? 'active' : ''}`}
-                      onClick={() => setActiveFlowStep('verify')}
+                      className={`bdr-flow-step-btn ${activeFlowStep === 'verify' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'verify' ? 'is-sim-focus is-scanning' : ''} ${completedStepCount >= 2 ? 'is-sim-done' : ''}`}
+                      onClick={() => handleSelectFlowStep('verify')}
                       title="Step 2: Receipt & NGO check"
                     >
+                      {isSimVisualActive && activeFlowStep === 'verify' && !simSubDone && (
+                        <span className="bdr-step-scan-beam" aria-hidden="true" />
+                      )}
+                      {completedStepCount >= 2 && (
+                        <span className="bdr-step-done-dot" aria-hidden="true">
+                          <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
+                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </span>
+                      )}
                       <div className="bdr-step-icon-box">
                         <svg width="18" height="20" viewBox="0 0 20 22" fill="none">
                           <path d="M10 1.75L2.75 5.25V10.75C2.75 15.25 5.85 19.25 10 20.75C14.15 19.25 17.25 15.25 17.25 10.75V5.25L10 1.75Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -1221,7 +1482,7 @@ export default function LandingView({
                       <span className="bdr-step-label">Verify</span>
                     </button>
 
-                    <div className={`bdr-step-arrow ${activeFlowStep === 'record' ? 'lit' : ''}`} aria-hidden="true">
+                    <div className={`bdr-step-arrow ${activeFlowStep === 'record' ? 'lit' : ''} ${isSimVisualActive && completedStepCount >= 2 ? 'is-sim-lit' : ''}`} aria-hidden="true">
                       <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
                         <path d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
@@ -1230,10 +1491,17 @@ export default function LandingView({
                     {/* Step 3: Record on Blockchain (Primary Default Active) */}
                     <button
                       type="button"
-                      className={`bdr-flow-step-btn ${activeFlowStep === 'record' ? 'active' : ''}`}
-                      onClick={() => setActiveFlowStep('record')}
+                      className={`bdr-flow-step-btn ${activeFlowStep === 'record' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'record' ? 'is-sim-focus is-sealing' : ''} ${completedStepCount >= 3 ? 'is-sim-done' : ''}`}
+                      onClick={() => handleSelectFlowStep('record')}
                       title="Step 3: Save permanent public record"
                     >
+                      {completedStepCount >= 3 && (
+                        <span className="bdr-step-done-dot" aria-hidden="true">
+                          <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
+                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </span>
+                      )}
                       <div className="bdr-step-icon-box">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                           <polygon points="12,2.25 20.25,6.75 12,11.25 3.75,6.75" className="bdr-cube-face-top" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -1244,7 +1512,7 @@ export default function LandingView({
                       <span className="bdr-step-label">Record</span>
                     </button>
 
-                    <div className={`bdr-step-arrow ${activeFlowStep === 'track' ? 'lit' : ''}`} aria-hidden="true">
+                    <div className={`bdr-step-arrow ${activeFlowStep === 'track' ? 'lit' : ''} ${isSimVisualActive && completedStepCount >= 3 ? 'is-sim-lit' : ''}`} aria-hidden="true">
                       <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
                         <path d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
@@ -1253,15 +1521,22 @@ export default function LandingView({
                     {/* Step 4: Track */}
                     <button
                       type="button"
-                      className={`bdr-flow-step-btn ${activeFlowStep === 'track' ? 'active' : ''}`}
-                      onClick={() => setActiveFlowStep('track')}
+                      className={`bdr-flow-step-btn ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'track' ? 'is-sim-focus is-tracking' : ''} ${completedStepCount >= 4 ? 'is-sim-done' : ''}`}
+                      onClick={() => handleSelectFlowStep('track')}
                       title="Step 4: Track aid delivery"
                     >
+                      {completedStepCount >= 4 && (
+                        <span className="bdr-step-done-dot" aria-hidden="true">
+                          <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
+                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </span>
+                      )}
                       <div className="bdr-step-icon-box">
-                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                          <rect x="2.75" y="11" width="3.5" height="6.5" rx="0.8" fill="currentColor" opacity="0.65" />
-                          <rect x="8.25" y="7" width="3.5" height="10.5" rx="0.8" fill="currentColor" opacity="0.85" />
-                          <rect x="13.75" y="3" width="3.5" height="14.5" rx="0.8" fill="currentColor" />
+                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" className="bdr-track-bars-svg">
+                          <rect x="2.75" y="11" width="3.5" height="6.5" rx="0.8" fill="currentColor" opacity="0.65" className="bdr-bar-1" />
+                          <rect x="8.25" y="7" width="3.5" height="10.5" rx="0.8" fill="currentColor" opacity="0.85" className="bdr-bar-2" />
+                          <rect x="13.75" y="3" width="3.5" height="14.5" rx="0.8" fill="currentColor" className="bdr-bar-3" />
                         </svg>
                       </div>
                       <span className="bdr-step-label">Track</span>
@@ -1269,9 +1544,9 @@ export default function LandingView({
                   </div>
 
                   {/* 3. Bottom Card: Step Detail / Blockchain Record */}
-                  <div className="bdr-record-card">
+                  <div className={`bdr-record-card ${isSimVisualActive ? `is-sim-live sim-mode-${activeFlowStep}` : ''} ${isSimVisualActive && !stepDetails.isPending ? 'is-step-confirmed' : ''}`}>
                     {/* Left: Crisp Vercel Monochrome Isometric Block Wireframe */}
-                    <div className="bdr-record-cube-col">
+                    <div className={`bdr-record-cube-col ${isSimVisualActive && activeFlowStep === 'verify' && stepDetails.isPending ? 'is-ocr-scanning' : ''} ${isSimVisualActive && activeFlowStep === 'record' ? 'is-block-sealing' : ''}`}>
                       <svg className="bdr-cube-svg" viewBox="0 0 66 66" fill="none">
                         {/* Orthogonal projection rays */}
                         <line x1="9" y1="45" x2="33" y2="33" className="bdr-cube-ray" strokeWidth="1.1" strokeDasharray="2 2" />
@@ -1282,10 +1557,12 @@ export default function LandingView({
                         <circle cx="33" cy="60" r="1.8" className="bdr-cube-dot" />
 
                         {/* Pure Monochrome Isometric Wireframe Cube */}
-                        <polygon points="33,12 52,22.5 33,33 14,22.5" className="bdr-cube-face-top" strokeWidth="1.35" strokeLinejoin="round" />
-                        <polygon points="14,22.5 33,33 33,53 14,42.5" className="bdr-cube-face-left" strokeWidth="1.35" strokeLinejoin="round" />
-                        <polygon points="33,33 52,22.5 52,42.5 33,53" className="bdr-cube-face-right" strokeWidth="1.35" strokeLinejoin="round" />
-                        <circle cx="33" cy="33" r="2.2" className="bdr-cube-center-node" />
+                        <g className="bdr-cube-body">
+                          <polygon points="33,12 52,22.5 33,33 14,22.5" className="bdr-cube-face-top" strokeWidth="1.35" strokeLinejoin="round" />
+                          <polygon points="14,22.5 33,33 33,53 14,42.5" className="bdr-cube-face-left" strokeWidth="1.35" strokeLinejoin="round" />
+                          <polygon points="33,33 52,22.5 52,42.5 33,53" className="bdr-cube-face-right" strokeWidth="1.35" strokeLinejoin="round" />
+                          <circle cx="33" cy="33" r="2.2" className="bdr-cube-center-node" />
+                        </g>
                       </svg>
                     </div>
 
@@ -1322,11 +1599,15 @@ export default function LandingView({
                           <span className="bdr-record-title">{stepDetails.title || 'Blockchain Record'}</span>
                           <span className="bdr-record-stage-tag">{stepDetails.stage}</span>
                         </div>
-                        <span className="bdr-record-verified-pill">
-                          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.4" />
-                            <path d="M5 8.2L7 10.2L11.2 5.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                        <span className={`bdr-record-verified-pill ${stepDetails.isPending ? 'is-pending' : ''}`}>
+                          {stepDetails.isPending ? (
+                            <span className="bdr-pill-spinner" aria-hidden="true" />
+                          ) : (
+                            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                              <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.4" />
+                              <path d="M5 8.2L7 10.2L11.2 5.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          )}
                           <span>{stepDetails.status || 'Verified'}</span>
                         </span>
                       </div>
@@ -1348,7 +1629,9 @@ export default function LandingView({
                               </svg>
                             </a>
                           ) : (
-                            <span className="bdr-field-val">{stepDetails.field1Value}</span>
+                            <span className={`bdr-field-val ${stepDetails.isPending && activeFlowStep === 'record' ? 'is-scrambling' : ''}`}>
+                              {stepDetails.field1Value}
+                            </span>
                           )}
                         </div>
 
@@ -1360,6 +1643,105 @@ export default function LandingView({
                     </div>
                   </div>
 
+                </div>
+              </div>
+
+              {/* Interactive Playback & Story Control Dock */}
+              <div className={`bdr-sim-dock ${isSimVisualActive ? 'is-active' : ''}`}>
+                <div className="bdr-sim-controls-row">
+                  <div className="bdr-sim-btn-group">
+                    <button
+                      type="button"
+                      className={`bdr-sim-play-btn ${simState === 'playing' ? 'is-playing' : ''}`}
+                      onClick={toggleFlowSimulation}
+                    >
+                      {simState === 'playing' ? (
+                        <>
+                          <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                            <rect x="3" y="2.5" width="3.5" height="11" rx="1" />
+                            <rect x="9.5" y="2.5" width="3.5" height="11" rx="1" />
+                          </svg>
+                          <span>Pause Flow</span>
+                        </>
+                      ) : simState === 'paused' ? (
+                        <>
+                          <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                            <path d="M4 2.75L13 8L4 13.25V2.75Z" />
+                          </svg>
+                          <span>Resume</span>
+                        </>
+                      ) : simState === 'complete' ? (
+                        <>
+                          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M3 8A5 5 0 1 1 4.46 11.54M3 12V8.5H6.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          <span>Replay Flow</span>
+                        </>
+                      ) : (
+                        <>
+                          <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                            <path d="M4 2.75L13 8L4 13.25V2.75Z" />
+                          </svg>
+                          <span>Watch Live Flow</span>
+                        </>
+                      )}
+                    </button>
+
+                    {(simState === 'playing' || simState === 'paused') && (
+                      <button
+                        type="button"
+                        className="bdr-sim-reset-btn"
+                        onClick={resetFlowSimulation}
+                        title="Stop and reset flow"
+                        aria-label="Stop and reset flow"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                          <path d="M3 8A5 5 0 1 1 4.46 11.54M3 12V8.5H6.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 4-Step Interactive Progress Timeline */}
+                  <div className="bdr-sim-stepper" role="tablist" aria-label="Donation flow stages">
+                    {FLOW_STEPS.map((stepKey, idx) => {
+                      const isCurrent = isSimVisualActive && simStepIdx === idx && simState !== 'complete';
+                      const isDone = completedStepCount > idx;
+                      const label = stepKey.charAt(0).toUpperCase() + stepKey.slice(1);
+                      return (
+                        <button
+                          key={stepKey}
+                          type="button"
+                          role="tab"
+                          aria-selected={activeFlowStep === stepKey}
+                          className={`bdr-sim-step-chip ${activeFlowStep === stepKey ? 'is-selected' : ''} ${isCurrent ? 'is-current' : ''} ${isDone ? 'is-done' : ''}`}
+                          onClick={() => handleSelectFlowStep(stepKey)}
+                        >
+                          <span className="bdr-sim-step-num">{idx + 1}</span>
+                          <span className="bdr-sim-step-name">{label}</span>
+                          {isCurrent && (
+                            <span
+                              key={`bar-${simRunId}-${idx}`}
+                              className={`bdr-sim-step-fill ${simState === 'paused' ? 'is-paused' : ''}`}
+                              style={{ animationDuration: `${SIM_STEP_DURATION_MS}ms` }}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Live Explanatory Narration Line */}
+                <div className="bdr-sim-story-row" aria-live="polite">
+                  <span className={`bdr-sim-story-dot ${simState === 'playing' ? 'is-pulsing' : simState === 'complete' ? 'is-done' : ''}`} />
+                  <p className="bdr-sim-story-text">
+                    {simState === 'complete'
+                      ? 'Cycle complete — every peso is verified, anchored on Ethereum Sepolia, and publicly auditable.'
+                      : isSimVisualActive
+                        ? SIM_STEP_NARRATIVE[activeFlowStep]
+                        : 'Watch how a ₱5,000 relief donation is verified by AI OCR, sealed on-chain, and tracked live.'}
+                  </p>
                 </div>
               </div>
             </div>
