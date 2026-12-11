@@ -2225,6 +2225,265 @@
   color: #047857;
 }
 
+/* ============================================================
+   V3 CINEMATIC LAYER: AMBIENT SPOTLIGHT, SHOCKWAVE, SPARKS,
+   3-STEP MICRO-CHECKLIST & INTERACTIVE RAIL/AMOUNT PLAYGROUND
+   ============================================================ */
+
+/* Reactive emerald spotlight behind the dot-matrix that glides with the active stage */
+.bdr-sim-ambient-field {
+  position: absolute;
+  inset: -26px;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: 24px;
+  opacity: 0.9;
+  transition: background 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bdr-sim-ambient-field.stage-donate {
+  background: radial-gradient(240px circle at 14% 48%, rgba(16, 185, 129, 0.14), transparent 72%);
+}
+
+.bdr-sim-ambient-field.stage-verify {
+  background: radial-gradient(240px circle at 38% 52%, rgba(16, 185, 129, 0.14), transparent 72%);
+}
+
+.bdr-sim-ambient-field.stage-record {
+  background: radial-gradient(280px circle at 58% 72%, rgba(16, 185, 129, 0.16), transparent 74%);
+}
+
+.bdr-sim-ambient-field.stage-track {
+  background: radial-gradient(260px circle at 88% 34%, rgba(16, 185, 129, 0.16), transparent 74%);
+}
+
+.bdr-sim-ambient-field.stage-complete {
+  background: radial-gradient(380px circle at 50% 42%, rgba(16, 185, 129, 0.14), transparent 76%);
+}
+
+[data-theme="light"] .bdr-sim-ambient-field {
+  opacity: 0.55;
+}
+
+/* Expanding emerald shockwave ring at Top Campaign right port (480, 63) */
+.bdr-sim-shockwave-ring {
+  fill: none;
+  stroke: #34d399;
+  stroke-width: 1.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bdrShockwaveExpand 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bdrShockwaveExpand {
+  0% {
+    transform: scale(1);
+    opacity: 0.95;
+    stroke-width: 2;
+  }
+  100% {
+    transform: scale(7.5);
+    opacity: 0;
+    stroke-width: 0.4;
+  }
+}
+
+/* Precision emerald telemetry sparks around the +₱X Verified On-Chain toast */
+.bdr-credit-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bdr-credit-sparks i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 6px #34d399;
+  opacity: 0;
+}
+
+.bdr-credit-sparks .s1 { animation: bdrSpark1 0.72s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.bdr-credit-sparks .s2 { animation: bdrSpark2 0.72s 0.04s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.bdr-credit-sparks .s3 { animation: bdrSpark3 0.72s 0.06s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.bdr-credit-sparks .s4 { animation: bdrSpark4 0.72s 0.03s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.bdr-credit-sparks .s5 { animation: bdrSpark5 0.72s 0.08s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.bdr-credit-sparks .s6 { animation: bdrSpark6 0.72s 0.05s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes bdrSpark1 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(-52px, -22px) scale(0.2); } }
+@keyframes bdrSpark2 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(-18px, -28px) scale(0.2); } }
+@keyframes bdrSpark3 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(26px, -26px) scale(0.2); } }
+@keyframes bdrSpark4 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(58px, -16px) scale(0.2); } }
+@keyframes bdrSpark5 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(-42px, 18px) scale(0.2); } }
+@keyframes bdrSpark6 { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(48px, 16px) scale(0.2); } }
+
+/* Compact Bottom Card layout during live simulation (preserves exact 112px height for SVG port alignment) */
+.bdr-record-card.is-sim-live {
+  padding: 10px 16px;
+}
+
+.bdr-record-card.is-sim-live .bdr-record-content {
+  gap: 5px;
+}
+
+.bdr-record-card.is-sim-live .bdr-record-header-row {
+  padding-bottom: 5px;
+}
+
+/* 3-Milestone Live Micro-Checklist Strip inside Bottom Card */
+.bdr-micro-checks {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+  overflow: hidden;
+}
+
+.bdr-micro-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #222226;
+  color: #71717a;
+  font-size: 0.58rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.2s ease;
+}
+
+.bdr-micro-check-pill.is-running {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #fbbf24;
+}
+
+.bdr-micro-check-pill.is-checked {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.36);
+  color: #34d399;
+}
+
+[data-theme="light"] .bdr-micro-check-pill {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
+  color: #71717a;
+}
+
+[data-theme="light"] .bdr-micro-check-pill.is-running {
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.35);
+  color: #b45309;
+}
+
+[data-theme="light"] .bdr-micro-check-pill.is-checked {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.32);
+  color: #047857;
+}
+
+.bdr-micro-check-ico {
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Interactive Rail & Amount Playground Bar inside Control Dock */
+.bdr-sim-preset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid #18181b;
+}
+
+[data-theme="light"] .bdr-sim-preset-row {
+  border-top-color: #f1f5f9;
+}
+
+.bdr-sim-preset-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bdr-sim-preset-lbl {
+  font-size: 0.62rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #71717a;
+  margin-right: 3px;
+}
+
+.bdr-sim-preset-pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #222226;
+  background: #111113;
+  color: #a1a1aa;
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.bdr-sim-preset-pill.mono {
+  font-family: var(--font-mono, monospace);
+}
+
+.bdr-sim-preset-pill:hover {
+  color: #ffffff;
+  border-color: #3f3f46;
+}
+
+.bdr-sim-preset-pill.active {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #34d399;
+  font-weight: 600;
+}
+
+[data-theme="light"] .bdr-sim-preset-pill {
+  background: #f8fafc;
+  border-color: #e4e4e7;
+  color: #52525b;
+}
+
+[data-theme="light"] .bdr-sim-preset-pill:hover {
+  color: #09090b;
+  border-color: #d4d4d8;
+}
+
+[data-theme="light"] .bdr-sim-preset-pill.active {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.42);
+  color: #047857;
+}
+
+@media (max-width: 520px) {
+  .bdr-sim-preset-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .bdr-micro-checks {
+    flex-wrap: wrap;
+  }
+  .bdr-sim-story-tag {
+    display: none;
+  }
+}
+
 /* Pending status pill with live spinner */
 .bdr-record-verified-pill.is-pending {
   background: rgba(245, 158, 11, 0.12);

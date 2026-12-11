@@ -86,26 +86,48 @@ const formatShortLocation = (rawLoc) => {
 };
 
 const FLOW_STEPS = ['donate', 'verify', 'record', 'track'];
-const SIM_DONATION_PHP = 5000;
-const SIM_STEP_DURATION_MS = 3300;
-const SIM_SUBSTEP_LOCK_MS = 1250;
-const SIM_STEP_NARRATIVE = {
-  donate: 'Donor sends ₱5,000 via GCash, Maya, Bank, or Card directly to an accredited campaign.',
-  verify: 'AI OCR inspects the payment receipt, validates the reference number & NGO status.',
-  record: 'Gasless relayer anchors a tamper-proof cryptographic hash onto Ethereum Sepolia.',
-  track: 'Campaign totals update live (+₱5,000) with public GPS & photo delivery proof.'
-};
-const SIM_STEP_BADGE = {
-  donate: { pending: '+₱5,000 GCash', done: 'Escrowed' },
-  verify: { pending: 'OCR Scanning', done: '99.8% Match' },
-  record: { pending: 'Hashing Proof', done: 'Block Sealed' },
-  track: { pending: 'Syncing Live', done: '+₱5,000 Live' }
-};
-const SIM_STORY_TAG = {
-  donate: 'GCash · ₱5,000',
-  verify: 'AI OCR · 99.8%',
-  record: 'Sepolia · Gasless',
-  track: 'Audit · Live GPS'
+const SIM_RAILS = [
+  { id: 'gcash', label: 'GCash', refPrefix: 'GC-94821', txHash: '0x8f32...c41e' },
+  { id: 'maya', label: 'Maya', refPrefix: 'MY-88412', txHash: '0x9c4a...7b2e' },
+  { id: 'bank', label: 'Bank', refPrefix: 'BK-51049', txHash: '0x3e71...a90f' }
+];
+const SIM_AMOUNTS = [
+  { value: 1000, short: '₱1K' },
+  { value: 5000, short: '₱5K' },
+  { value: 25000, short: '₱25K' }
+];
+const SIM_STEP_DURATION_MS = 3400;
+const SIM_MICRO_TICK2_MS = 650;
+const SIM_SUBSTEP_LOCK_MS = 1300;
+
+const getSimStepMeta = (rail, amountPhp) => {
+  const amtFmt = `₱${amountPhp.toLocaleString()}`;
+  return {
+    narrative: {
+      donate: `Donor sends ${amtFmt} via ${rail.label} directly toward an accredited relief campaign.`,
+      verify: `AI OCR inspects receipt #${rail.refPrefix}, validates the amount (${amtFmt}) & NGO status.`,
+      record: `Gasless relayer anchors a tamper-proof cryptographic proof (${rail.txHash}) onto Ethereum Sepolia.`,
+      track: `Campaign total rolls up live (+${amtFmt}) with public GPS coordinates & photo delivery proof.`
+    },
+    badge: {
+      donate: { pending: `+${amtFmt} ${rail.label}`, done: 'Escrowed' },
+      verify: { pending: 'OCR Scanning', done: '99.8% Match' },
+      record: { pending: 'Hashing Proof', done: 'Block Sealed' },
+      track: { pending: 'Syncing Live', done: `+${amtFmt} Live` }
+    },
+    storyTag: {
+      donate: `${rail.label} · ${amtFmt}`,
+      verify: 'AI OCR · 99.8%',
+      record: 'Sepolia · Gasless',
+      track: 'Audit · Live GPS'
+    },
+    checks: {
+      donate: [`${rail.label} Connected`, `${amtFmt} Received`, 'Escrow Locked'],
+      verify: ['OCR Scan 99.8%', `Ref #${rail.refPrefix}`, 'SEC NGO Match'],
+      record: ['SHA-256 Digest', 'Gasless Relayer', 'Sepolia Sealed'],
+      track: ['Balance Synced', 'GPS Verified', 'Public Audit']
+    }
+  };
 };
 
 const makeRandomShortHash = () => {
@@ -124,6 +146,8 @@ const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct, simCtx = null
   const shortLoc = formatShortLocation(camp?.locationRegion || camp?.location_region);
   const isSimLive = Boolean(simCtx && simCtx.isActive);
   const isPending = Boolean(isSimLive && !simCtx.subDone);
+  const rail = simCtx?.rail || SIM_RAILS[0];
+  const simAmt = simCtx?.amountPhp || 5000;
 
   switch (step) {
     case 'donate':
@@ -133,7 +157,7 @@ const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct, simCtx = null
         status: isSimLive ? (isPending ? 'Receiving...' : 'Received') : 'Received',
         isPending,
         field1Label: isSimLive ? 'Incoming Contribution' : 'Payment Rails',
-        field1Value: isSimLive ? `GCash · +₱${SIM_DONATION_PHP.toLocaleString()} PHP` : 'GCash · Maya · Bank · Card',
+        field1Value: isSimLive ? `${rail.label} · +₱${simAmt.toLocaleString()} PHP` : 'GCash · Maya · Bank · Card',
         field2Label: 'Recipient NGO',
         field2Value: orgName,
         isLedgerLink: false
@@ -146,7 +170,7 @@ const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct, simCtx = null
         isPending,
         field1Label: 'Verification',
         field1Value: isSimLive
-          ? (isPending ? 'Reading Ref #GC-94821...' : 'Ref #GC-94821 · Authentic')
+          ? (isPending ? `Reading Ref #${rail.refPrefix}...` : `Ref #${rail.refPrefix} · Authentic`)
           : 'AI OCR Receipt & Ref No.',
         field2Label: 'Escrow Rule',
         field2Value: isSimLive && !isPending ? 'SEC-Accredited NGO Match' : 'Checked Before Release',
@@ -166,7 +190,7 @@ const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct, simCtx = null
         field1Value: isSimLive ? `${shortLoc} · GPS & Photos` : shortLoc,
         field2Label: 'Raised so far',
         field2Value: isSimLive && simCtx.credited
-          ? `₱${raisedPhp.toLocaleString()} (+₱${SIM_DONATION_PHP.toLocaleString()})`
+          ? `₱${raisedPhp.toLocaleString()} (+₱${simAmt.toLocaleString()})`
           : `₱${raisedPhp.toLocaleString()} (${pct}%)`,
         isLedgerLink: false
       };
@@ -178,7 +202,7 @@ const getHeroStepDetails = (step, camp, raisedPhp, targetPhp, pct, simCtx = null
         status: isSimLive ? (isPending ? 'Anchoring...' : 'Confirmed') : 'Confirmed',
         isPending,
         field1Label: 'Transaction Hash',
-        field1Value: isSimLive && isPending && simCtx.scrambleHash ? simCtx.scrambleHash : '0x8f32...c41e',
+        field1Value: isSimLive && isPending && simCtx.scrambleHash ? simCtx.scrambleHash : rail.txHash,
         field2Label: 'Network Ledger',
         field2Value: isSimLive && isPending ? 'Sealing Sepolia Block...' : 'Sepolia Public Ledger',
         isLedgerLink: !(isSimLive && isPending)
@@ -387,10 +411,21 @@ export default function LandingView({
   const [simState, setSimState] = useState('idle'); // 'idle' | 'playing' | 'paused' | 'complete'
   const [simStepIdx, setSimStepIdx] = useState(0);
   const [simSubDone, setSimSubDone] = useState(false);
+  const [simMicroTick, setSimMicroTick] = useState(0); // 1 -> 2 -> 3 milestones inside each step
+  const [simRailId, setSimRailId] = useState('gcash');
+  const [simAmountPhp, setSimAmountPhp] = useState(5000);
   const [simCredited, setSimCredited] = useState(false);
   const [simCreditAmount, setSimCreditAmount] = useState(0);
   const [simScrambleHash, setSimScrambleHash] = useState('0x8f32...c41e');
   const [simRunId, setSimRunId] = useState(0);
+  const activeSimRail = useMemo(
+    () => SIM_RAILS.find((r) => r.id === simRailId) || SIM_RAILS[0],
+    [simRailId]
+  );
+  const simMeta = useMemo(
+    () => getSimStepMeta(activeSimRail, simAmountPhp),
+    [activeSimRail, simAmountPhp]
+  );
   const tiltStageRef = useRef(null);
   const visualizerRef = useRef(null);
   const tiltStateRef = useRef({
@@ -596,7 +631,9 @@ export default function LandingView({
     setSimStepIdx(safeIdx);
     setActiveFlowStep(FLOW_STEPS[safeIdx]);
     setSimSubDone(false);
+    setSimMicroTick(1);
     setSimCredited(false);
+    setSimCreditAmount(0);
     setSimScrambleHash(makeRandomShortHash());
     setSimRunId((prev) => prev + 1);
     setSimState('playing');
@@ -617,7 +654,9 @@ export default function LandingView({
     setSimState('idle');
     setSimStepIdx(0);
     setSimSubDone(false);
+    setSimMicroTick(0);
     setSimCredited(false);
+    setSimCreditAmount(0);
     setActiveFlowStep('record');
   }, []);
 
@@ -628,36 +667,62 @@ export default function LandingView({
       if (idx >= 0) {
         setSimStepIdx(idx);
         setSimSubDone(false);
+        setSimMicroTick(1);
         setSimCredited(false);
+        setSimCreditAmount(0);
         setSimRunId((prev) => prev + 1);
         setSimState('playing');
       }
     } else if (simState === 'complete') {
       setSimState('idle');
       setSimCredited(false);
+      setSimCreditAmount(0);
     }
   }, [simState]);
+
+  const handlePickSimPreset = useCallback((nextRailId, nextAmountPhp) => {
+    if (nextRailId) setSimRailId(nextRailId);
+    if (nextAmountPhp) setSimAmountPhp(nextAmountPhp);
+    if (simState === 'playing' || simState === 'complete') {
+      clearAutoAdvanceTimer();
+      setSimStepIdx(0);
+      setActiveFlowStep('donate');
+      setSimSubDone(false);
+      setSimMicroTick(1);
+      setSimCredited(false);
+      setSimCreditAmount(0);
+      setSimScrambleHash(makeRandomShortHash());
+      setSimRunId((prev) => prev + 1);
+      setSimState('playing');
+    }
+  }, [simState, clearAutoAdvanceTimer]);
 
   useEffect(() => {
     if (simState !== 'playing') return undefined;
     const stepKey = FLOW_STEPS[simStepIdx] || 'donate';
     setActiveFlowStep(stepKey);
     setSimSubDone(false);
+    setSimMicroTick(1);
 
     let hashInterval = null;
     if (stepKey === 'record') {
       setSimScrambleHash(makeRandomShortHash());
       hashInterval = setInterval(() => {
         setSimScrambleHash(makeRandomShortHash());
-      }, 85);
+      }, 78);
     }
+
+    const microTimer = setTimeout(() => {
+      setSimMicroTick(2);
+    }, SIM_MICRO_TICK2_MS);
 
     const subTimer = setTimeout(() => {
       if (hashInterval) {
         clearInterval(hashInterval);
         hashInterval = null;
       }
-      setSimScrambleHash('0x8f32...c41e');
+      setSimScrambleHash(activeSimRail.txHash);
+      setSimMicroTick(3);
       setSimSubDone(true);
       if (stepKey === 'track') {
         setSimCredited(true);
@@ -674,35 +739,36 @@ export default function LandingView({
 
     return () => {
       if (hashInterval) clearInterval(hashInterval);
+      clearTimeout(microTimer);
       clearTimeout(subTimer);
       clearTimeout(stepTimer);
     };
-  }, [simState, simStepIdx, simRunId]);
+  }, [simState, simStepIdx, simRunId, activeSimRail.txHash]);
 
-  // Smoothly roll the +₱5,000 donation credit up on the Top Campaign Card when Step 4 locks in
+  // Smoothly roll the donation credit up on the Top Campaign Card when Step 4 locks in
   useEffect(() => {
     if (!simCredited) {
       setSimCreditAmount(0);
       return undefined;
     }
     let rafId = null;
-    const durationMs = 720;
+    const durationMs = 760;
     const startTs = performance.now();
     const tick = (now) => {
       const t = Math.min(1, (now - startTs) / durationMs);
       const eased = 1 - Math.pow(1 - t, 3);
-      setSimCreditAmount(Math.round(SIM_DONATION_PHP * eased));
+      setSimCreditAmount(Math.round(simAmountPhp * eased));
       if (t < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
-        setSimCreditAmount(SIM_DONATION_PHP);
+        setSimCreditAmount(simAmountPhp);
       }
     };
     rafId = requestAnimationFrame(tick);
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [simCredited]);
+  }, [simCredited, simAmountPhp]);
 
   // Auto-advance to another randomized campaign only when unhovered, not simulating, and strictly matching current seq
   useEffect(() => {
@@ -764,7 +830,9 @@ export default function LandingView({
           isActive: true,
           subDone: simState === 'complete' ? true : simSubDone,
           credited: simCredited,
-          scrambleHash: simScrambleHash
+          scrambleHash: simScrambleHash,
+          rail: activeSimRail,
+          amountPhp: simAmountPhp
         }
       : null
   );
@@ -1204,6 +1272,13 @@ export default function LandingView({
                 >
                   {/* Bounded Architectural Dot-Matrix Backdrop (Strict Vercel Geist Monochrome) */}
                   <div className="bdr-process-backdrop" aria-hidden="true" />
+                  {/* Reactive Stage-Tracking Emerald Energy Field during Live Simulation */}
+                  {isSimVisualActive && (
+                    <div
+                      className={`bdr-sim-ambient-field stage-${simState === 'complete' ? 'complete' : activeFlowStep}`}
+                      aria-hidden="true"
+                    />
+                  )}
                   {/* Subtle Interactive Monochrome Cursor Sheen */}
                   <div className="bdr-tilt-glare" aria-hidden="true" />
 
@@ -1218,6 +1293,33 @@ export default function LandingView({
                         </feMerge>
                       </filter>
                     </defs>
+
+                    {/* Horizontal Inter-Step Bus Conduits (Donate->Verify->Record->Track) */}
+                    <path id="bdrPathH1" d="M 102 197 H 126" className={isSimVisualActive && completedStepCount >= 1 ? 'bdr-wire-sim-active' : 'bdr-wire-idle'} opacity={isSimVisualActive ? 0.75 : 0} />
+                    <path id="bdrPathH2" d="M 228 197 H 252" className={isSimVisualActive && completedStepCount >= 2 ? 'bdr-wire-sim-active' : 'bdr-wire-idle'} opacity={isSimVisualActive ? 0.75 : 0} />
+                    <path id="bdrPathH3" d="M 354 197 H 378" className={isSimVisualActive && completedStepCount >= 3 ? 'bdr-wire-sim-active' : 'bdr-wire-idle'} opacity={isSimVisualActive ? 0.75 : 0} />
+
+                    {simState === 'playing' && activeFlowStep === 'verify' && (
+                      <circle key={`pkt-h1-${simRunId}`} r="3.4" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
+                        <animateMotion dur="0.48s" repeatCount="1" fill="freeze">
+                          <mpath href="#bdrPathH1" />
+                        </animateMotion>
+                      </circle>
+                    )}
+                    {simState === 'playing' && activeFlowStep === 'record' && (
+                      <circle key={`pkt-h2-${simRunId}`} r="3.4" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
+                        <animateMotion dur="0.48s" repeatCount="1" fill="freeze">
+                          <mpath href="#bdrPathH2" />
+                        </animateMotion>
+                      </circle>
+                    )}
+                    {simState === 'playing' && activeFlowStep === 'track' && (
+                      <circle key={`pkt-h3-${simRunId}`} r="3.4" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
+                        <animateMotion dur="0.48s" repeatCount="1" fill="freeze">
+                          <mpath href="#bdrPathH3" />
+                        </animateMotion>
+                      </circle>
+                    )}
 
                     {/* 1. Left Inflow Rail: Top Campaign (0,63) -> Donate (0,197) */}
                     <path
@@ -1240,8 +1342,8 @@ export default function LandingView({
                       }
                     />
                     {simState === 'playing' && activeFlowStep === 'donate' && (
-                      <circle key={`pkt-donate-${simRunId}`} r="4.2" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
-                        <animateMotion dur="1.12s" repeatCount="1" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.22 1 0.36 1">
+                      <circle key={`pkt-donate-${simRunId}`} r="4.4" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
+                        <animateMotion dur="1.18s" repeatCount="1" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.22 1 0.36 1">
                           <mpath href="#bdrPathDonate" />
                         </animateMotion>
                       </circle>
@@ -1270,8 +1372,8 @@ export default function LandingView({
                       }
                     />
                     {simState === 'playing' && activeFlowStep === 'record' && (
-                      <circle key={`pkt-record-${simRunId}`} r="4.2" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
-                        <animateMotion dur="1.12s" repeatCount="1" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.22 1 0.36 1">
+                      <circle key={`pkt-record-${simRunId}`} r="4.4" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
+                        <animateMotion begin="0.32s" dur="0.92s" repeatCount="1" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.22 1 0.36 1">
                           <mpath href="#bdrPathRecord" />
                         </animateMotion>
                       </circle>
@@ -1310,11 +1412,14 @@ export default function LandingView({
                       }
                     />
                     {simState === 'playing' && activeFlowStep === 'track' && (
-                      <circle key={`pkt-track-${simRunId}`} r="4.2" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
-                        <animateMotion dur="1.12s" repeatCount="1" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.22 1 0.36 1">
+                      <circle key={`pkt-track-${simRunId}`} r="4.4" className="bdr-sim-packet-orb" filter="url(#bdrPacketGlow)">
+                        <animateMotion begin="0.32s" dur="0.92s" repeatCount="1" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.22 1 0.36 1">
                           <mpath href="#bdrPathTrack" />
                         </animateMotion>
                       </circle>
+                    )}
+                    {simCredited && (
+                      <circle key={`shock-${simRunId}`} cx="480" cy="63" r="4" className="bdr-sim-shockwave-ring" />
                     )}
                     <circle cx="480" cy="197" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && (activeFlowStep === 'track' || simCredited) ? 'is-sim-lit' : ''}`} />
                     <circle cx="480" cy="63" r="2.75" className={`bdr-port-node ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && (activeFlowStep === 'track' || simCredited) ? 'is-sim-lit' : ''}`} />
@@ -1334,9 +1439,12 @@ export default function LandingView({
                     }}
                   >
                     {simCredited && (
-                      <div className="bdr-campaign-credit-toast" aria-live="polite">
+                      <div key={`credit-toast-${simRunId}`} className="bdr-campaign-credit-toast" aria-live="polite">
                         <span className="bdr-credit-dot" />
-                        <span>+₱{SIM_DONATION_PHP.toLocaleString()} Verified On-Chain</span>
+                        <span>+₱{simAmountPhp.toLocaleString()} Verified On-Chain</span>
+                        <span className="bdr-credit-sparks" aria-hidden="true">
+                          <i className="s1" /><i className="s2" /><i className="s3" /><i className="s4" /><i className="s5" /><i className="s6" />
+                        </span>
                       </div>
                     )}
                     <button
@@ -1422,7 +1530,7 @@ export default function LandingView({
                             key={`metric-${heroSlider.seq}`}
                             className={`bdr-campaign-metric-row ${heroSlider.seq > 0 ? 'is-entering' : ''}`}
                           >
-                            <HeroMetricRow metrics={activeMetrics} simBonusPhp={simCredited ? SIM_DONATION_PHP : 0} />
+                            <HeroMetricRow metrics={activeMetrics} simBonusPhp={simCredited ? simAmountPhp : 0} />
                           </div>
                           {exitingHeroSlide && exitingMetrics && (
                             <div
@@ -1470,7 +1578,7 @@ export default function LandingView({
                     >
                       {isSimVisualActive && activeFlowStep === 'donate' && simState !== 'complete' && (
                         <span key={`tag-donate-${simSubDone ? 'd' : 'p'}`} className={`bdr-step-float-tag ${simSubDone ? 'is-locked' : ''}`} aria-hidden="true">
-                          {simSubDone ? SIM_STEP_BADGE.donate.done : SIM_STEP_BADGE.donate.pending}
+                          {simSubDone ? simMeta.badge.donate.done : simMeta.badge.donate.pending}
                         </span>
                       )}
                       {completedStepCount >= 1 && (
@@ -1505,7 +1613,7 @@ export default function LandingView({
                     >
                       {isSimVisualActive && activeFlowStep === 'verify' && simState !== 'complete' && (
                         <span key={`tag-verify-${simSubDone ? 'd' : 'p'}`} className={`bdr-step-float-tag ${simSubDone ? 'is-locked' : ''}`} aria-hidden="true">
-                          {simSubDone ? SIM_STEP_BADGE.verify.done : SIM_STEP_BADGE.verify.pending}
+                          {simSubDone ? simMeta.badge.verify.done : simMeta.badge.verify.pending}
                         </span>
                       )}
                       {isSimVisualActive && activeFlowStep === 'verify' && !simSubDone && (
@@ -1542,7 +1650,7 @@ export default function LandingView({
                     >
                       {isSimVisualActive && activeFlowStep === 'record' && simState !== 'complete' && (
                         <span key={`tag-record-${simSubDone ? 'd' : 'p'}`} className={`bdr-step-float-tag ${simSubDone ? 'is-locked' : ''}`} aria-hidden="true">
-                          {simSubDone ? SIM_STEP_BADGE.record.done : SIM_STEP_BADGE.record.pending}
+                          {simSubDone ? simMeta.badge.record.done : simMeta.badge.record.pending}
                         </span>
                       )}
                       {completedStepCount >= 3 && (
@@ -1577,7 +1685,7 @@ export default function LandingView({
                     >
                       {isSimVisualActive && activeFlowStep === 'track' && simState !== 'complete' && (
                         <span key={`tag-track-${simSubDone ? 'd' : 'p'}`} className={`bdr-step-float-tag ${simSubDone ? 'is-locked' : ''}`} aria-hidden="true">
-                          {simSubDone ? SIM_STEP_BADGE.track.done : SIM_STEP_BADGE.track.pending}
+                          {simSubDone ? simMeta.badge.track.done : simMeta.badge.track.pending}
                         </span>
                       )}
                       {completedStepCount >= 4 && (
@@ -1754,6 +1862,27 @@ export default function LandingView({
                           <span className="bdr-field-val">{stepDetails.field2Value}</span>
                         </div>
                       </div>
+
+                      {isSimVisualActive && (
+                        <div className="bdr-micro-checks" aria-label="Live step checks">
+                          {(simMeta.checks[activeFlowStep] || []).map((label, idx) => {
+                            const effectiveTick = simState === 'complete' ? 3 : simMicroTick;
+                            const isChecked = effectiveTick >= 3 || effectiveTick > idx + 1;
+                            const isRunning = effectiveTick < 3 && effectiveTick === idx + 1;
+                            return (
+                              <span
+                                key={label}
+                                className={`bdr-micro-check-pill ${isChecked ? 'is-checked' : isRunning ? 'is-running' : ''}`}
+                              >
+                                <span className="bdr-micro-check-ico" aria-hidden="true">
+                                  {isChecked ? '✓' : '·'}
+                                </span>
+                                <span>{label}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1846,22 +1975,52 @@ export default function LandingView({
                   </div>
                 </div>
 
+                {/* Interactive Rail & Amount Playground Bar */}
+                <div className="bdr-sim-preset-row">
+                  <div className="bdr-sim-preset-group" role="group" aria-label="Choose simulated payment rail">
+                    <span className="bdr-sim-preset-lbl">Rail</span>
+                    {SIM_RAILS.map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        className={`bdr-sim-preset-pill ${simRailId === r.id ? 'active' : ''}`}
+                        onClick={() => handlePickSimPreset(r.id, null)}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="bdr-sim-preset-group" role="group" aria-label="Choose simulated donation amount">
+                    <span className="bdr-sim-preset-lbl">Amount</span>
+                    {SIM_AMOUNTS.map((a) => (
+                      <button
+                        key={a.value}
+                        type="button"
+                        className={`bdr-sim-preset-pill mono ${simAmountPhp === a.value ? 'active' : ''}`}
+                        onClick={() => handlePickSimPreset(null, a.value)}
+                      >
+                        {a.short}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Live Explanatory Narration Line + Real-Time Telemetry Tag */}
                 <div className="bdr-sim-story-row" aria-live="polite">
                   <span className={`bdr-sim-story-dot ${simState === 'playing' ? 'is-pulsing' : simState === 'complete' ? 'is-done' : ''}`} />
-                  <p key={`story-${simState}-${activeFlowStep}`} className="bdr-sim-story-text">
+                  <p key={`story-${simState}-${activeFlowStep}-${simRailId}-${simAmountPhp}`} className="bdr-sim-story-text">
                     {simState === 'complete'
-                      ? 'Cycle complete — every peso is verified, anchored on Ethereum Sepolia, and publicly auditable.'
+                      ? `Cycle complete — your ₱${simAmountPhp.toLocaleString()} ${activeSimRail.label} donation is verified, anchored on Sepolia, and publicly auditable.`
                       : isSimVisualActive
-                        ? SIM_STEP_NARRATIVE[activeFlowStep]
-                        : 'Watch how a ₱5,000 relief donation is verified by AI OCR, sealed on-chain, and tracked live.'}
+                        ? simMeta.narrative[activeFlowStep]
+                        : `Pick a rail & amount, then click Watch Live Flow to trace a ₱${simAmountPhp.toLocaleString()} ${activeSimRail.label} donation end to end.`}
                   </p>
                   <span className={`bdr-sim-story-tag ${isSimVisualActive ? 'is-live' : ''}`}>
                     {simState === 'complete'
                       ? '4/4 Audited'
                       : isSimVisualActive
-                        ? SIM_STORY_TAG[activeFlowStep]
-                        : '4-Step Demo'}
+                        ? simMeta.storyTag[activeFlowStep]
+                        : `${activeSimRail.label} · ₱${(simAmountPhp / 1000).toFixed(0)}K`}
                   </span>
                 </div>
               </div>
