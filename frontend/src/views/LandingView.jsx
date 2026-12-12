@@ -2,15 +2,22 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import CampaignCard, {
   getCampaignCoverData,
   getCampaignCategoryInfo,
+  getCampaignAuditDetails,
+  getCampaignTags,
+  formatCampaignTitle,
   getOrgDisplayName,
   progressPct
 } from '../components/CampaignCard';
+import CampaignSkeletonCard from '../components/CampaignSkeletonCard';
+import LiveCounter from '../components/LiveCounter';
 import DisasterRadarHeatmap from '../components/DisasterRadarHeatmap';
 import { contractAddress } from '../contractConfig';
 import { API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import { getPaginationItems } from '../utils/pagination';
-import GeistSelect from '../components/GeistSelect';
+import { getSearchShortcutLabel } from '../utils/keyboardShortcuts';
+import GeistSelect, { GeistMultiSelect } from '../components/GeistSelect';
+import './DashboardOverview.css';
 import './LandingView.css';
 
 // ── Curated Fallback Slides Matching Live BBDRTS Database Campaigns ──
@@ -1151,12 +1158,71 @@ export default function LandingView({
     return true;
   });
 
-  const [activeCategory, setActiveCategory] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ACTIVE'); // 'ACTIVE' | 'CLOSED' | 'ALL'
+  const [activeCategory, setActiveCategory] = useState('ALL'); // 'ALL' | 'DR' | 'CD'
+  const [urgencyFilter, setUrgencyFilter] = useState('ALL'); // 'ALL' | 'HIGH' | 'MEDIUM' | 'STABLE'
+  const [selectedTags, setSelectedTags] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState('urgency'); // 'urgency' | 'target' | 'raised' | 'newest'
-  const [viewMode, setViewMode] = useState('list'); // Default to list mode as requested
+  const [sortBy, setSortBy] = useState('NEWEST'); // 'NEWEST' | 'URGENCY' | 'MOST_FUNDED' | 'GOAL_HIGH' | 'GOAL_LOW'
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('bbdrts_campaign_view_mode');
+      if (saved === 'grid' || saved === 'grid-3' || saved === 'grid-2') return 'grid';
+      return 'list';
+    } catch (_) {
+      return 'list';
+    }
+  });
+  const [syncingCampaigns, setSyncingCampaigns] = useState(false);
   const [contractCopied, setContractCopied] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState(null);
+  const campaignSearchRef = useRef(null);
+
+  const handleViewModeChange = (mode) => {
+    setViewMode(mode);
+    try {
+      localStorage.setItem('bbdrts_campaign_view_mode', mode);
+    } catch (_) {}
+  };
+
+  const toggleTag = (tag) => {
+    setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
+  };
+
+  const resetCampaignFilters = () => {
+    setActiveCategory('ALL');
+    setUrgencyFilter('ALL');
+    setSelectedTags([]);
+    setSearchQuery('');
+    setStatusFilter('ACTIVE');
+    setSortBy('NEWEST');
+  };
+
+  const handleManualSyncCampaigns = async () => {
+    if (syncingCampaigns) return;
+    setSyncingCampaigns(true);
+    try {
+      window.dispatchEvent(new CustomEvent('bbdrts_landing_realtime_refresh'));
+      await new Promise((r) => setTimeout(r, 450));
+    } finally {
+      setSyncingCampaigns(false);
+    }
+  };
+
+  // Cmd+K / Ctrl+K focuses the campaigns search input smoothly
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+        if (campaignSearchRef.current) {
+          e.preventDefault();
+          campaignSearchRef.current.focus({ preventScroll: false });
+          document.getElementById('campaigns')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Deep Link URL Target Campaign Detection (?campaign=14)
   const [targetCampaignId, setTargetCampaignId] = useState(() => {
@@ -1294,9 +1360,15 @@ export default function LandingView({
     };
 
     const handleCategoryNav = (e) => {
-      const cat = e.detail?.category || 'ALL';
-      setActiveCategory(cat);
-      setSearchQuery('');
+      const rawCat = String(e.detail?.category || 'ALL').toUpperCase();
+      if (rawCat === 'ALL' || rawCat === 'DR' || rawCat === 'CD') {
+        setActiveCategory(rawCat);
+        setSelectedTags([]);
+      } else {
+        setActiveCategory('ALL');
+        setSearchQuery(rawCat.toLowerCase());
+      }
+      setStatusFilter('ACTIVE');
       setCurrentPage(1);
       setTimeout(() => {
         const el = document.getElementById('campaigns');
@@ -1314,48 +1386,102 @@ export default function LandingView({
     };
   }, []);
 
-  // Dynamic Pagination
+  // Dynamically extract available campaign tags and counts (mirrors Donor Portal Explore Campaigns)
+  const { availableTags, tagCounts } = useMemo(() => {
+    const counts = {};
+    if (Array.isArray(campaigns)) {
+      campaigns.forEach((c) => {
+        const tags = getCampaignTags(c);
+        if (Array.isArray(tags)) {
+          tags.forEach((t) => {
+            if (t && typeof t === 'string' && t.trim()) {
+              const clean = t.trim();
+              counts[clean] = (counts[clean] || 0) + 1;
+            }
+          });
+        }
+      });
+    }
+    const tagsSorted = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+    return { availableTags: tagsSorted, tagCounts: counts };
+  }, [campaigns]);
+
+  // Dynamic Pagination (4 for list, 6 for grid — exact parity with Donor Portal)
   const [currentPage, setCurrentPage] = useState(1);
-  const CAMPAIGNS_PER_PAGE = 4;
+  const CAMPAIGNS_PER_PAGE = viewMode === 'list' ? 4 : 6;
 
-  // Filtered and Sorted campaigns based on category, search query, and sort criteria
+  // Multi-dimensional Filter & Sort matching Donor Portal Explore Campaigns
   const processedCampaigns = useMemo(() => {
-    let list = campaigns.filter(c => {
-      const matchCategory = activeCategory === 'ALL' ||
-        (activeCategory === 'DR' && (c.category === 'DR' || !c.category || c.category === 'TYPHOON' || c.category === 'FLOOD')) ||
-        (activeCategory === 'CD' && (c.category === 'CD' || c.category === 'COMMUNITY' || c.category === 'EDUCATION' || c.category === 'LIVELIHOOD')) ||
-        (activeCategory === 'TYPHOON' && (c.title?.toLowerCase().includes('typhoon') || c.category === 'TYPHOON')) ||
-        (activeCategory === 'FLOOD' && (c.title?.toLowerCase().includes('flood') || c.category === 'FLOOD')) ||
-        (activeCategory === 'MEDICAL' && (c.title?.toLowerCase().includes('medical') || c.category === 'MEDICAL')) ||
-        (activeCategory === 'FOOD' && (c.title?.toLowerCase().includes('food') || c.category === 'FOOD_WATER')) ||
-        (activeCategory === 'SHELTER' && (c.title?.toLowerCase().includes('shelter') || c.category === 'SHELTER' || c.category === 'LIVELIHOOD'));
+    let list = (campaigns || []).filter((c) => {
+      // 1. Status Filter (Active / Concluded / All)
+      if (statusFilter !== 'ALL') {
+        const isActive = c.isActive !== undefined ? Boolean(c.isActive) && !c.isClosed : !c.isClosed;
+        if (statusFilter === 'ACTIVE' && !isActive) return false;
+        if (statusFilter === 'CLOSED' && isActive) return false;
+      }
 
-      const query = searchQuery.trim().toLowerCase();
-      const matchQuery = !query ||
-        c.title?.toLowerCase().includes(query) ||
-        c.description?.toLowerCase().includes(query) ||
-        c.locationRegion?.toLowerCase().includes(query) ||
-        c.orgName?.toLowerCase().includes(query);
+      // 2. Category Filter (DR / CD / ALL)
+      if (activeCategory !== 'ALL') {
+        const catInfo = getCampaignCategoryInfo(c);
+        if (activeCategory !== catInfo.prefix && activeCategory !== catInfo.code) return false;
+      }
 
-      return matchCategory && matchQuery;
+      // 3. Priority / Urgency Filter
+      if (urgencyFilter !== 'ALL') {
+        const audit = getCampaignAuditDetails(c.id, c.title, c);
+        const urg = (c.urgency || audit.urgency || '').toUpperCase();
+        if (urgencyFilter === 'HIGH' && !urg.includes('HIGH') && !urg.includes('CRITICAL') && !urg.includes('EMERGENCY')) return false;
+        if (urgencyFilter === 'MEDIUM' && !urg.includes('MEDIUM') && !urg.includes('URGENT') && !urg.includes('REHAB')) return false;
+        if (urgencyFilter === 'STABLE' && !urg.includes('STABLE') && !urg.includes('STANDARD') && !urg.includes('CHARITABLE')) return false;
+      }
+
+      // 4. Tag Multi-Select Filter
+      if (selectedTags.length > 0) {
+        const tags = getCampaignTags(c);
+        if (!Array.isArray(tags) || !selectedTags.some((t) => tags.includes(t))) return false;
+      }
+
+      // 5. Search Query Filter (title, description, org, location, tags, ID)
+      const q = searchQuery.trim().toLowerCase();
+      if (q) {
+        const displayTitle = formatCampaignTitle(c.title, c.id).toLowerCase();
+        const rawTitle = (c.title || '').toLowerCase();
+        const desc = (c.description || '').toLowerCase();
+        const orgMatch = (c.orgAddress || '').toLowerCase().includes(q) || (c.orgName || '').toLowerCase().includes(q);
+        const locMatch = (c.locationRegion || c.location_region || '').toLowerCase().includes(q);
+        const tags = getCampaignTags(c);
+        const tagMatch = Array.isArray(tags) && tags.some((t) => t.toLowerCase().includes(q));
+        const idMatch = String(c.id).includes(q);
+        if (!(displayTitle.includes(q) || rawTitle.includes(q) || desc.includes(q) || orgMatch || locMatch || tagMatch || idMatch)) {
+          return false;
+        }
+      }
+
+      return true;
     });
 
-    if (sortBy === 'urgency') {
+    if (sortBy === 'NEWEST') {
+      list.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+    } else if (sortBy === 'URGENCY') {
       list.sort((a, b) => {
-        const diffA = (parseFloat(a.targetAmount || 0) - parseFloat(a.currentAmount || 0));
-        const diffB = (parseFloat(b.targetAmount || 0) - parseFloat(b.currentAmount || 0));
+        const diffA = parseFloat(a.targetAmount || 0) - parseFloat(a.currentAmount || 0);
+        const diffB = parseFloat(b.targetAmount || 0) - parseFloat(b.currentAmount || 0);
         return diffB - diffA;
       });
-    } else if (sortBy === 'target') {
+    } else if (sortBy === 'MOST_FUNDED') {
+      list.sort((a, b) => {
+        const pctA = parseFloat(progressPct(a.currentAmount, a.targetAmount)) || 0;
+        const pctB = parseFloat(progressPct(b.currentAmount, b.targetAmount)) || 0;
+        return pctB - pctA;
+      });
+    } else if (sortBy === 'GOAL_HIGH') {
       list.sort((a, b) => parseFloat(b.targetAmount || 0) - parseFloat(a.targetAmount || 0));
-    } else if (sortBy === 'raised') {
-      list.sort((a, b) => parseFloat(b.currentAmount || 0) - parseFloat(a.currentAmount || 0));
-    } else if (sortBy === 'newest') {
-      list.sort((a, b) => (b.id || 0) - (a.id || 0));
+    } else if (sortBy === 'GOAL_LOW') {
+      list.sort((a, b) => parseFloat(a.targetAmount || 0) - parseFloat(b.targetAmount || 0));
     }
 
     return list;
-  }, [campaigns, activeCategory, searchQuery, sortBy]);
+  }, [campaigns, statusFilter, activeCategory, urgencyFilter, selectedTags, searchQuery, sortBy]);
 
   // Reset to page 1 whenever user changes filter or search query
   const isInitialFilterMount = useRef(true);
@@ -1367,7 +1493,7 @@ export default function LandingView({
     if (!targetCampaignId || targetScrolledRef.current) {
       setCurrentPage(1);
     }
-  }, [activeCategory, searchQuery, targetCampaignId, sortBy, viewMode]);
+  }, [statusFilter, activeCategory, urgencyFilter, selectedTags, searchQuery, targetCampaignId, sortBy, viewMode]);
 
   const totalPages = Math.ceil(((processedCampaigns || []).length) / CAMPAIGNS_PER_PAGE) || 1;
 
@@ -2723,262 +2849,407 @@ export default function LandingView({
         </div>
       </section>
 
-      {/* ── 4. Active Campaigns Explorer ── */}
+      {/* ── 4. Active Campaigns Explorer (Modern Vercel Geist Parity with Donor Portal) ── */}
       <section className="bbdrts-campaigns-section bbdrts-scroll-section" id="campaigns">
         <div className="container">
+          {(() => {
+            const raisedPhp = (campaigns || []).reduce((s, c) => s + (parseFloat(c.currentAmount) || 0), 0) * 170000;
+            const activeDrivesCount = (campaigns || []).filter((c) => c.isActive !== false && !c.isClosed).length;
+            const concludedDrivesCount = (campaigns || []).filter((c) => c.isActive === false || c.isClosed).length;
+            const totalDrivesCount = (campaigns || []).length;
+            const fundedCount = (campaigns || []).filter((c) => parseFloat(c.targetAmount) > 0 && parseFloat(c.currentAmount) >= parseFloat(c.targetAmount)).length;
+            const hasRemovableChips = activeCategory !== 'ALL' || urgencyFilter !== 'ALL' || selectedTags.length > 0 || searchQuery.trim() !== '';
+            const isGridView = viewMode === 'grid';
 
-          <div className="bbdrts-section-header">
-            <div>
-              <div className="bbdrts-section-eyebrow">ONGOING CAMPAIGNS</div>
-              <h2 className="bbdrts-section-title">Verified Campaigns to Support</h2>
-              <p className="bbdrts-section-desc">
-                Support disaster response and local charity drives backed by real receipts and public delivery photos.
-              </p>
-            </div>
-
-            {/* Layout View Toggle */}
-            <div className="bbdrts-view-toggle-bar">
-              <button
-                type="button"
-                className={`bbdrts-toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
-                onClick={() => setViewMode('grid')}
-                title="Grid View (2-Column)"
-                aria-label="Grid View"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>grid_view</span>
-                <span>Grid</span>
-              </button>
-              <button
-                type="button"
-                className={`bbdrts-toggle-btn ${viewMode === 'list' ? 'active' : ''}`}
-                onClick={() => setViewMode('list')}
-                title="List View (1-Column)"
-                aria-label="List View"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>view_agenda</span>
-                <span>List</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Filter & Search Toolbar */}
-          <div className="bbdrts-filter-toolbar">
-            <div className="bbdrts-filter-group" role="tablist" aria-label="Relief Cause Filters">
-              <button
-                type="button"
-                className={`bbdrts-filter-btn ${activeCategory === 'ALL' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('ALL')}
-              >
-                All Causes ({(campaigns || []).length})
-              </button>
-              <button
-                type="button"
-                className={`bbdrts-filter-btn ${activeCategory === 'TYPHOON' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('TYPHOON')}
-              >
-                Typhoon
-              </button>
-              <button
-                type="button"
-                className={`bbdrts-filter-btn ${activeCategory === 'FLOOD' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('FLOOD')}
-              >
-                Flood
-              </button>
-              <button
-                type="button"
-                className={`bbdrts-filter-btn ${activeCategory === 'FOOD' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('FOOD')}
-              >
-                Food &amp; Water
-              </button>
-              <button
-                type="button"
-                className={`bbdrts-filter-btn ${activeCategory === 'MEDICAL' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('MEDICAL')}
-              >
-                Medical
-              </button>
-              <button
-                type="button"
-                className={`bbdrts-filter-btn ${activeCategory === 'SHELTER' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('SHELTER')}
-              >
-                Shelter
-              </button>
-              <button
-                type="button"
-                className={`bbdrts-filter-btn ${activeCategory === 'CD' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('CD')}
-              >
-                Community
-              </button>
-            </div>
-
-            <div className="bbdrts-toolbar-right">
-              {/* Sort selector */}
-              <div className="bbdrts-sort-wrap">
-                <GeistSelect
-                  compact
-                  alignRight
-                  width="186px"
-                  menuMinWidth={225}
-                  value={sortBy}
-                  onChange={(val) => setSortBy(val)}
-                  options={[
-                    { id: 'urgency', label: 'Most Urgent Need', icon: 'priority_high' },
-                    { id: 'target', label: 'Highest Target Goal', icon: 'flag' },
-                    { id: 'raised', label: 'Most Funds Raised', icon: 'trending_up' },
-                    { id: 'newest', label: 'Recently Launched', icon: 'schedule' }
-                  ]}
-                />
-              </div>
-
-              {/* Search Field */}
-              <div className="bbdrts-search-input-wrap">
-                <span className="material-symbols-outlined" style={{ fontSize: '16px', color: 'var(--text-muted)' }}>search</span>
-                <input
-                  type="text"
-                  placeholder="Search causes, regions, or NGOs..."
-                  className="bbdrts-search-field"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  aria-label="Search relief causes"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-                    aria-label="Clear search"
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>close</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Campaign Cards Rendering */}
-          {loadingCampaigns ? (
-            <div style={{ textAlign: 'center', padding: '64px 0' }}>
-              <div className="spinner-modern" style={{ margin: '0 auto 16px', width: '32px', height: '32px' }} />
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Loading verified campaigns...</p>
-            </div>
-          ) : processedCampaigns.length === 0 ? (
-            <div className="bbdrts-empty-state">
-              <span className="material-symbols-outlined" style={{ fontSize: '38px', color: 'var(--text-muted)', marginBottom: '12px' }}>search_off</span>
-              <h3 style={{ color: 'var(--text-primary)', marginBottom: '6px', fontSize: '1.1rem', fontWeight: 600 }}>No matching campaigns found</h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0, maxWidth: '420px' }}>Try switching categories, clearing your search keywords, or selecting another filter.</p>
-              <button
-                type="button"
-                className="bbdrts-btn-secondary"
-                onClick={() => { setActiveCategory('ALL'); setSearchQuery(''); setSortBy('urgency'); }}
-                style={{ marginTop: '18px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>filter_alt_off</span>
-                <span>Reset Filters</span>
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* Campaign Container with Grid vs List support */}
-              <div className={viewMode === 'grid' ? 'campaigns-grid cols-2' : 'campaigns-list'}>
-                {paginatedCampaigns.map(campaign => (
-                  <div
-                    key={campaign.id}
-                    id={`campaign-${campaign.id}`}
-                    className={`bbdrts-campaign-item-wrapper ${String(campaign.id) === String(targetCampaignId) ? 'target-campaign-highlight' : ''}`}
-                    style={{ scrollMarginTop: '90px' }}
-                  >
-                    <CampaignCard
-                      id={`campaign-${campaign.id}`}
-                      camp={campaign}
-                      onDonate={() => onConnect && onConnect('donor', 'login')}
-                      userRole="PUBLIC"
-                      walletAddress=""
-                      contract={contract}
-                      onOpenNgoProfile={onOpenNgoProfile}
-                    />
-                  </div>
-                ))}
-              </div>
-
-              {/* Modern Pagination Bar */}
-              {totalPages > 1 && (
-                <div className="bbdrts-pagination-row">
-                  <div className="bbdrts-pagination-info">
-                    Showing <strong>{((currentPage - 1) * CAMPAIGNS_PER_PAGE) + 1}–{Math.min(currentPage * CAMPAIGNS_PER_PAGE, processedCampaigns.length)}</strong> of <strong>{processedCampaigns.length}</strong> active causes
+            return (
+              <div className="ec-page bbdrts-ec-landing">
+                {/* Header + Inline Live Registry Snapshot */}
+                <div className="bbdrts-section-header bbdrts-campaigns-ec-header">
+                  <div>
+                    <div className="bbdrts-section-eyebrow">ONGOING CAMPAIGNS</div>
+                    <h2 className="bbdrts-section-title">Verified Campaigns to Support</h2>
+                    <p className="bbdrts-section-desc">
+                      Support disaster response and charitable drives backed by AI-verified receipts and public delivery proof.
+                    </p>
                   </div>
 
-                  <div className="bbdrts-pagination-controls">
-                    <button
-                      type="button"
-                      className="bbdrts-page-btn"
-                      onClick={() => {
-                        setCurrentPage(prev => Math.max(1, prev - 1));
-                        document.getElementById('campaigns')?.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                      disabled={currentPage === 1}
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>chevron_left</span>
-                      <span>Prev</span>
-                    </button>
-
-                    {getPaginationItems(currentPage, totalPages, 7).map((item, idx) => {
-                      if (item === '...') {
-                        return (
-                          <span
-                            key={`ellipsis-landing-${idx}`}
-                            style={{
-                              minWidth: '32px',
-                              height: '32px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              color: 'var(--text-muted, #888888)',
-                              fontSize: '0.85rem',
-                              userSelect: 'none'
-                            }}
-                          >
-                            …
-                          </span>
-                        );
-                      }
-                      const pageNum = Number(item);
-                      return (
-                        <button
-                          key={pageNum}
-                          type="button"
-                          className={`bbdrts-page-num ${currentPage === pageNum ? 'active' : ''}`}
-                          onClick={() => {
-                            setCurrentPage(pageNum);
-                            document.getElementById('campaigns')?.scrollIntoView({ behavior: 'smooth' });
-                          }}
-                        >
-                          {pageNum}
-                        </button>
-                      );
-                    })}
-
-                    <button
-                      type="button"
-                      className="bbdrts-page-btn"
-                      onClick={() => {
-                        setCurrentPage(prev => Math.min(totalPages, prev + 1));
-                        document.getElementById('campaigns')?.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                      disabled={currentPage === totalPages}
-                    >
-                      <span>Next</span>
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>chevron_right</span>
-                    </button>
+                  <div className="ec-head-stats">
+                    <div className="ec-head-stat">
+                      <span className="ec-head-stat-val">
+                        <span className="ec-live-dot" />
+                        <LiveCounter value={Math.round(stats.totalPhp > 0 ? stats.totalPhp : raisedPhp)} prefix="₱" duration={1050} />
+                      </span>
+                      <span className="ec-head-stat-lbl">Raised to Date</span>
+                    </div>
+                    <div className="ec-head-stat">
+                      <LiveCounter value={activeDrivesCount} duration={800} className="ec-head-stat-val" />
+                      <span className="ec-head-stat-lbl">Active Campaigns</span>
+                    </div>
+                    <div className="ec-head-stat">
+                      <LiveCounter value={fundedCount} duration={800} className="ec-head-stat-val" />
+                      <span className="ec-head-stat-lbl">Fully Funded</span>
+                    </div>
                   </div>
                 </div>
-              )}
-            </>
-          )}
 
+                {/* Unified Vercel Geist 2-Row Command & Filter Bar */}
+                <div className="ec-toolbar-panel">
+                  {/* Row 1: Segmented Status Switcher · Search w/ Ctrl K · Layout & Sync */}
+                  <div className="ec-toolbar-row ec-toolbar-top">
+                    <div className="ec-status-seg" role="tablist" aria-label="Campaign status">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={statusFilter === 'ACTIVE'}
+                        onClick={() => setStatusFilter('ACTIVE')}
+                        className={`ec-status-seg-btn ${statusFilter === 'ACTIVE' ? 'is-active' : ''}`}
+                        title="Open campaigns accepting donations now"
+                      >
+                        <span className="ec-status-dot" aria-hidden="true" />
+                        <span>Active</span>
+                        <span className="ec-status-count">{activeDrivesCount}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={statusFilter === 'CLOSED'}
+                        onClick={() => setStatusFilter('CLOSED')}
+                        className={`ec-status-seg-btn ${statusFilter === 'CLOSED' ? 'is-active' : ''}`}
+                        title="Completed campaigns & audited relief proofs"
+                      >
+                        <span>Concluded</span>
+                        <span className="ec-status-count">{concludedDrivesCount}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={statusFilter === 'ALL'}
+                        onClick={() => setStatusFilter('ALL')}
+                        className={`ec-status-seg-btn ${statusFilter === 'ALL' ? 'is-active' : ''}`}
+                        title="Active and concluded campaigns combined"
+                      >
+                        <span>All</span>
+                        <span className="ec-status-count">{totalDrivesCount}</span>
+                      </button>
+                    </div>
+
+                    {/* Search Input with Ctrl+K */}
+                    <div className="ec-search-box">
+                      <span className="material-symbols-outlined ec-search-icon">search</span>
+                      <input
+                        ref={campaignSearchRef}
+                        type="text"
+                        placeholder="Search campaigns, regions, NGOs, or #tags..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            e.target.blur();
+                          }
+                        }}
+                        className="ec-search-input"
+                        aria-label="Search relief campaigns"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          className="ec-search-clear"
+                          title="Clear search"
+                          aria-label="Clear search"
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>close</span>
+                        </button>
+                      )}
+                      <kbd className="ec-search-kbd" title="Press Ctrl+K to focus search">{getSearchShortcutLabel()}</kbd>
+                    </div>
+
+                    {/* Layout & Sync Utilities */}
+                    <div className="ec-toolbar-utils">
+                      <div className="ec-view-seg" role="group" aria-label="Layout view mode">
+                        <button
+                          type="button"
+                          onClick={() => handleViewModeChange('list')}
+                          className={`ec-view-seg-btn ${!isGridView ? 'is-active' : ''}`}
+                          title="List View"
+                          aria-label="List View"
+                        >
+                          <span className="material-symbols-outlined">format_list_bulleted</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleViewModeChange('grid')}
+                          className={`ec-view-seg-btn ${isGridView ? 'is-active' : ''}`}
+                          title="Grid View"
+                          aria-label="Grid View"
+                        >
+                          <span className="material-symbols-outlined">grid_view</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="ec-sync-icon-btn"
+                        onClick={handleManualSyncCampaigns}
+                        disabled={syncingCampaigns}
+                        title={syncingCampaigns ? 'Syncing campaigns...' : 'Sync registry from ledger'}
+                        aria-label="Sync registry from ledger"
+                      >
+                        <span className={`material-symbols-outlined ${syncingCampaigns ? 'spinning' : ''}`}>
+                          sync
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Row 2: Category · Priority · Dynamic Tags · Sort · Inline Result Telemetry */}
+                  <div className="ec-toolbar-bottom">
+                    <div className="ec-filters-group">
+                      <GeistSelect
+                        compact
+                        width="auto"
+                        menuMinWidth={230}
+                        activeHighlight={activeCategory !== 'ALL'}
+                        value={activeCategory}
+                        onChange={(val) => setActiveCategory(val)}
+                        options={[
+                          { id: 'ALL', label: 'All Campaigns', sub: 'Disaster relief & charitable drives', icon: 'public' },
+                          { id: 'DR', label: 'Disaster Relief', sub: 'Typhoon, flood & emergency drives', icon: 'flood' },
+                          { id: 'CD', label: 'Charitable Drives', sub: 'Community, medical & outreach drives', icon: 'volunteer_activism' }
+                        ]}
+                      />
+
+                      <GeistSelect
+                        compact
+                        width="auto"
+                        menuMinWidth={220}
+                        activeHighlight={urgencyFilter !== 'ALL'}
+                        value={urgencyFilter}
+                        onChange={(val) => setUrgencyFilter(val)}
+                        options={[
+                          { id: 'ALL', label: 'All Priorities', icon: 'bolt' },
+                          { id: 'HIGH', label: 'High Priority', icon: 'priority_high' },
+                          { id: 'MEDIUM', label: 'Medium Priority', icon: 'bolt' },
+                          { id: 'STABLE', label: 'Standard / Stable', icon: 'verified_user' }
+                        ]}
+                      />
+
+                      <GeistMultiSelect
+                        compact
+                        width="auto"
+                        menuMinWidth={260}
+                        label="Tags"
+                        allLabel="All Tags"
+                        allCount={totalDrivesCount}
+                        searchPlaceholder="Filter tags..."
+                        selected={selectedTags}
+                        onClear={() => setSelectedTags([])}
+                        onToggle={(tag) => toggleTag(tag)}
+                        options={availableTags.map((tag) => ({
+                          id: tag,
+                          label: `#${tag}`,
+                          count: tagCounts[tag] || 0
+                        }))}
+                      />
+                    </div>
+
+                    <div className="ec-toolbar-meta-right">
+                      <GeistSelect
+                        compact
+                        alignRight
+                        width="auto"
+                        menuMinWidth={210}
+                        activeHighlight={sortBy !== 'NEWEST'}
+                        value={sortBy}
+                        onChange={(val) => setSortBy(val)}
+                        options={[
+                          { id: 'NEWEST', label: 'Newest First', icon: 'schedule' },
+                          { id: 'URGENCY', label: 'Most Urgent Need', icon: 'priority_high' },
+                          { id: 'MOST_FUNDED', label: 'Most Funded (%)', icon: 'trending_up' },
+                          { id: 'GOAL_HIGH', label: 'Highest Goal', icon: 'arrow_upward' },
+                          { id: 'GOAL_LOW', label: 'Lowest Goal', icon: 'arrow_downward' }
+                        ]}
+                      />
+
+                      <span className="ec-toolbar-divider" aria-hidden="true" />
+
+                      <div className="ec-result-count">
+                        <span className="ec-live-dot" />
+                        <span>
+                          <strong>{processedCampaigns.length}</strong> of {totalDrivesCount}
+                        </span>
+                        {processedCampaigns.length > 0 && totalPages > 1 && (
+                          <span className="ec-subbar-meta">
+                            · Page {currentPage}/{Math.max(1, totalPages)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Conditional Row 3: Active Removable Filter Chips */}
+                  {hasRemovableChips && (
+                    <div className="ec-toolbar-subbar">
+                      <div className="ec-active-chips">
+                        {activeCategory !== 'ALL' && (
+                          <span className="ec-active-chip">
+                            <span>{activeCategory === 'DR' ? 'Disaster Relief' : 'Charitable Drives'}</span>
+                            <button type="button" onClick={() => setActiveCategory('ALL')} aria-label="Remove category filter">
+                              <span className="material-symbols-outlined">close</span>
+                            </button>
+                          </span>
+                        )}
+
+                        {urgencyFilter !== 'ALL' && (
+                          <span className="ec-active-chip">
+                            <span>{urgencyFilter === 'HIGH' ? 'High Priority' : urgencyFilter === 'MEDIUM' ? 'Medium Priority' : 'Standard / Stable'}</span>
+                            <button type="button" onClick={() => setUrgencyFilter('ALL')} aria-label="Remove priority filter">
+                              <span className="material-symbols-outlined">close</span>
+                            </button>
+                          </span>
+                        )}
+
+                        {selectedTags.map((tag) => (
+                          <span key={tag} className="ec-active-chip">
+                            <span>#{tag}</span>
+                            <button type="button" onClick={() => toggleTag(tag)} aria-label={`Remove tag #${tag}`}>
+                              <span className="material-symbols-outlined">close</span>
+                            </button>
+                          </span>
+                        ))}
+
+                        {searchQuery.trim() && (
+                          <span className="ec-active-chip">
+                            <span>"{searchQuery.trim()}"</span>
+                            <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search query">
+                              <span className="material-symbols-outlined">close</span>
+                            </button>
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={resetCampaignFilters}
+                          className="ec-clear-all-btn"
+                          title="Reset all filters and search"
+                        >
+                          Clear all
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Campaign Directory Stage */}
+                <div className="ec-campaigns-stage">
+                  {loadingCampaigns && campaigns.length === 0 ? (
+                    <div className={isGridView ? 'campaigns-grid' : 'campaigns-list'} aria-busy="true">
+                      {Array.from({ length: CAMPAIGNS_PER_PAGE }, (_, i) => (
+                        <CampaignSkeletonCard key={`landing-skel-${i}`} />
+                      ))}
+                    </div>
+                  ) : processedCampaigns.length === 0 ? (
+                    <div className="ec-empty-state">
+                      <div className="ec-empty-icon">
+                        <span className="material-symbols-outlined">search_off</span>
+                      </div>
+                      <h3 className="ec-empty-title">No matching campaigns found</h3>
+                      <p className="ec-empty-desc">
+                        Try switching status tabs, clearing your search keywords, or resetting the active filters.
+                      </p>
+                      <button
+                        type="button"
+                        className="dbo-cmd-btn dbo-cmd-btn--primary"
+                        onClick={resetCampaignFilters}
+                      >
+                        <span>Reset All Filters</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className={isGridView ? 'campaigns-grid' : 'campaigns-list'}>
+                        {paginatedCampaigns.map((campaign) => (
+                          <div
+                            key={campaign.id}
+                            id={`campaign-${campaign.id}`}
+                            className={`bbdrts-campaign-item-wrapper ${String(campaign.id) === String(targetCampaignId) ? 'target-campaign-highlight' : ''}`}
+                            style={{ scrollMarginTop: '90px' }}
+                          >
+                            <CampaignCard
+                              id={`campaign-${campaign.id}`}
+                              camp={campaign}
+                              onDonate={() => onConnect && onConnect('donor', 'login')}
+                              userRole="PUBLIC"
+                              walletAddress=""
+                              contract={contract}
+                              onOpenNgoProfile={onOpenNgoProfile}
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Centered Modern Pagination Bar */}
+                      {totalPages > 1 && (
+                        <div className="ec-pagination-centered">
+                          <button
+                            type="button"
+                            className="ec-pag-btn ec-pag-btn--icon"
+                            disabled={currentPage === 1}
+                            onClick={() => {
+                              setCurrentPage((prev) => Math.max(1, prev - 1));
+                              document.getElementById('campaigns')?.scrollIntoView({ behavior: 'smooth' });
+                            }}
+                            title="Previous Page"
+                            aria-label="Previous Page"
+                          >
+                            <span className="material-symbols-outlined">chevron_left</span>
+                          </button>
+
+                          {getPaginationItems(currentPage, totalPages, 7).map((item, idx) => {
+                            if (item === '...') {
+                              return (
+                                <span key={`ellipsis-landing-${idx}`} className="ec-pag-ellipsis">
+                                  …
+                                </span>
+                              );
+                            }
+                            const pageNum = Number(item);
+                            return (
+                              <button
+                                key={pageNum}
+                                type="button"
+                                className={`ec-pag-btn ${currentPage === pageNum ? 'is-active' : ''}`}
+                                onClick={() => {
+                                  setCurrentPage(pageNum);
+                                  document.getElementById('campaigns')?.scrollIntoView({ behavior: 'smooth' });
+                                }}
+                              >
+                                {pageNum}
+                              </button>
+                            );
+                          })}
+
+                          <button
+                            type="button"
+                            className="ec-pag-btn ec-pag-btn--icon"
+                            disabled={currentPage === totalPages}
+                            onClick={() => {
+                              setCurrentPage((prev) => Math.min(totalPages, prev + 1));
+                              document.getElementById('campaigns')?.scrollIntoView({ behavior: 'smooth' });
+                            }}
+                            title="Next Page"
+                            aria-label="Next Page"
+                          >
+                            <span className="material-symbols-outlined">chevron_right</span>
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </section>
 

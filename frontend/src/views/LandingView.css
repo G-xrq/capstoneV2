@@ -5426,6 +5426,21 @@
   flex-wrap: wrap;
 }
 
+.bbdrts-ec-landing {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bbdrts-campaigns-ec-header {
+  margin-bottom: 4px;
+  align-items: flex-end;
+}
+
+.bbdrts-campaigns-ec-header .ec-head-stats {
+  margin-left: auto;
+}
+
 .bbdrts-view-toggle-bar {
   display: inline-flex;
   align-items: center;
