@@ -1951,26 +1951,29 @@ export default function LandingView({
                     {/* Step 1: Donate */}
                     <button
                       type="button"
-                      className={`bdr-flow-step-btn ${activeFlowStep === 'donate' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'donate' ? 'is-sim-focus is-donating' : ''} ${completedStepCount >= 1 ? 'is-sim-done' : ''}`}
+                      className={`bdr-flow-step-btn ${activeFlowStep === 'donate' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'donate' && simState !== 'complete' ? `is-sim-focus is-donating tile-phase-${simMicroPhase}` : ''} ${completedStepCount >= 1 ? 'is-sim-done' : ''}`}
                       onClick={() => handleSelectFlowStep('donate')}
                       title="Step 1: Send donation"
                     >
-                      {isSimVisualActive && activeFlowStep === 'donate' && !simSubDone && (
-                        <span className="bdr-step-pay-shimmer" aria-hidden="true" />
-                      )}
                       {completedStepCount >= 1 && (
                         <span className="bdr-step-done-dot" aria-hidden="true">
                           <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
-                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="bdr-done-check-stroke" />
                           </svg>
                         </span>
                       )}
                       <div className="bdr-step-icon-box">
-                        <svg width="20" height="16" viewBox="0 0 22 18" fill="none" className="bdr-tile-card-svg">
-                          <rect x="1.25" y="1.75" width="19.5" height="14.5" rx="2.5" stroke="currentColor" strokeWidth="1.5" />
-                          <line x1="1.5" y1="6.25" x2="20.5" y2="6.25" stroke="currentColor" strokeWidth="1.5" />
-                          <rect x="4" y="10.25" width="4.5" height="2" rx="0.6" fill="currentColor" />
-                          <circle cx="16.5" cy="11.25" r="1.4" fill="currentColor" className="bdr-tile-card-led" />
+                        <svg width="26" height="22" viewBox="0 0 26 22" fill="none" className="bdr-tile-card-svg">
+                          {/* Contactless NFC arcs + rising transfer spark above card */}
+                          <path d="M16.5 4.2A4.2 4.2 0 0 1 20.6 6.2" className="bdr-tile-nfc n1" />
+                          <path d="M18 2A6.6 6.6 0 0 1 22.8 5" className="bdr-tile-nfc n2" />
+                          <circle cx="13" cy="6.5" r="2.2" className="bdr-tile-coin-spark" />
+                          <g className="bdr-tile-card-body">
+                            <rect x="3" y="6.5" width="20" height="14" rx="2.6" stroke="currentColor" strokeWidth="1.5" />
+                            <line x1="3.2" y1="11" x2="22.8" y2="11" stroke="currentColor" strokeWidth="1.5" />
+                            <rect x="6" y="14.6" width="4.8" height="2.2" rx="0.6" fill="currentColor" className="bdr-tile-card-chip" />
+                            <circle cx="18.6" cy="15.7" r="1.4" fill="currentColor" className="bdr-tile-card-led" />
+                          </g>
                         </svg>
                       </div>
                       <span className="bdr-step-label">Donate</span>
@@ -1990,24 +1993,27 @@ export default function LandingView({
                     {/* Step 2: Verify */}
                     <button
                       type="button"
-                      className={`bdr-flow-step-btn ${activeFlowStep === 'verify' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'verify' ? 'is-sim-focus is-scanning' : ''} ${completedStepCount >= 2 ? 'is-sim-done' : ''}`}
+                      className={`bdr-flow-step-btn ${activeFlowStep === 'verify' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'verify' && simState !== 'complete' ? `is-sim-focus is-scanning tile-phase-${simMicroPhase}` : ''} ${completedStepCount >= 2 ? 'is-sim-done' : ''}`}
                       onClick={() => handleSelectFlowStep('verify')}
                       title="Step 2: Receipt & NGO check"
                     >
-                      {isSimVisualActive && activeFlowStep === 'verify' && !simSubDone && (
-                        <span className="bdr-step-scan-beam" aria-hidden="true" />
-                      )}
                       {completedStepCount >= 2 && (
                         <span className="bdr-step-done-dot" aria-hidden="true">
                           <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
-                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="bdr-done-check-stroke" />
                           </svg>
                         </span>
                       )}
                       <div className="bdr-step-icon-box">
-                        <svg width="18" height="20" viewBox="0 0 20 22" fill="none" className="bdr-tile-shield-svg">
-                          <path d="M10 1.75L2.75 5.25V10.75C2.75 15.25 5.85 19.25 10 20.75C14.15 19.25 17.25 15.25 17.25 10.75V5.25L10 1.75Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                          <path d="M6.75 11.25L9 13.5L13.5 8.75" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="bdr-tile-shield-check" />
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="bdr-tile-shield-svg">
+                          {/* Micro targeting reticle corners scoped neatly around shield */}
+                          <path d="M3 7V4H6M18 4H21V7M21 17V20H18M6 20H3V17" className="bdr-tile-reticle" />
+                          <g className="bdr-tile-shield-body">
+                            <path d="M12 2.75L4.75 6.25V11.75C4.75 16.25 7.85 20.25 12 21.75C16.15 20.25 19.25 16.25 19.25 11.75V6.25L12 2.75Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" className="bdr-tile-shield-shell" />
+                            <path d="M8.75 12.25L11 14.5L15.5 9.75" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="bdr-tile-shield-check" />
+                          </g>
+                          {/* Icon-scoped laser beam (never crosses over the Verify text) */}
+                          <line x1="4" y1="6" x2="20" y2="6" className="bdr-tile-shield-laser" />
                         </svg>
                       </div>
                       <span className="bdr-step-label">Verify</span>
@@ -2027,25 +2033,25 @@ export default function LandingView({
                     {/* Step 3: Record on Blockchain (Primary Default Active) */}
                     <button
                       type="button"
-                      className={`bdr-flow-step-btn ${activeFlowStep === 'record' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'record' ? 'is-sim-focus is-sealing' : ''} ${completedStepCount >= 3 ? 'is-sim-done' : ''}`}
+                      className={`bdr-flow-step-btn ${activeFlowStep === 'record' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'record' && simState !== 'complete' ? `is-sim-focus is-sealing tile-phase-${simMicroPhase}` : ''} ${completedStepCount >= 3 ? 'is-sim-done' : ''}`}
                       onClick={() => handleSelectFlowStep('record')}
                       title="Step 3: Save permanent public record"
                     >
-                      {isSimVisualActive && activeFlowStep === 'record' && (
-                        <span className="bdr-step-seal-ring" aria-hidden="true" />
-                      )}
                       {completedStepCount >= 3 && (
                         <span className="bdr-step-done-dot" aria-hidden="true">
                           <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
-                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="bdr-done-check-stroke" />
                           </svg>
                         </span>
                       )}
                       <div className="bdr-step-icon-box">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="bdr-tile-cube-svg">
-                          <polygon points="12,2.25 20.25,6.75 12,11.25 3.75,6.75" className="bdr-cube-face-top bdr-tile-face-top" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                          <polygon points="3.75,6.75 12,11.25 12,20.5 3.75,16" className="bdr-cube-face-left bdr-tile-face-left" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                          <polygon points="12,11.25 20.25,6.75 20.25,16 12,20.5" className="bdr-cube-face-right bdr-tile-face-right" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="bdr-tile-cube-svg">
+                          {/* Hexagonal lock perimeter pulse scoped cleanly around cube */}
+                          <polygon points="12,1.5 21.2,6.7 21.2,17.3 12,22.5 2.8,17.3 2.8,6.7" className="bdr-tile-hex-lock" />
+                          <polygon points="12,3.25 19.75,7.5 12,11.75 4.25,7.5" className="bdr-cube-face-top bdr-tile-face-top" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                          <polygon points="4.25,7.5 12,11.75 12,20.5 4.25,16.25" className="bdr-cube-face-left bdr-tile-face-left" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                          <polygon points="12,11.75 19.75,7.5 19.75,16.25 12,20.5" className="bdr-cube-face-right bdr-tile-face-right" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                          <circle cx="12" cy="11.75" r="1.5" className="bdr-tile-cube-core" />
                         </svg>
                       </div>
                       <span className="bdr-step-label">Record</span>
@@ -2065,25 +2071,25 @@ export default function LandingView({
                     {/* Step 4: Track */}
                     <button
                       type="button"
-                      className={`bdr-flow-step-btn ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'track' ? 'is-sim-focus is-tracking' : ''} ${completedStepCount >= 4 ? 'is-sim-done' : ''}`}
+                      className={`bdr-flow-step-btn ${activeFlowStep === 'track' ? 'active' : ''} ${isSimVisualActive && activeFlowStep === 'track' && simState !== 'complete' ? `is-sim-focus is-tracking tile-phase-${simMicroPhase}` : ''} ${completedStepCount >= 4 ? 'is-sim-done' : ''}`}
                       onClick={() => handleSelectFlowStep('track')}
                       title="Step 4: Track aid delivery"
                     >
-                      {isSimVisualActive && activeFlowStep === 'track' && (
-                        <span className="bdr-step-radar-pulse" aria-hidden="true" />
-                      )}
                       {completedStepCount >= 4 && (
                         <span className="bdr-step-done-dot" aria-hidden="true">
                           <svg width="8" height="8" viewBox="0 0 12 12" fill="none">
-                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M2.5 6.3L4.8 8.6L9.5 3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="bdr-done-check-stroke" />
                           </svg>
                         </span>
                       )}
                       <div className="bdr-step-icon-box">
-                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" className="bdr-track-bars-svg">
-                          <rect x="2.75" y="11" width="3.5" height="6.5" rx="0.8" fill="currentColor" opacity="0.65" className="bdr-bar-1" />
-                          <rect x="8.25" y="7" width="3.5" height="10.5" rx="0.8" fill="currentColor" opacity="0.85" className="bdr-bar-2" />
-                          <rect x="13.75" y="3" width="3.5" height="14.5" rx="0.8" fill="currentColor" className="bdr-bar-3" />
+                        <svg width="24" height="22" viewBox="0 0 24 22" fill="none" className="bdr-track-bars-svg">
+                          {/* Rising trendline + live beacon dot above the 3 bars */}
+                          <path d="M4.5 12.2L11.5 8.2L18.5 3.6" className="bdr-tile-trend-line" />
+                          <circle cx="18.5" cy="3.6" r="2" className="bdr-tile-live-dot" />
+                          <rect x="3" y="13.5" width="3.8" height="6.5" rx="0.9" fill="currentColor" opacity="0.65" className="bdr-bar-1" />
+                          <rect x="10" y="9.8" width="3.8" height="10.2" rx="0.9" fill="currentColor" opacity="0.85" className="bdr-bar-2" />
+                          <rect x="17" y="6.2" width="3.8" height="13.8" rx="0.9" fill="currentColor" className="bdr-bar-3" />
                         </svg>
                       </div>
                       <span className="bdr-step-label">Track</span>
