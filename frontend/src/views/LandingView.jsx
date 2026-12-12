@@ -121,10 +121,10 @@ const SIM_STAGE_HEADLINES = {
 };
 
 const SIM_STEP_STORY = {
-  donate: 'Give in Pesos via GCash, Maya, Bank, or Card—zero crypto wallet required.',
-  verify: 'AI OCR verifies the receipt reference number & SEC-accredited NGO match.',
-  record: 'Gasless relayer seals an immutable proof permanently on Ethereum Sepolia.',
-  track: 'Campaign totals update live alongside GPS & face-blurred delivery proof.'
+  donate: 'Give in Pesos via GCash, Maya, Bank, or Card—no wallet needed.',
+  verify: 'AI OCR checks your receipt reference & SEC-accredited NGO.',
+  record: 'Gasless relayer anchors an immutable proof on Sepolia.',
+  track: 'Totals update live with GPS & face-blurred delivery proof.'
 };
 
 const makeRandomShortHash = () => {
@@ -427,6 +427,7 @@ export default function LandingView({
   const [simRailCursorIdx, setSimRailCursorIdx] = useState(0);
   const [simRailLocked, setSimRailLocked] = useState(false);
   const [simRailCollapsed, setSimRailCollapsed] = useState(false);
+  const [simExiting, setSimExiting] = useState(false);
 
   // Unified 60fps requestAnimationFrame SVG Path Physics Refs (zero SMIL clock bugs; freezes accurately mid-flight on pause)
   const simClockMsRef = useRef(0);
@@ -893,6 +894,7 @@ export default function LandingView({
     setSimStepIdx(safeIdx);
     setActiveFlowStep(FLOW_STEPS[safeIdx]);
     setSimMicroPhase(0);
+    setSimExiting(false);
     setSimCredited(false);
     setSimCreditAmount(0);
     setSimScrambleHash(makeRandomShortHash());
@@ -916,6 +918,7 @@ export default function LandingView({
     simLastStageRef.current = -1;
     simLastMicroRef.current = -1;
     simCreditedRef.current = false;
+    setSimExiting(false);
     setSimState('idle');
     setSimStepIdx(0);
     setSimMicroPhase(0);
@@ -924,6 +927,24 @@ export default function LandingView({
     setActiveFlowStep('record');
     paintSimAtClock(0, 'idle');
   }, [paintSimAtClock]);
+
+  // Smooth 5-second post-completion hold -> 650ms gentle cross-fade -> return to calm default state
+  useEffect(() => {
+    if (simState !== 'complete') {
+      setSimExiting(false);
+      return undefined;
+    }
+    const fadeTimer = window.setTimeout(() => {
+      setSimExiting(true);
+    }, 4350);
+    const resetTimer = window.setTimeout(() => {
+      resetFlowSimulation();
+    }, 5000);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(resetTimer);
+    };
+  }, [simState, simRunId, resetFlowSimulation]);
 
   const handleSelectFlowStep = useCallback((stepKey) => {
     const idx = FLOW_STEPS.indexOf(stepKey);
@@ -1693,7 +1714,7 @@ export default function LandingView({
             {/* ── RIGHT COLUMN: Interactive 3D Vercel UI Blockchain Donation Process Visualizer ── */}
             <div className="bbdrts-hero-right">
               {/* Top Floating Walkthrough Control Header (Zero Card Bloat, Immediately Above the Fold) */}
-              <div className={`bdr-sim-topbar ${isSimVisualActive ? 'is-live' : ''}`}>
+              <div className={`bdr-sim-topbar ${isSimVisualActive ? 'is-live' : ''} ${simExiting ? 'is-sim-exiting' : ''}`}>
                 <div className="bdr-sim-topbar-status">
                   <span className={`bdr-sim-topbar-dot ${simState === 'playing' ? 'is-pulsing' : simState === 'complete' ? 'is-done' : ''}`} />
                   <span key={`head-${simState}-${activeFlowStep}`} className="bdr-sim-topbar-label">
@@ -1765,7 +1786,7 @@ export default function LandingView({
                 onMouseLeave={handleVisualizerMouseLeave}
               >
                 <div
-                  className={`bdr-process-visualizer ${isSimVisualActive ? `is-simulating sim-step-${activeFlowStep}` : ''} ${simState === 'playing' || simState === 'paused' ? 'is-spotlight-mode' : ''} ${simState === 'paused' ? 'is-sim-paused' : ''} ${simState === 'complete' ? 'is-sim-complete' : ''}`}
+                  className={`bdr-process-visualizer ${isSimVisualActive ? `is-simulating sim-step-${activeFlowStep}` : ''} ${simState === 'playing' || simState === 'paused' ? 'is-spotlight-mode' : ''} ${simState === 'paused' ? 'is-sim-paused' : ''} ${simState === 'complete' ? 'is-sim-complete' : ''} ${simExiting ? 'is-sim-exiting' : ''}`}
                   ref={visualizerRef}
                 >
                   {/* Bounded Architectural Dot-Matrix Backdrop (Strict Vercel Geist Monochrome) */}
@@ -1826,7 +1847,11 @@ export default function LandingView({
                     )}
                     {activeFlowStep === 'track' && (
                       <path
-                        d="M 429 240 V 244 A 10 10 0 0 1 419 254 H 61 A 10 10 0 0 0 51 264 V 268"
+                        d={
+                          isSimVisualActive
+                            ? 'M 429 240 V 244 A 10 10 0 0 1 419 254 H 293'
+                            : 'M 429 240 V 244 A 10 10 0 0 1 419 254 H 61 A 10 10 0 0 0 51 264 V 268'
+                        }
                         className={isSimVisualActive ? 'bdr-wire-sim-subbus' : 'bdr-wire-active'}
                       />
                     )}
@@ -2014,7 +2039,7 @@ export default function LandingView({
                       setIsHeroCardHovered(false);
                     }}
                   >
-                    {/* Clipped inner light-sweep layer (preserves overflow:visible for arrows & credit toast) */}
+                    {/* Clipped inner light-sweep layer (preserves overflow:visible for arrows) */}
                     <div className="bdr-campaign-fx-layer" aria-hidden="true">
                       {isSimVisualActive && activeFlowStep === 'donate' && (
                         <span key={`camp-dispatch-${simRunId}`} className="bdr-campaign-sweep is-dispatch" />
@@ -2023,12 +2048,6 @@ export default function LandingView({
                         <span key={`camp-credit-wave-${simRunId}`} className="bdr-campaign-sweep is-credit-wave" />
                       )}
                     </div>
-                    {simCredited && (
-                      <div key={`credit-toast-${simRunId}`} className="bdr-campaign-credit-toast" aria-live="polite">
-                        <span className="bdr-credit-dot" aria-hidden="true" />
-                        <span>+₱{SIM_DONATION_PHP.toLocaleString()} Credited On-Chain</span>
-                      </div>
-                    )}
                     <button
                       type="button"
                       className="bdr-campaign-nav-btn prev"
@@ -2687,7 +2706,7 @@ export default function LandingView({
                           )}
                           <p className="bdr-story-caption" aria-live="polite">
                             {simState === 'complete'
-                              ? 'Every peso is verified by AI OCR, sealed on Sepolia, and publicly auditable.'
+                              ? 'Verified by AI OCR, sealed on Sepolia, and publicly auditable.'
                               : SIM_STEP_STORY[activeFlowStep]}
                           </p>
                         </div>

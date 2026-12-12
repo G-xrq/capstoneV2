@@ -2427,6 +2427,46 @@
   animation-play-state: paused !important;
 }
 
+/* Smooth 650ms graceful cross-fade back to calm default state at the end of the 5s post-completion hold */
+.bdr-process-visualizer.is-sim-exiting .bdr-wire-sim-laser,
+.bdr-process-visualizer.is-sim-exiting .bdr-wire-sim-subbus,
+.bdr-process-visualizer.is-sim-exiting .bdr-sim-ambient-field,
+.bdr-process-visualizer.is-sim-exiting .bdr-step-done-dot,
+.bdr-process-visualizer.is-sim-exiting .bdr-campaign-thumb-live,
+.bdr-process-visualizer.is-sim-exiting .bdr-campaign-thumb-proof,
+.bdr-process-visualizer.is-sim-exiting .bdr-campaign-sim-delta {
+  opacity: 0 !important;
+  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.bdr-process-visualizer.is-sim-exiting .bdr-campaign-card,
+.bdr-process-visualizer.is-sim-exiting .bdr-record-card,
+.bdr-process-visualizer.is-sim-exiting .bdr-flow-step-btn,
+.bdr-process-visualizer.is-sim-exiting .bdr-record-cube-col,
+.bdr-process-visualizer.is-sim-exiting .bdr-campaign-thumb-wrap {
+  border-color: var(--viz-border) !important;
+  box-shadow: none !important;
+  transition: border-color 0.62s ease, box-shadow 0.62s ease, background 0.62s ease !important;
+}
+
+.bdr-process-visualizer.is-sim-exiting .bdr-port-node.is-sim-lit,
+.bdr-process-visualizer.is-sim-exiting .bdr-step-arrow.is-sim-lit {
+  opacity: 0.45;
+  transition: opacity 0.62s ease, fill 0.62s ease, stroke 0.62s ease, color 0.62s ease !important;
+}
+
+.bdr-process-visualizer.is-sim-exiting .bdr-record-content,
+.bdr-process-visualizer.is-sim-exiting .bdr-stage-svg {
+  opacity: 0.25;
+  transition: opacity 0.58s ease !important;
+}
+
+.bdr-sim-topbar.is-sim-exiting .bdr-sim-topbar-label,
+.bdr-sim-topbar.is-sim-exiting .bdr-sim-topbar-dot {
+  opacity: 0.35;
+  transition: opacity 0.6s ease !important;
+}
+
 /* Bottom Card Live Simulation Effects */
 .bdr-record-card.is-sim-live.is-step-confirmed {
   border-color: rgba(16, 185, 129, 0.45);
