@@ -315,12 +315,24 @@ const computeHeroCampaignDisplay = (camp) => {
   };
 };
 
-function HeroCampaignTextPane({ camp, categoryLabel, orgName }) {
+function HeroCampaignTextPane({ camp, categoryLabel, orgName, ngoState = 'idle' }) {
   return (
     <>
       <div className="bdr-campaign-badge-row">
         <span className="bdr-campaign-pill">{categoryLabel}</span>
-        <span className="bdr-campaign-network-tag" title={orgName}>{orgName}</span>
+        <span
+          className={`bdr-campaign-network-tag ${ngoState !== 'idle' ? `is-ngo-${ngoState}` : ''}`}
+          title={orgName}
+        >
+          {ngoState === 'checking' && <span className="bdr-ngo-scan-dot" aria-hidden="true" />}
+          {ngoState === 'verified' && (
+            <svg width="10" height="10" viewBox="0 0 16 16" fill="none" className="bdr-ngo-check-svg" aria-hidden="true">
+              <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.6" />
+              <path d="M5 8.2L7 10.2L11.2 5.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
+          <span className="bdr-campaign-network-name">{orgName}</span>
+        </span>
       </div>
       <h3 className="bdr-campaign-title" title={camp?.title}>{camp?.title}</h3>
       <p className="bdr-campaign-desc">{camp?.description || 'Verified disaster response and community relief operation.'}</p>
@@ -331,7 +343,7 @@ function HeroCampaignTextPane({ camp, categoryLabel, orgName }) {
 function HeroMetricRow({ metrics, simBonusPhp = 0 }) {
   return (
     <>
-      <span className="bdr-campaign-amount">
+      <span className={`bdr-campaign-amount ${simBonusPhp > 0 ? 'is-amount-boosted' : ''}`}>
         ₱{metrics.raisedPhp.toLocaleString()}{' '}
         <span className="bdr-campaign-target">/ ₱{metrics.targetPhp.toLocaleString()}</span>
         {simBonusPhp > 0 && (
@@ -1091,6 +1103,16 @@ export default function LandingView({
   );
   const isSimVisualActive = simState === 'playing' || simState === 'paused' || simState === 'complete';
   const simSubDone = simState === 'complete' || simMicroPhase >= 2;
+  const campNgoState = !isSimVisualActive
+    ? 'idle'
+    : (activeFlowStep === 'verify' && simMicroPhase < 2)
+      ? 'checking'
+      : ((activeFlowStep === 'verify' && simMicroPhase >= 2) || simStepIdx >= 2 || simState === 'complete')
+        ? 'verified'
+        : 'idle';
+  const isCampProofSealed =
+    isSimVisualActive &&
+    ((activeFlowStep === 'record' && simMicroPhase >= 2) || simStepIdx >= 3 || simState === 'complete');
   const activeSimRail = SIM_PAYMENT_RAILS[simRailIdx] || SIM_PAYMENT_RAILS[0];
   const displayRailIdx =
     isSimVisualActive && activeFlowStep === 'donate' && !simRailLocked
@@ -1855,7 +1877,7 @@ export default function LandingView({
 
                   {/* 1. Top Card: Randomized Live Relief Campaign Showcase */}
                   <div
-                    className={`bdr-campaign-card ${simCredited ? 'is-sim-credited' : ''} ${isSimVisualActive && activeFlowStep === 'donate' ? 'is-sim-sending' : ''}`}
+                    className={`bdr-campaign-card ${isSimVisualActive ? 'is-sim-active' : ''} ${simCredited ? 'is-sim-credited' : ''} ${isSimVisualActive && activeFlowStep === 'donate' ? 'is-sim-sending' : ''} ${isSimVisualActive && activeFlowStep === 'verify' ? 'is-sim-verifying' : ''} ${isCampProofSealed ? 'is-sim-sealed' : ''}`}
                     onMouseEnter={() => {
                       heroHoveredRef.current = true;
                       clearAutoAdvanceTimer();
@@ -1866,6 +1888,15 @@ export default function LandingView({
                       setIsHeroCardHovered(false);
                     }}
                   >
+                    {/* Clipped inner light-sweep layer (preserves overflow:visible for arrows & credit toast) */}
+                    <div className="bdr-campaign-fx-layer" aria-hidden="true">
+                      {isSimVisualActive && activeFlowStep === 'donate' && (
+                        <span key={`camp-dispatch-${simRunId}`} className="bdr-campaign-sweep is-dispatch" />
+                      )}
+                      {simCredited && (
+                        <span key={`camp-credit-wave-${simRunId}`} className="bdr-campaign-sweep is-credit-wave" />
+                      )}
+                    </div>
                     {simCredited && (
                       <div key={`credit-toast-${simRunId}`} className="bdr-campaign-credit-toast" aria-live="polite">
                         <span className="bdr-credit-dot" aria-hidden="true" />
@@ -1893,8 +1924,8 @@ export default function LandingView({
                       </svg>
                     </button>
 
-                    {/* Fixed Thumbnail Container with smooth cross-dissolve inside */}
-                    <div className="bdr-campaign-thumb-wrap">
+                    {/* Fixed Thumbnail Container with smooth cross-dissolve & live stage overlays */}
+                    <div className={`bdr-campaign-thumb-wrap ${isSimVisualActive ? 'is-sim-thumb' : ''} ${simCredited ? 'is-credited-thumb' : ''}`}>
                       <img
                         key={`thumb-${heroSlider.seq}`}
                         src={activeMetrics.imageUrl}
@@ -1912,6 +1943,17 @@ export default function LandingView({
                           className="bdr-campaign-thumb is-exiting"
                         />
                       )}
+                      {isSimVisualActive && (
+                        <span className="bdr-campaign-thumb-live" aria-hidden="true">
+                          <span className="bdr-thumb-live-dot" />
+                          <span>LIVE</span>
+                        </span>
+                      )}
+                      {isCampProofSealed && (
+                        <span key={`thumb-proof-${simRunId}`} className="bdr-campaign-thumb-proof" aria-hidden="true">
+                          0x8f32…c41e
+                        </span>
+                      )}
                     </div>
 
                     <div className="bdr-campaign-info">
@@ -1925,6 +1967,7 @@ export default function LandingView({
                             camp={activeHeroCampaign}
                             categoryLabel={activeMetrics.categoryLabel}
                             orgName={activeMetrics.orgName}
+                            ngoState={campNgoState}
                           />
                         </div>
                         {exitingHeroSlide && exitingMetrics && (
