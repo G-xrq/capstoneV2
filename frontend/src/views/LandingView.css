@@ -1973,6 +1973,21 @@
   animation: bdrTileFaceTopOpen 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.bdr-flow-step-btn.is-sealing .bdr-tile-face-top {
+  stroke: currentColor;
+  fill: rgba(16, 185, 129, 0.14);
+}
+
+.bdr-flow-step-btn.is-sealing .bdr-tile-face-left {
+  stroke: currentColor;
+  fill: rgba(16, 185, 129, 0.08);
+}
+
+.bdr-flow-step-btn.is-sealing .bdr-tile-face-right {
+  stroke: currentColor;
+  fill: rgba(16, 185, 129, 0.2);
+}
+
 .bdr-flow-step-btn.is-sealing.tile-phase-0 .bdr-tile-face-left {
   animation: bdrTileFaceLeftOpen 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -3009,6 +3024,28 @@
 .bdr-face-left-anim,
 .bdr-face-right-anim {
   transition: transform 0.46s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.28s ease, fill 0.28s ease;
+}
+
+/* Active Record stage: crisp emerald stroke & translucent fills from Phase 0 onward (deepening on Phase 2 seal) */
+.bdr-record-cube-col.is-sim-stage.is-stage-record .bdr-cube-face-top {
+  stroke: #34d399;
+  fill: rgba(16, 185, 129, 0.14);
+}
+
+.bdr-record-cube-col.is-sim-stage.is-stage-record .bdr-cube-face-left {
+  stroke: #34d399;
+  fill: rgba(16, 185, 129, 0.08);
+}
+
+.bdr-record-cube-col.is-sim-stage.is-stage-record .bdr-cube-face-right {
+  stroke: #34d399;
+  fill: rgba(16, 185, 129, 0.18);
+}
+
+[data-theme="light"] .bdr-record-cube-col.is-sim-stage.is-stage-record .bdr-cube-face-top,
+[data-theme="light"] .bdr-record-cube-col.is-sim-stage.is-stage-record .bdr-cube-face-left,
+[data-theme="light"] .bdr-record-cube-col.is-sim-stage.is-stage-record .bdr-cube-face-right {
+  stroke: #059669;
 }
 
 /* Phase 0: Faces actively pull apart & hover as cryptographic packets stream in */
