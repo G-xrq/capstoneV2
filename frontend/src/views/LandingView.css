@@ -1439,6 +1439,15 @@
   transition: opacity 0.16s ease;
 }
 
+.bdr-wire-sim-drop-beam {
+  stroke: #34d399;
+  stroke-width: 1.65;
+  stroke-dasharray: 3 3;
+  stroke-linecap: round;
+  fill: none;
+  filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.72));
+}
+
 [data-theme="light"] .bdr-wire-sim-laser {
   stroke: #059669;
   filter: drop-shadow(0 0 3px rgba(5, 150, 105, 0.35));
@@ -1988,29 +1997,40 @@
   fill: rgba(16, 185, 129, 0.2);
 }
 
-.bdr-flow-step-btn.is-sealing.tile-phase-0 .bdr-tile-face-left {
-  animation: bdrTileFaceLeftOpen 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
+.bdr-flow-step-btn.is-sealing.tile-phase-0 .bdr-tile-face-left,
+.bdr-flow-step-btn.is-sealing.tile-phase-1 .bdr-tile-face-left {
+  transform: translate(-1.2px, 0.8px);
 }
 
-.bdr-flow-step-btn.is-sealing.tile-phase-0 .bdr-tile-face-right {
-  animation: bdrTileFaceRightOpen 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
+.bdr-flow-step-btn.is-sealing.tile-phase-0 .bdr-tile-face-right,
+.bdr-flow-step-btn.is-sealing.tile-phase-1 .bdr-tile-face-right {
+  transform: translate(1.2px, 0.8px);
 }
 
-.bdr-flow-step-btn.is-sealing.tile-phase-0 .bdr-tile-cube-core {
+.bdr-flow-step-btn.is-sealing.tile-phase-0 .bdr-tile-face-top {
+  animation: bdrTileFaceTopOpen 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bdr-flow-step-btn.is-sealing.tile-phase-1 .bdr-tile-face-top {
+  transform: translate(0, -3px);
+}
+
+.bdr-flow-step-btn.is-sealing.tile-phase-0 .bdr-tile-cube-core,
+.bdr-flow-step-btn.is-sealing.tile-phase-1 .bdr-tile-cube-core {
   opacity: 1;
   animation: bdrTileCorePulse 0.6s ease-in-out infinite alternate;
 }
 
-.bdr-flow-step-btn.is-sealing.tile-phase-1 .bdr-tile-face-top {
-  animation: bdrTileFaceTopSnap 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+.bdr-flow-step-btn.is-sealing.tile-phase-2 .bdr-tile-face-top {
+  animation: bdrTileFaceTopSnap 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.bdr-flow-step-btn.is-sealing.tile-phase-1 .bdr-tile-face-left {
-  animation: bdrTileFaceLeftSnap 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+.bdr-flow-step-btn.is-sealing.tile-phase-2 .bdr-tile-face-left {
+  animation: bdrTileFaceLeftSnap 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.bdr-flow-step-btn.is-sealing.tile-phase-1 .bdr-tile-face-right {
-  animation: bdrTileFaceRightSnap 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+.bdr-flow-step-btn.is-sealing.tile-phase-2 .bdr-tile-face-right {
+  animation: bdrTileFaceRightSnap 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .bdr-flow-step-btn.is-sealing.tile-phase-2 .bdr-tile-face-top,
@@ -2035,34 +2055,24 @@
 
 @keyframes bdrTileFaceTopOpen {
   from { transform: translate(0, 0); }
-  to { transform: translate(0, -2.2px); }
-}
-
-@keyframes bdrTileFaceLeftOpen {
-  from { transform: translate(0, 0); }
-  to { transform: translate(-1.8px, 1.2px); }
-}
-
-@keyframes bdrTileFaceRightOpen {
-  from { transform: translate(0, 0); }
-  to { transform: translate(1.8px, 1.2px); }
+  to { transform: translate(0, -3px); }
 }
 
 @keyframes bdrTileFaceTopSnap {
-  0% { transform: translate(0, -2.2px); }
-  70% { transform: translate(0, 0.5px); }
+  0% { transform: translate(0, -3px); }
+  70% { transform: translate(0, 0.6px); }
   100% { transform: translate(0, 0); }
 }
 
 @keyframes bdrTileFaceLeftSnap {
-  0% { transform: translate(-1.8px, 1.2px); }
-  70% { transform: translate(0.4px, -0.3px); }
+  0% { transform: translate(-1.2px, 0.8px); }
+  70% { transform: translate(0.3px, -0.2px); }
   100% { transform: translate(0, 0); }
 }
 
 @keyframes bdrTileFaceRightSnap {
-  0% { transform: translate(1.8px, 1.2px); }
-  70% { transform: translate(-0.4px, -0.3px); }
+  0% { transform: translate(1.2px, 0.8px); }
+  70% { transform: translate(-0.3px, -0.2px); }
   100% { transform: translate(0, 0); }
 }
 
@@ -3048,35 +3058,117 @@
   stroke: #059669;
 }
 
-/* Phase 0: Faces actively pull apart & hover as cryptographic packets stream in */
+/* Hollow Open Chamber & Captured Orb inside the 3D Isometric Vault Box */
+.bdr-cube-inner-cavity {
+  fill: rgba(4, 24, 18, 0.92);
+  stroke: rgba(52, 211, 153, 0.55);
+  stroke-width: 1;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+[data-theme="light"] .bdr-cube-inner-cavity {
+  fill: rgba(5, 150, 105, 0.14);
+  stroke: rgba(5, 150, 105, 0.5);
+}
+
+.bdr-cube-inner-seam {
+  stroke: rgba(52, 211, 153, 0.35);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.bdr-cube-open-glow {
+  fill: rgba(52, 211, 153, 0.26);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.bdr-cube-captured-orb {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.bdr-cube-orb-halo {
+  fill: rgba(16, 185, 129, 0.32);
+}
+
+.bdr-cube-orb-core {
+  fill: #34d399;
+}
+
+.bdr-cube-orb-spec {
+  fill: #ffffff;
+}
+
+/* Phase 0 (SHA-256 glides to port): Top lid LIFTS WIDE OPEN revealing glowing hollow chamber */
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-0 .bdr-cube-inner-cavity,
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-1 .bdr-cube-inner-cavity,
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-0 .bdr-cube-inner-seam,
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-1 .bdr-cube-inner-seam {
+  opacity: 1;
+}
+
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-0 .bdr-cube-open-glow,
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-1 .bdr-cube-open-glow {
+  opacity: 1;
+  animation: bdrCavityBreathe 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes bdrCavityBreathe {
+  from {
+    transform: scale(0.86);
+    opacity: 0.45;
+  }
+  to {
+    transform: scale(1.12);
+    opacity: 0.95;
+  }
+}
+
+.bdr-face-top-anim {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 .bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-0 .bdr-face-top-anim {
-  animation: bdrFaceTopExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: bdrLidLiftOpen 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-0 .bdr-face-left-anim {
-  animation: bdrFaceLeftExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+/* Phase 1 (Moving circle DIVES inside the open box): Lid holds wide open & inner orb catches it cleanly */
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-1 .bdr-face-top-anim {
+  transform: translate(0, -10.5px) scale(0.95);
 }
 
-.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-0 .bdr-face-right-anim {
-  animation: bdrFaceRightExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-1 .bdr-cube-captured-orb {
+  animation: bdrCapturedOrbArrive 0.32s 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-@keyframes bdrFaceTopExpand {
-  0% { transform: translate(0, 0); }
-  55% { transform: translate(0, -5px); }
-  100% { transform: translate(0, -4.2px); }
+@keyframes bdrLidLiftOpen {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  65% {
+    transform: translate(0, -11.5px) scale(0.94);
+  }
+  100% {
+    transform: translate(0, -10.5px) scale(0.95);
+  }
 }
 
-@keyframes bdrFaceLeftExpand {
-  0% { transform: translate(0, 0); }
-  55% { transform: translate(-4.2px, 2.8px); }
-  100% { transform: translate(-3.5px, 2.2px); }
-}
-
-@keyframes bdrFaceRightExpand {
-  0% { transform: translate(0, 0); }
-  55% { transform: translate(4.2px, 2.8px); }
-  100% { transform: translate(3.5px, 2.2px); }
+@keyframes bdrCapturedOrbArrive {
+  0% {
+    transform: translateY(-9px) scale(0.85);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
 }
 
 .bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-0 .bdr-cube-ray,
@@ -3094,44 +3186,46 @@
   }
 }
 
-/* Phase 1: Faces physically SLAM shut with crisp elastic overshoot (zero 1-frame snap teleport!) */
-.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-1 .bdr-face-top-anim {
-  animation: bdrFaceTopSnap 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+/* Phase 2 (Orb is INSIDE -> Lid SLAMS SHUT over it & seals solid emerald!) */
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-2 .bdr-face-top-anim {
+  animation: bdrLidSlamShut 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-1 .bdr-face-left-anim {
-  animation: bdrFaceLeftSnap 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-2 .bdr-cube-captured-orb {
+  animation: bdrCapturedOrbSeal 0.42s ease-out forwards;
 }
 
-.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-1 .bdr-face-right-anim {
-  animation: bdrFaceRightSnap 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes bdrFaceTopSnap {
-  0% { transform: translate(0, -4.2px); }
-  72% { transform: translate(0, 0.8px); }
-  100% { transform: translate(0, 0); }
-}
-
-@keyframes bdrFaceLeftSnap {
-  0% { transform: translate(-3.5px, 2.2px); }
-  72% { transform: translate(0.6px, -0.4px); }
-  100% { transform: translate(0, 0); }
-}
-
-@keyframes bdrFaceRightSnap {
-  0% { transform: translate(3.5px, 2.2px); }
-  72% { transform: translate(-0.6px, -0.4px); }
-  100% { transform: translate(0, 0); }
-}
-
-.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-2 .bdr-face-top-anim,
-.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-2 .bdr-face-left-anim,
-.bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-2 .bdr-face-right-anim,
 .bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-3 .bdr-face-top-anim,
 .bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-3 .bdr-face-left-anim,
 .bdr-record-cube-col.is-sim-stage.is-stage-record.sim-phase-3 .bdr-face-right-anim {
-  transform: translate(0, 0);
+  transform: translate(0, 0) scale(1);
+}
+
+@keyframes bdrLidSlamShut {
+  0% {
+    transform: translate(0, -10.5px) scale(0.95);
+  }
+  72% {
+    transform: translate(0, 1.3px) scale(1.02);
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes bdrCapturedOrbSeal {
+  0% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  60% {
+    transform: scale(0.75);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
 }
 
 /* Subtle idle ambient float on Record cube when browsing before pressing Play */

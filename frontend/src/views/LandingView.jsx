@@ -423,12 +423,14 @@ export default function LandingView({
   const pathH1Ref = useRef(null);
   const pathH2Ref = useRef(null);
   const pathRecordRef = useRef(null);
+  const pathRecordDropRef = useRef(null);
   const pathH3Ref = useRef(null);
   const pathTrackRef = useRef(null);
   const trailDonateRef = useRef(null);
   const trailH1Ref = useRef(null);
   const trailH2Ref = useRef(null);
   const trailRecordRef = useRef(null);
+  const trailRecordDropRef = useRef(null);
   const trailH3Ref = useRef(null);
   const trailTrackRef = useRef(null);
   const packetGroupRef = useRef(null);
@@ -645,7 +647,7 @@ export default function LandingView({
     }
   }, []);
 
-  const positionPacketOnPath = useCallback((pathEl, frac, label) => {
+  const positionPacketOnPath = useCallback((pathEl, frac, label, opts = null) => {
     if (!pathEl || typeof pathEl.getTotalLength !== 'function') {
       hidePacketVisuals();
       return;
@@ -653,13 +655,19 @@ export default function LandingView({
     const len = pathEl.getTotalLength();
     const u = easeInOutCubic(Math.max(0, Math.min(1, frac)));
     const pt = pathEl.getPointAtLength(u * len);
+    const orbScale = opts && typeof opts.scale === 'number' ? opts.scale : 1;
+    const orbOpacity = opts && typeof opts.opacity === 'number' ? opts.opacity : 1;
+    const pillOpacity = opts && typeof opts.pillOpacity === 'number' ? opts.pillOpacity : 1;
 
     if (packetGroupRef.current) {
-      packetGroupRef.current.style.opacity = '1';
-      packetGroupRef.current.setAttribute('transform', `translate(${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`);
+      packetGroupRef.current.style.opacity = `${orbOpacity.toFixed(3)}`;
+      packetGroupRef.current.setAttribute(
+        'transform',
+        `translate(${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}) scale(${orbScale.toFixed(3)})`
+      );
     }
-    if (payloadPillRef.current && label) {
-      payloadPillRef.current.style.opacity = '1';
+    if (payloadPillRef.current && label && pillOpacity > 0.01) {
+      payloadPillRef.current.style.opacity = `${pillOpacity.toFixed(3)}`;
       payloadPillRef.current.style.left = `${((pt.x / 480) * 100).toFixed(2)}%`;
       payloadPillRef.current.style.top = `${((pt.y / 380) * 100).toFixed(2)}%`;
       if (payloadPillTextRef.current && payloadPillTextRef.current.textContent !== label) {
@@ -679,6 +687,7 @@ export default function LandingView({
       setSvgTrailProgress(trailH1Ref.current, 0);
       setSvgTrailProgress(trailH2Ref.current, 0);
       setSvgTrailProgress(trailRecordRef.current, 0);
+      setSvgTrailProgress(trailRecordDropRef.current, 0);
       setSvgTrailProgress(trailH3Ref.current, 0);
       setSvgTrailProgress(trailTrackRef.current, 0);
       hidePacketVisuals();
@@ -691,6 +700,7 @@ export default function LandingView({
       setSvgTrailProgress(trailH1Ref.current, 1);
       setSvgTrailProgress(trailH2Ref.current, 1);
       setSvgTrailProgress(trailRecordRef.current, 1);
+      setSvgTrailProgress(trailRecordDropRef.current, 0);
       setSvgTrailProgress(trailH3Ref.current, 1);
       setSvgTrailProgress(trailTrackRef.current, 1);
       hidePacketVisuals();
@@ -703,7 +713,7 @@ export default function LandingView({
     // Strict sequence per stage:
     //  Stage 0 (Donate): 0.00..0.24 incoming ₱5,000 arrives -> 0.24..0.82 bar fills 0..100% -> 0.82..1.00 <Rail> ✓ departs
     //  Stage 1 (Verify): 0.00..0.82 bar fills 0..100% -> 0.82..1.00 OCR 99.8% departs
-    //  Stage 2 (Record): 0.00..0.58 bar fills 0..100% -> 0.58..0.82 SHA-256 drops to ledger card -> 0.82..1.00 0x8f32 ✓ departs
+    //  Stage 2 (Record): 0.00..0.36 cube lid opens & SHA-256 travels to port -> 0.36..0.56 orb dives INSIDE open cube -> 0.56..0.82 lid slams shut & seals -> 0.82..1.00 0x8f32 ✓ departs
     //  Stage 3 (Track):  0.00..0.62 bar fills 0..100% -> 0.62..0.90 +₱5,000 returns to top campaign card
     let workFrac = 0;
     if (stageIdx === 0) {
@@ -711,7 +721,7 @@ export default function LandingView({
     } else if (stageIdx === 1) {
       workFrac = Math.min(1, p / 0.82);
     } else if (stageIdx === 2) {
-      workFrac = Math.min(1, p / 0.58);
+      workFrac = Math.min(1, p / 0.82);
     } else {
       workFrac = Math.min(1, p / 0.62);
     }
@@ -732,6 +742,7 @@ export default function LandingView({
       setSvgTrailProgress(trailH1Ref.current, easeInOutCubic(h1Frac));
       setSvgTrailProgress(trailH2Ref.current, 0);
       setSvgTrailProgress(trailRecordRef.current, 0);
+      setSvgTrailProgress(trailRecordDropRef.current, 0);
       setSvgTrailProgress(trailH3Ref.current, 0);
       setSvgTrailProgress(trailTrackRef.current, 0);
 
@@ -749,6 +760,7 @@ export default function LandingView({
       const h2Frac = p > 0.82 ? (p - 0.82) / 0.18 : 0;
       setSvgTrailProgress(trailH2Ref.current, easeInOutCubic(h2Frac));
       setSvgTrailProgress(trailRecordRef.current, 0);
+      setSvgTrailProgress(trailRecordDropRef.current, 0);
       setSvgTrailProgress(trailH3Ref.current, 0);
       setSvgTrailProgress(trailTrackRef.current, 0);
 
@@ -761,15 +773,31 @@ export default function LandingView({
       setSvgTrailProgress(trailDonateRef.current, 1);
       setSvgTrailProgress(trailH1Ref.current, 1);
       setSvgTrailProgress(trailH2Ref.current, 1);
-      // SHA-256 beacon ONLY departs Record AFTER Record's process bar hits 100% (p >= 0.58)
-      const recFrac = p > 0.58 ? Math.min(1, (p - 0.58) / 0.24) : 0;
+      // 0.00..0.36: SHA-256 glides to port (51,268) right above the open cube
+      const recFrac = Math.min(1, p / 0.36);
       setSvgTrailProgress(trailRecordRef.current, easeInOutCubic(recFrac));
+      // 0.36..0.56: Glowing circle dives vertically INSIDE the open 3D cube cavity (51,268 -> 49,322)
+      const dropFrac = p > 0.36 && p < 0.56 ? (p - 0.36) / 0.20 : 0;
+      setSvgTrailProgress(trailRecordDropRef.current, p > 0.36 && p < 0.60 ? easeInOutCubic(Math.min(1, (p - 0.36) / 0.18)) : 0);
+      if (trailRecordDropRef.current && p >= 0.54 && p < 0.66) {
+        trailRecordDropRef.current.style.opacity = `${Math.max(0, 1 - (p - 0.54) / 0.12).toFixed(3)}`;
+      }
+      // 0.82..1.00: After lid slams shut & bar hits 100%, 0x8f32 ✓ departs to Track
       const h3Frac = p > 0.82 ? (p - 0.82) / 0.18 : 0;
       setSvgTrailProgress(trailH3Ref.current, easeInOutCubic(h3Frac));
       setSvgTrailProgress(trailTrackRef.current, 0);
 
-      if (p >= 0.58 && p < 0.82) {
+      if (p <= 0.36) {
         positionPacketOnPath(pathRecordRef.current, recFrac, 'SHA-256');
+      } else if (p < 0.56) {
+        const orbScale = dropFrac < 0.72 ? 1 - dropFrac * 0.18 : Math.max(0.42, 0.87 - ((dropFrac - 0.72) / 0.28) * 0.45);
+        const orbOpacity = dropFrac < 0.78 ? 1 : Math.max(0, 1 - (dropFrac - 0.78) / 0.22);
+        const pillOpacity = Math.max(0, 1 - dropFrac * 3.2);
+        positionPacketOnPath(pathRecordDropRef.current, dropFrac, 'SHA-256', {
+          scale: orbScale,
+          opacity: orbOpacity,
+          pillOpacity
+        });
       } else if (p >= 0.82) {
         positionPacketOnPath(pathH3Ref.current, h3Frac, '0x8f32 ✓');
       } else {
@@ -780,6 +808,7 @@ export default function LandingView({
       setSvgTrailProgress(trailH1Ref.current, 1);
       setSvgTrailProgress(trailH2Ref.current, 1);
       setSvgTrailProgress(trailRecordRef.current, 1);
+      setSvgTrailProgress(trailRecordDropRef.current, 0);
       setSvgTrailProgress(trailH3Ref.current, 1);
       // Return beacon ONLY leaves Track AFTER Track's process bar hits 100% (p >= 0.62)
       const trackFrac = p > 0.62 ? Math.min(1, (p - 0.62) / 0.28) : 0;
@@ -930,7 +959,7 @@ export default function LandingView({
       } else if (stageIdx === 1) {
         micro = p < 0.30 ? 0 : p < 0.60 ? 1 : p < 0.82 ? 2 : 3;
       } else if (stageIdx === 2) {
-        micro = p < 0.24 ? 0 : p < 0.44 ? 1 : p < 0.58 ? 2 : 3;
+        micro = p < 0.36 ? 0 : p < 0.56 ? 1 : p < 0.82 ? 2 : 3;
       } else {
         micro = p < 0.22 ? 0 : p < 0.44 ? 1 : p < 0.62 ? 2 : 3;
       }
@@ -1742,6 +1771,20 @@ export default function LandingView({
                       </filter>
                     </defs>
 
+                    {/* Helper path + intake laser beam dropping vertically from port (51,268) right INSIDE the open 3D cube (49,322) */}
+                    <path
+                      ref={pathRecordDropRef}
+                      d="M 51 268 C 51 286 49 302 49 322"
+                      fill="none"
+                      stroke="none"
+                    />
+                    <path
+                      ref={trailRecordDropRef}
+                      d="M 51 268 C 51 286 49 302 49 322"
+                      className="bdr-wire-sim-drop-beam"
+                      style={{ opacity: 0 }}
+                    />
+
                     {/* Arrival Impact Shockwave Rings on Every Major Handoff Port */}
                     {isSimVisualActive && activeFlowStep === 'donate' && simMicroPhase >= 1 && (
                       <circle key={`shock-don-${simRunId}`} cx="0" cy="197" r="3.2" className="bdr-sim-shockwave-ring soft" />
@@ -1752,8 +1795,11 @@ export default function LandingView({
                     {isSimVisualActive && activeFlowStep === 'record' && (
                       <circle key={`shock-rec-in-${simRunId}`} cx="252" cy="197" r="3.2" className="bdr-sim-shockwave-ring soft" />
                     )}
-                    {isSimVisualActive && activeFlowStep === 'record' && simMicroPhase >= 3 && (
-                      <circle key={`shock-rec-${simRunId}`} cx="51" cy="268" r="3.5" className="bdr-sim-shockwave-ring" />
+                    {isSimVisualActive && activeFlowStep === 'record' && simMicroPhase >= 1 && (
+                      <circle key={`shock-rec-${simRunId}`} cx="51" cy="268" r="3.2" className="bdr-sim-shockwave-ring soft" />
+                    )}
+                    {isSimVisualActive && activeFlowStep === 'record' && simMicroPhase >= 2 && (
+                      <circle key={`shock-rec-seal-${simRunId}`} cx="49" cy="322" r="4" className="bdr-sim-shockwave-ring" />
                     )}
                     {isSimVisualActive && activeFlowStep === 'track' && (
                       <circle key={`shock-trk-in-${simRunId}`} cx="378" cy="197" r="3.2" className="bdr-sim-shockwave-ring soft" />
@@ -2291,13 +2337,25 @@ export default function LandingView({
                               <circle cx="33" cy="60" r="2.2" className="bdr-cube-pkt p3" />
                             </>
                           )}
-                          {/* Outward Seal Shockwave Ring (Fires when Block Locks in Phase 2+) */}
+                          {/* Outward Seal Shockwave Ring (Fires when Lid Slams Shut in Phase 2+) */}
                           <circle cx="33" cy="33" r="6" className="bdr-cube-seal-ring" />
-                          {/* Assembling -> Snapping 3D Isometric Block Faces */}
+                          {/* 3D Isometric Vault Box: Lid Opens First -> Moving Circle Drops Inside -> Lid Slams Shut */}
                           <g className="bdr-cube-body">
-                            <polygon points="33,12 52,22.5 33,33 14,22.5" className="bdr-cube-face-top bdr-face-top-anim" strokeWidth="1.35" strokeLinejoin="round" />
+                            {/* Hollow Interior Cavity Back Walls & Inviting Glow (visible while lid is open) */}
+                            <polygon points="33,12 52,22.5 33,33 14,22.5" className="bdr-cube-inner-cavity" />
+                            <line x1="33" y1="12" x2="33" y2="33" className="bdr-cube-inner-seam" />
+                            <ellipse cx="33" cy="24.5" rx="10.5" ry="4.8" className="bdr-cube-open-glow" />
+                            {/* Captured Glowing Orb trapped inside the open box right before lid slams shut */}
+                            <g className="bdr-cube-captured-orb">
+                              <circle cx="33" cy="26.5" r="7" className="bdr-cube-orb-halo" />
+                              <circle cx="33" cy="26.5" r="3.8" className="bdr-cube-orb-core" />
+                              <circle cx="33" cy="26.5" r="1.5" className="bdr-cube-orb-spec" />
+                            </g>
+                            {/* Front Outer Walls (stay in front so the orb drops cleanly inside the chamber) */}
                             <polygon points="14,22.5 33,33 33,53 14,42.5" className="bdr-cube-face-left bdr-face-left-anim" strokeWidth="1.35" strokeLinejoin="round" />
                             <polygon points="33,33 52,22.5 52,42.5 33,53" className="bdr-cube-face-right bdr-face-right-anim" strokeWidth="1.35" strokeLinejoin="round" />
+                            {/* Top Lid Face: Lifts Wide Open in Phase 0-1 -> Slams Tightly Shut Over Orb in Phase 2+ */}
+                            <polygon points="33,12 52,22.5 33,33 14,22.5" className="bdr-cube-face-top bdr-face-top-anim" strokeWidth="1.35" strokeLinejoin="round" />
                             <circle cx="33" cy="33" r="2.6" className="bdr-cube-center-node" />
                           </g>
                         </svg>
