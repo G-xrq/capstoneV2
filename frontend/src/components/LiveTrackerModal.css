@@ -927,6 +927,15 @@
   min-width: 0;
 }
 
+.ltm-avatar.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.ltm-avatar.is-clickable:hover {
+  border-color: var(--accent-primary, #10b981);
+}
+
 .ltm-donor-name {
   font-size: 0.84rem;
   font-weight: 600;
@@ -934,6 +943,23 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+button.ltm-donor-name.is-clickable {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.14s ease;
+}
+
+button.ltm-donor-name.is-clickable:hover {
+  color: var(--accent-primary, #10b981);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .ltm-root[data-theme="light"] .ltm-donor-name {

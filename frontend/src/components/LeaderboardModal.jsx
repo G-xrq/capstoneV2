@@ -583,47 +583,94 @@ export default function LeaderboardModal({
                     <div className={`lbv-cell-rank${rankClass}`}>{rankStr}</div>
 
                     {/* Col 2: Identity */}
-                    <div className="lbv-cell-entity">
-                      <div className="lbv-avatar">
-                        {item.isAnonymous ? (
-                          <span className="material-symbols-outlined">visibility_off</span>
-                        ) : item.avatarUrl ? (
-                          <img src={item.avatarUrl} alt={item.displayName || item.orgName} />
-                        ) : (
-                          <span>{(item.displayName || item.orgName || '?').substring(0, 2).toUpperCase()}</span>
-                        )}
-                      </div>
+                    {(() => {
+                      const canOpenDonor = activeTab === 'donors' && !item.isAnonymous && Boolean(item.donorId);
+                      const canOpenNgo = activeTab !== 'donors' && typeof onOpenNgoProfile === 'function';
+                      const isEntityClickable = canOpenDonor || canOpenNgo;
+                      const avatarRaw = item.avatarUrl || '';
+                      const isAvatarImg = Boolean(
+                        avatarRaw && (avatarRaw.startsWith('data:') || avatarRaw.startsWith('http') || avatarRaw.startsWith('/'))
+                      );
+                      const isAvatarIcon = Boolean(!isAvatarImg && avatarRaw && avatarRaw.length < 30);
 
-                      <div className="lbv-entity-meta">
-                        <div className="lbv-name-row">
-                          <span className="lbv-name" title={item.displayName || item.orgName}>
-                            {item.displayName || item.orgName}
-                          </span>
-                          {!item.isAnonymous && (
-                            <span className="material-symbols-outlined lbv-verified-ico" title="Verified">
-                              verified
-                            </span>
-                          )}
-                          {isCurrent && <span className="lbv-you-pill">You</span>}
-                        </div>
+                      const handleOpenEntity = () => {
+                        if (canOpenDonor) {
+                          window.dispatchEvent(new CustomEvent('bbdrts_open_donor_profile', {
+                            detail: {
+                              donorId: item.donorId,
+                              donorName: item.displayName || 'Verified Donor',
+                              avatarUrl: avatarRaw
+                            }
+                          }));
+                        } else if (canOpenNgo) {
+                          onOpenNgoProfile(item.orgId || 2);
+                        }
+                      };
 
-                        <div className="lbv-sub">
-                          {activeTab === 'donors' ? (
-                            <span>{item.isAnonymous ? 'Private Donor · Philippines' : 'Verified Donor · Philippines'}</span>
-                          ) : (
-                            <span>
-                              {item.secRegNo ? `SEC ${item.secRegNo}` : 'SEC Accredited'} · {item.location || 'Philippines'}
-                            </span>
-                          )}
-                        </div>
-
-                        {activeTab === 'donors' && item.dedication && (
-                          <div className="lbv-dedication" title={item.dedication}>
-                            “{item.dedication}”
+                      return (
+                        <div
+                          className={`lbv-cell-entity${isEntityClickable ? ' is-clickable' : ''}`}
+                          onClick={isEntityClickable ? handleOpenEntity : undefined}
+                          role={isEntityClickable ? 'button' : undefined}
+                          tabIndex={isEntityClickable ? 0 : undefined}
+                          onKeyDown={isEntityClickable ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleOpenEntity();
+                            }
+                          } : undefined}
+                          title={
+                            canOpenDonor
+                              ? `View ${item.displayName || 'Donor'}'s public profile`
+                              : canOpenNgo
+                                ? `View ${item.orgName || 'Organization'}'s profile`
+                                : undefined
+                          }
+                        >
+                          <div className="lbv-avatar">
+                            {item.isAnonymous ? (
+                              <span className="material-symbols-outlined">visibility_off</span>
+                            ) : isAvatarImg ? (
+                              <img src={avatarRaw} alt={item.displayName || item.orgName} />
+                            ) : isAvatarIcon ? (
+                              <span className="material-symbols-outlined">{avatarRaw}</span>
+                            ) : (
+                              <span>{(item.displayName || item.orgName || '?').substring(0, 2).toUpperCase()}</span>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    </div>
+
+                          <div className="lbv-entity-meta">
+                            <div className="lbv-name-row">
+                              <span className="lbv-name" title={item.displayName || item.orgName}>
+                                {item.displayName || item.orgName}
+                              </span>
+                              {!item.isAnonymous && (
+                                <span className="material-symbols-outlined lbv-verified-ico" title="Verified">
+                                  verified
+                                </span>
+                              )}
+                              {isCurrent && <span className="lbv-you-pill">You</span>}
+                            </div>
+
+                            <div className="lbv-sub">
+                              {activeTab === 'donors' ? (
+                                <span>{item.isAnonymous ? 'Private Donor · Philippines' : 'Verified Donor · Philippines'}</span>
+                              ) : (
+                                <span>
+                                  {item.secRegNo ? `SEC ${item.secRegNo}` : 'SEC Accredited'} · {item.location || 'Philippines'}
+                                </span>
+                              )}
+                            </div>
+
+                            {activeTab === 'donors' && item.dedication && (
+                              <div className="lbv-dedication" title={item.dedication}>
+                                “{item.dedication}”
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* Col 3: Giving Circle / Accreditation */}
                     <div className="lbv-cell-circle">

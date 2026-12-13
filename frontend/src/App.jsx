@@ -14,6 +14,7 @@ import SettingsPanel from './components/SettingsPanel';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import NgoProfileModal from './components/NgoProfileModal';
+import DonorProfileModal from './components/DonorProfileModal';
 import AccreditedNgosModal from './components/AccreditedNgosModal';
 import DisbursementProofModal from './components/DisbursementProofModal';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -1470,6 +1471,23 @@ export default function App() {
   const roleMeta = ROLE_META[uiRole];
 
   const [selectedNgoForProfile, setSelectedNgoForProfile] = useState(null);
+  const [selectedDonorForProfile, setSelectedDonorForProfile] = useState(null);
+
+  useEffect(() => {
+    const onOpenDonorProfile = (e) => {
+      const detail = e?.detail;
+      const donorId = typeof detail === 'object' ? detail?.donorId : detail;
+      if (!donorId) return;
+      setSelectedDonorForProfile({
+        donorId,
+        initialHint: typeof detail === 'object'
+          ? { donorName: detail.donorName || '', avatarUrl: detail.avatarUrl || '' }
+          : null
+      });
+    };
+    window.addEventListener('bbdrts_open_donor_profile', onOpenDonorProfile);
+    return () => window.removeEventListener('bbdrts_open_donor_profile', onOpenDonorProfile);
+  }, []);
   const [activeTabInfo, setActiveTabInfo] = useState({
     tab: 'dashboard',
     section: 'Dashboard Overview',
@@ -1842,6 +1860,20 @@ export default function App() {
           onOpenDirectory={() => {
             setSelectedNgoForProfile(null);
             setShowAccreditedNgosModal(true);
+          }}
+          theme={theme}
+        />
+      )}
+
+      {/* ── Public Verified Donor Profile Modal ── */}
+      {selectedDonorForProfile?.donorId && (
+        <DonorProfileModal
+          donorId={selectedDonorForProfile.donorId}
+          initialHint={selectedDonorForProfile.initialHint}
+          onClose={() => setSelectedDonorForProfile(null)}
+          onOpenNgoProfile={(id) => {
+            setSelectedDonorForProfile(null);
+            if (id) setSelectedNgoForProfile(id);
           }}
           theme={theme}
         />

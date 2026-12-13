@@ -652,19 +652,50 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
                       const isGuest = Boolean(item.isGuest);
                       const donorTitle = isAnon ? "Anonymous Donor" : (item.donorName || (isGuest ? "Guest Donor" : "Donor"));
                       const hasRealTx = item.txHash && item.txHash.startsWith("0x") && item.txHash.length === 66;
+                      const canOpenDonor = !isAnon && !isGuest && Boolean(item.donorId);
+                      const avatarRaw = item.avatarUrl || "";
+                      const isAvatarImg = Boolean(
+                        avatarRaw && (avatarRaw.startsWith("data:") || avatarRaw.startsWith("http") || avatarRaw.startsWith("/"))
+                      );
+                      const isAvatarIcon = Boolean(!isAvatarImg && avatarRaw && avatarRaw !== "shield" && avatarRaw.length < 30);
+                      const handleOpenDonor = (e) => {
+                        if (!canOpenDonor) return;
+                        e.stopPropagation();
+                        window.dispatchEvent(new CustomEvent("bbdrts_open_donor_profile", {
+                          detail: {
+                            donorId: item.donorId,
+                            donorName: donorTitle,
+                            avatarUrl: avatarRaw
+                          }
+                        }));
+                      };
 
                       return (
                         <div
                           key={item.id || item.txHash || idx}
                           className={`ltm-row${isNew ? " is-new" : ""}`}
                         >
-                          <div className="ltm-avatar">
+                          <div
+                            className={`ltm-avatar${canOpenDonor ? " is-clickable" : ""}`}
+                            onClick={canOpenDonor ? handleOpenDonor : undefined}
+                            role={canOpenDonor ? "button" : undefined}
+                            tabIndex={canOpenDonor ? 0 : undefined}
+                            onKeyDown={canOpenDonor ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                handleOpenDonor(e);
+                              }
+                            } : undefined}
+                            title={canOpenDonor ? `View ${donorTitle}'s public profile` : undefined}
+                          >
                             {isAnon ? (
                               <span className="material-symbols-outlined" title="Anonymous">visibility_off</span>
                             ) : isGuest ? (
                               <span className="material-symbols-outlined" title="Guest">person</span>
-                            ) : item.avatarUrl && item.avatarUrl !== "shield" ? (
-                              <img src={item.avatarUrl} alt="" className="ltm-avatar-img" />
+                            ) : isAvatarImg ? (
+                              <img src={avatarRaw} alt="" className="ltm-avatar-img" />
+                            ) : isAvatarIcon ? (
+                              <span className="material-symbols-outlined">{avatarRaw}</span>
                             ) : (
                               <span>{donorTitle.charAt(0).toUpperCase()}</span>
                             )}
@@ -673,7 +704,18 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
                           <div className="ltm-row-main">
                             <div className="ltm-row-top">
                               <div className="ltm-donor-wrap">
-                                <span className="ltm-donor-name" title={donorTitle}>{donorTitle}</span>
+                                {canOpenDonor ? (
+                                  <button
+                                    type="button"
+                                    className="ltm-donor-name is-clickable"
+                                    title={`View ${donorTitle}'s public profile`}
+                                    onClick={handleOpenDonor}
+                                  >
+                                    {donorTitle}
+                                  </button>
+                                ) : (
+                                  <span className="ltm-donor-name" title={donorTitle}>{donorTitle}</span>
+                                )}
                                 {!isGuest && !isAnon && (
                                   <span className="material-symbols-outlined ltm-verified-check" title="Verified Donor">
                                     verified

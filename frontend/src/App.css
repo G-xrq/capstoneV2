@@ -4337,6 +4337,24 @@
   min-width: 0;
 }
 
+.ledger-cell-contributor.is-clickable {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  transition: background 0.14s ease;
+}
+
+.ledger-cell-contributor.is-clickable:hover .ledger-contributor-name {
+  color: var(--accent-primary, #10b981);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ledger-cell-contributor.is-clickable:hover .ledger-avatar-dot {
+  border-color: var(--accent-primary, #10b981);
+}
+
 .ledger-avatar-dot {
   width: 30px;
   height: 30px;

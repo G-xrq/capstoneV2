@@ -697,6 +697,21 @@
   min-width: 0;
 }
 
+.lbv-cell-entity.is-clickable {
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.lbv-cell-entity.is-clickable:hover .lbv-name {
+  color: var(--accent-primary, #10b981);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lbv-cell-entity.is-clickable:hover .lbv-avatar {
+  border-color: var(--accent-primary, #10b981);
+}
+
 .lbv-avatar {
   width: 34px;
   height: 34px;

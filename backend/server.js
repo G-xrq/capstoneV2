@@ -10161,7 +10161,9 @@ app.get('/api/donations/live', async (req, res) => {
              dt.Created_At as createdAt,
              dt.Donor_ID as donorId,
              d.Avatar_Url as avatarUrl,
-             d.Username as username
+             d.Username as username,
+             COALESCE(d.Is_Anonymous, 0) as donorIsAnonymous,
+             d.Preferences_Json as preferencesJson
       FROM DONATION_TRANSACTION dt
       LEFT JOIN DONOR d ON dt.Donor_ID = d.Donor_ID
       LEFT JOIN CAMPAIGN c ON dt.Campaign_ID = c.Campaign_ID
@@ -10275,7 +10277,14 @@ app.get('/api/donations/live', async (req, res) => {
 
     const formatted = rows.map(r => {
       const rawEth = parseFloat(r.amountEth || 0);
-      const isAnonymous = Boolean(r.isAnonymous);
+      let prefsAnon = false;
+      if (r.preferencesJson) {
+        try {
+          const p = typeof r.preferencesJson === 'string' ? JSON.parse(r.preferencesJson) : r.preferencesJson;
+          if (p && (p.is_anonymous === true || p.anonymous === true)) prefsAnon = true;
+        } catch (_) {}
+      }
+      const isAnonymous = Boolean(r.isAnonymous) || Boolean(r.donorIsAnonymous) || prefsAnon;
       const isGuest = !r.donorId && (!r.wallet || r.wallet === '' || r.wallet === '0x0000000000000000000000000000000000000000');
       const hash = (r.txHash || '').toUpperCase();
       const pm = (r.paymentMethod || '').toUpperCase();
@@ -10317,7 +10326,7 @@ app.get('/api/donations/live', async (req, res) => {
         donorName: donorDisplayName,
         isGuest,
         isAnonymous,
-        donorId: r.donorId || null,
+        donorId: isAnonymous ? null : (r.donorId || null),
         avatarUrl: isAnonymous ? '' : (r.avatarUrl || ''),
         wallet: isAnonymous ? '' : (r.wallet || ''),
         cumulativeEthAtTime: cumEth,
@@ -10362,6 +10371,7 @@ app.get('/api/campaigns/:id/donations', async (req, res) => {
              d.Username as username,
              d.Location as location,
              d.Bio as bio,
+             COALESCE(d.Is_Anonymous, 0) as donorIsAnonymous,
              d.Preferences_Json as preferencesJson
       FROM DONATION_TRANSACTION dt
       LEFT JOIN DONOR d ON dt.Donor_ID = d.Donor_ID
@@ -10417,20 +10427,26 @@ app.get('/api/campaigns/:id/donations', async (req, res) => {
             || parseFloat(r.Amount || 0));
 
       let hideBadge = false;
+      let prefsAnon = false;
       if (r.preferencesJson) {
         try {
           const p = typeof r.preferencesJson === 'string' ? JSON.parse(r.preferencesJson) : r.preferencesJson;
           if (p && (p.hide_badge === true || p.hideBadge === true || p.show_badge === false || p.showBadge === false)) {
             hideBadge = true;
           }
+          if (p && (p.is_anonymous === true || p.anonymous === true)) {
+            prefsAnon = true;
+          }
         } catch (_) {}
       }
 
-      const isAnon = Boolean(r.Is_Anonymous);
+      const isAnon = Boolean(r.Is_Anonymous) || Boolean(r.donorIsAnonymous) || prefsAnon;
 
-      const { preferencesJson: _omitPrefs, ...publicRow } = r;
+      const { preferencesJson: _omitPrefs, donorIsAnonymous: _omitDonorAnon, ...publicRow } = r;
       return {
         ...publicRow,
+        Is_Anonymous: isAnon ? 1 : 0,
+        donorName: isAnon ? 'Anonymous Donor' : publicRow.donorName,
         donorId: isAnon ? null : r.donorId,
         wallet: isAnon ? '' : (r.wallet || ''),
         isGuest,
@@ -10525,6 +10541,305 @@ app.get('/api/donors/:identifier/transactions', async (req, res) => {
   } catch (err) {
     console.error('Error in /api/donors/:identifier/transactions:', err);
     res.status(500).json({ error: 'Failed to fetch donor transactions: ' + err.message });
+  }
+});
+
+// ── GET /api/donors/:identifier/public-profile ─────────────────────────
+// Returns a privacy-safe public profile for a registered donor:
+// - Strictly respects Anonymous Donor Mode (DONOR.Is_Anonymous / Preferences_Json.is_anonymous)
+// - Excludes private PII (email, phone, 2FA, sessions, full wallet address)
+// - Excludes per-transaction anonymous donations (dt.Is_Anonymous = 1)
+// - Honors badge visibility preference (hide_badge / show_badge === false)
+app.get('/api/donors/:identifier/public-profile', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  try {
+    const rawIdentifier = String(req.params.identifier || '').trim();
+    if (!rawIdentifier) {
+      return res.status(400).json({ error: 'Donor identifier is required.' });
+    }
+
+    // Optional viewer identification (to let a donor recognize when viewing their own profile)
+    let viewerDonorId = null;
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+    if (token && token !== 'null') {
+      try {
+        const decoded = jwt.verify(token, secretKey);
+        if (decoded && String(decoded.role || '').toLowerCase() === 'donor' && decoded.id) {
+          viewerDonorId = Number(decoded.id);
+        }
+      } catch (_) {}
+    }
+
+    let lookupDonorId = null;
+    let lookupWallet = null;
+    if (rawIdentifier.startsWith('id_')) {
+      const parsed = parseInt(rawIdentifier.replace(/^id_/, ''), 10);
+      if (Number.isFinite(parsed) && parsed > 0) lookupDonorId = parsed;
+    } else if (/^\d+$/.test(rawIdentifier)) {
+      const parsed = parseInt(rawIdentifier, 10);
+      if (Number.isFinite(parsed) && parsed > 0) lookupDonorId = parsed;
+    } else if (rawIdentifier.startsWith('0x') && rawIdentifier.length >= 20) {
+      lookupWallet = rawIdentifier.toLowerCase();
+    }
+
+    if (!lookupDonorId && !lookupWallet) {
+      return res.status(404).json({ error: 'Donor profile not found.' });
+    }
+
+    const donorQuery = lookupDonorId
+      ? `SELECT Donor_ID, Display_Name, Legal_Name, Name, Username, Avatar_Url, Bio, Location,
+                Preferences_Json, COALESCE(Is_Anonymous, 0) as Is_Anonymous,
+                Created_At, Wallet_Address, COALESCE(Is_Deleted, 0) as Is_Deleted
+         FROM DONOR WHERE Donor_ID = ? LIMIT 1`
+      : `SELECT Donor_ID, Display_Name, Legal_Name, Name, Username, Avatar_Url, Bio, Location,
+                Preferences_Json, COALESCE(Is_Anonymous, 0) as Is_Anonymous,
+                Created_At, Wallet_Address, COALESCE(Is_Deleted, 0) as Is_Deleted
+         FROM DONOR WHERE LOWER(Wallet_Address) = ? LIMIT 1`;
+
+    const [donorRows] = await db.query(donorQuery, [lookupDonorId || lookupWallet]);
+    const donor = donorRows && donorRows[0];
+
+    if (!donor || Number(donor.Is_Deleted) === 1) {
+      return res.status(404).json({ error: 'Donor profile not found.' });
+    }
+
+    let prefs = {};
+    if (donor.Preferences_Json) {
+      try {
+        const parsed = typeof donor.Preferences_Json === 'string'
+          ? JSON.parse(donor.Preferences_Json)
+          : donor.Preferences_Json;
+        if (parsed && typeof parsed === 'object') prefs = parsed;
+      } catch (_) {}
+    }
+
+    const isSelf = viewerDonorId !== null && Number(viewerDonorId) === Number(donor.Donor_ID);
+    const isAccountAnonymous =
+      Boolean(donor.Is_Anonymous) ||
+      prefs.is_anonymous === true ||
+      prefs.anonymous === true;
+
+    // Strict privacy protection: never leak PII, links, or donation history when Anonymous Mode is enabled
+    if (isAccountAnonymous) {
+      return res.json({
+        donorId: donor.Donor_ID,
+        isAnonymous: true,
+        privateProfile: true,
+        isSelf,
+        displayName: 'Anonymous Donor'
+      });
+    }
+
+    const hideBadge = Boolean(
+      prefs.hide_badge === true ||
+      prefs.hideBadge === true ||
+      prefs.show_badge === false ||
+      prefs.showBadge === false
+    );
+
+    // Format safe public display name (never expose raw email address)
+    const rawName = (donor.Display_Name || donor.Legal_Name || donor.Name || '').trim();
+    let displayName = 'Verified Donor';
+    if (rawName && !rawName.includes('@')) {
+      displayName = rawName;
+    } else if (donor.Username) {
+      const handle = String(donor.Username).split('@')[0];
+      displayName = handle.toLowerCase() === 'gestermacaldo'
+        ? 'Gester Macaldo'
+        : handle.replace(/[\._\d]/g, ' ').trim().split(' ').filter(Boolean)
+            .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Verified Donor';
+    }
+
+    // Sanitize public social links (allow only http/https or safe @handle normalization)
+    const sanitizeSocialUrl = (rawUrl, platform) => {
+      const val = String(rawUrl || '').trim();
+      if (!val || val.length > 300) return null;
+      const lower = val.toLowerCase();
+      if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+        return null;
+      }
+      if (/^https?:\/\//i.test(val)) return val;
+      if (val.startsWith('@')) {
+        const cleanHandle = val.slice(1).replace(/[^a-zA-Z0-9._-]/g, '');
+        if (!cleanHandle) return null;
+        if (platform === 'x') return `https://x.com/${cleanHandle}`;
+        if (platform === 'instagram') return `https://instagram.com/${cleanHandle}`;
+        if (platform === 'tiktok') return `https://tiktok.com/@${cleanHandle}`;
+        if (platform === 'youtube') return `https://youtube.com/@${cleanHandle}`;
+        if (platform === 'github') return `https://github.com/${cleanHandle}`;
+        return null;
+      }
+      if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(val)) {
+        return `https://${val}`;
+      }
+      return null;
+    };
+
+    const rawSocials = [];
+    if (Array.isArray(prefs.socialLinks)) {
+      prefs.socialLinks.slice(0, 6).forEach((item) => {
+        if (item && typeof item.url === 'string' && item.url.trim()) {
+          rawSocials.push({ platform: String(item.platform || 'other').toLowerCase(), url: item.url.trim() });
+        }
+      });
+    } else {
+      if (prefs.website && String(prefs.website).trim()) {
+        rawSocials.push({ platform: 'website', url: String(prefs.website).trim() });
+      }
+      if (prefs.socialLink && String(prefs.socialLink).trim() && prefs.socialLink !== prefs.website) {
+        rawSocials.push({ platform: 'other', url: String(prefs.socialLink).trim() });
+      }
+    }
+
+    const socialLinks = rawSocials
+      .map((item) => {
+        const safeHref = sanitizeSocialUrl(item.url, item.platform);
+        if (!safeHref) return null;
+        return {
+          platform: item.platform || 'other',
+          url: safeHref,
+          display: item.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+        };
+      })
+      .filter(Boolean);
+
+    // Fetch public (non-anonymous) verified PHP-rail donations for this donor
+    const whereClauses = ['dt.Donor_ID = ?'];
+    const txParams = [donor.Donor_ID];
+    const cleanWallet = (donor.Wallet_Address || '').toLowerCase().trim();
+    if (cleanWallet && cleanWallet !== '0x0000000000000000000000000000000000000000') {
+      whereClauses.push('LOWER(dt.Wallet_Address) = ?');
+      txParams.push(cleanWallet);
+    }
+
+    const [txRows] = await db.query(`
+      SELECT
+        dt.Transaction_ID as id,
+        dt.Tx_Hash as txHash,
+        dt.Amount as amountEth,
+        COALESCE(dt.Payment_Method, 'Card') as paymentMethod,
+        dt.Campaign_ID as campaignId,
+        dt.Created_At as createdAt,
+        COALESCE(c.Campaign_Title, 'Disaster Relief Campaign') as campaignTitle,
+        c.Category as category,
+        c.Location_Region as locationRegion,
+        c.Image_Url as imageUrl,
+        c.Is_Active as isActive,
+        c.Target_Amount as targetAmount,
+        c.Current_Amount as currentAmount,
+        COALESCE(dt.Org_ID, c.Org_ID) as orgId,
+        COALESCE(o.Org_Name, 'Verified Relief Organization') as orgName,
+        o.Avatar_Url as orgAvatarUrl
+      FROM DONATION_TRANSACTION dt
+      LEFT JOIN CAMPAIGN c ON dt.Campaign_ID = c.Campaign_ID
+      LEFT JOIN ORGANIZATION o ON COALESCE(dt.Org_ID, c.Org_ID) = o.Org_ID
+      WHERE (${whereClauses.join(' OR ')})
+        AND COALESCE(dt.Is_Anonymous, 0) = 0
+        AND ${PHP_RAIL_SQL('dt')}
+      ORDER BY dt.Transaction_ID DESC
+      LIMIT 120
+    `, txParams);
+
+    const byRail = { GCASH: 0, MAYA: 0, CARD: 0 };
+    const campaignMap = new Map();
+    let totalEth = 0;
+
+    const donations = (txRows || []).map((tx) => {
+      const amtEth = parseFloat(tx.amountEth) || 0;
+      const amtPhp = Math.round(amtEth * 170000);
+      totalEth += amtEth;
+
+      const pm = String(tx.paymentMethod || '').toUpperCase();
+      const hashUpper = String(tx.txHash || '').toUpperCase();
+      let rail = 'CARD';
+      if (pm.includes('GCASH') || hashUpper.startsWith('FIAT-GCAS') || hashUpper.includes('GCASH')) {
+        rail = 'GCASH';
+        byRail.GCASH++;
+      } else if (pm.includes('MAYA') || hashUpper.startsWith('FIAT-MAYA') || hashUpper.includes('MAYA')) {
+        rail = 'MAYA';
+        byRail.MAYA++;
+      } else {
+        rail = 'CARD';
+        byRail.CARD++;
+      }
+
+      if (tx.campaignId) {
+        const key = String(tx.campaignId);
+        const existing = campaignMap.get(key);
+        if (existing) {
+          existing.totalContributedPhp += amtPhp;
+          existing.totalContributedEth += amtEth;
+          existing.donationCount += 1;
+        } else {
+          campaignMap.set(key, {
+            id: tx.campaignId,
+            title: tx.campaignTitle,
+            category: tx.category || 'Disaster Relief',
+            locationRegion: tx.locationRegion || 'Philippines',
+            imageUrl: tx.imageUrl || '',
+            isActive: tx.isActive !== 0 && tx.isActive !== false,
+            targetAmountPhp: Math.round((parseFloat(tx.targetAmount) || 0) * 170000),
+            currentAmountPhp: Math.round((parseFloat(tx.currentAmount) || 0) * 170000),
+            orgId: tx.orgId || null,
+            orgName: tx.orgName || 'Verified Relief Organization',
+            orgAvatarUrl: tx.orgAvatarUrl || '',
+            totalContributedPhp: amtPhp,
+            totalContributedEth: amtEth,
+            donationCount: 1,
+            lastDonatedAt: tx.createdAt
+          });
+        }
+      }
+
+      return {
+        id: tx.id,
+        txHash: tx.txHash,
+        amountEth: amtEth,
+        amountPhp: amtPhp,
+        paymentMethod: tx.paymentMethod,
+        rail,
+        campaignId: tx.campaignId,
+        campaignTitle: tx.campaignTitle,
+        orgId: tx.orgId || null,
+        orgName: tx.orgName || 'Verified Relief Organization',
+        createdAt: tx.createdAt
+      };
+    });
+
+    const supportedCampaigns = Array.from(campaignMap.values()).sort(
+      (a, b) => b.totalContributedPhp - a.totalContributedPhp
+    );
+
+    const totalPhp = Math.round(totalEth * 170000);
+    const firstDonationAt = donations.length > 0 ? donations[donations.length - 1].createdAt : null;
+    const memberSince = donor.Created_At || firstDonationAt || null;
+
+    res.json({
+      donorId: donor.Donor_ID,
+      isAnonymous: false,
+      privateProfile: false,
+      isSelf,
+      displayName,
+      avatarUrl: donor.Avatar_Url || '',
+      bio: (donor.Bio || '').trim(),
+      location: (donor.Location || '').trim(),
+      memberSince,
+      hideBadge,
+      socialLinks,
+      stats: {
+        totalEth,
+        totalPhp,
+        donationCount: donations.length,
+        campaignsSupported: supportedCampaigns.length,
+        byRail
+      },
+      supportedCampaigns,
+      donations
+    });
+  } catch (err) {
+    console.error('Error in /api/donors/:identifier/public-profile:', err);
+    res.status(500).json({ error: 'Failed to load public donor profile.' });
   }
 });
 

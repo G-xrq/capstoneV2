@@ -5000,49 +5000,78 @@ export default function CampaignCard(props) {
 
                               {/* 2. Contributor */}
                               <td>
-                                <div className="ledger-cell-contributor">
-                                  <div
-                                    className={`ledger-avatar-dot ${isAnon ? 'dot-anon' : isGuest ? 'dot-guest' : 'dot-named'}`}
-                                  >
-                                    {isAnon ? (
-                                      <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                                        visibility_off
-                                      </span>
-                                    ) : isGuest ? (
-                                      <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                                        person_outline
-                                      </span>
-                                    ) : rec.avatarUrl && (rec.avatarUrl.startsWith('data:') || rec.avatarUrl.startsWith('http')) ? (
-                                      <img src={rec.avatarUrl} alt={donorDisplayName} className="ledger-avatar-photo" />
-                                    ) : rec.avatarUrl && rec.avatarUrl.length < 30 ? (
-                                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
-                                        {rec.avatarUrl}
-                                      </span>
-                                    ) : (
-                                      <span className="ledger-avatar-initials">
-                                        {(donorDisplayName || '?').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'V'}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="ledger-contributor-info">
-                                    <div className="ledger-contributor-name-line">
-                                      <span className="ledger-contributor-name" title={donorDisplayName}>
-                                        {donorDisplayName}
-                                      </span>
+                                {(() => {
+                                  const canViewDonorProfile = !isAnon && !isGuest && Boolean(rec.donorId);
+                                  const handleOpenDonor = (e) => {
+                                    if (!canViewDonorProfile) return;
+                                    e.stopPropagation();
+                                    window.dispatchEvent(new CustomEvent('bbdrts_open_donor_profile', {
+                                      detail: {
+                                        donorId: rec.donorId,
+                                        donorName: donorDisplayName,
+                                        avatarUrl: rec.avatarUrl || ''
+                                      }
+                                    }));
+                                  };
+
+                                  return (
+                                    <div
+                                      className={`ledger-cell-contributor${canViewDonorProfile ? ' is-clickable' : ''}`}
+                                      onClick={canViewDonorProfile ? handleOpenDonor : undefined}
+                                      role={canViewDonorProfile ? 'button' : undefined}
+                                      tabIndex={canViewDonorProfile ? 0 : undefined}
+                                      onKeyDown={canViewDonorProfile ? (e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          handleOpenDonor(e);
+                                        }
+                                      } : undefined}
+                                      title={canViewDonorProfile ? `View ${donorDisplayName}'s public profile` : undefined}
+                                    >
+                                      <div
+                                        className={`ledger-avatar-dot ${isAnon ? 'dot-anon' : isGuest ? 'dot-guest' : 'dot-named'}`}
+                                      >
+                                        {isAnon ? (
+                                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
+                                            visibility_off
+                                          </span>
+                                        ) : isGuest ? (
+                                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
+                                            person_outline
+                                          </span>
+                                        ) : rec.avatarUrl && (rec.avatarUrl.startsWith('data:') || rec.avatarUrl.startsWith('http')) ? (
+                                          <img src={rec.avatarUrl} alt={donorDisplayName} className="ledger-avatar-photo" />
+                                        ) : rec.avatarUrl && rec.avatarUrl.length < 30 ? (
+                                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                                            {rec.avatarUrl}
+                                          </span>
+                                        ) : (
+                                          <span className="ledger-avatar-initials">
+                                            {(donorDisplayName || '?').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'V'}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="ledger-contributor-info">
+                                        <div className="ledger-contributor-name-line">
+                                          <span className="ledger-contributor-name" title={donorDisplayName}>
+                                            {donorDisplayName}
+                                          </span>
+                                        </div>
+                                        {isAnon ? (
+                                          <span className="ledger-anon-tag">Private Donor</span>
+                                        ) : isGuest ? (
+                                          <span className="ledger-guest-tag">Guest Supporter</span>
+                                        ) : rec.username ? (
+                                          <span className="ledger-username-tag" title={`@${rec.username}`}>
+                                            @{rec.username}
+                                          </span>
+                                        ) : (
+                                          <span className="ledger-verified-tag">Verified Contributor</span>
+                                        )}
+                                      </div>
                                     </div>
-                                    {isAnon ? (
-                                      <span className="ledger-anon-tag">Private Donor</span>
-                                    ) : isGuest ? (
-                                      <span className="ledger-guest-tag">Guest Supporter</span>
-                                    ) : rec.username ? (
-                                      <span className="ledger-username-tag" title={`@${rec.username}`}>
-                                        @{rec.username}
-                                      </span>
-                                    ) : (
-                                      <span className="ledger-verified-tag">Verified Contributor</span>
-                                    )}
-                                  </div>
-                                </div>
+                                  );
+                                })()}
                               </td>
 
                               {/* 3. Channel */}
