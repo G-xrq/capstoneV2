@@ -10723,11 +10723,12 @@ app.get('/api/donors/:identifier/public-profile', async (req, res) => {
         dt.Created_At as createdAt,
         COALESCE(c.Campaign_Title, 'Disaster Relief Campaign') as campaignTitle,
         c.Category as category,
+        c.Description as description,
         c.Location_Region as locationRegion,
-        c.Image_Url as imageUrl,
+        c.Disaster_Images_Json as disasterImagesJson,
         c.Is_Active as isActive,
         c.Target_Amount as targetAmount,
-        c.Current_Amount as currentAmount,
+        c.Target_Amount_Php as targetAmountPhp,
         COALESCE(dt.Org_ID, c.Org_ID) as orgId,
         COALESCE(o.Org_Name, 'Verified Relief Organization') as orgName,
         o.Avatar_Url as orgAvatarUrl
@@ -10740,6 +10741,19 @@ app.get('/api/donors/:identifier/public-profile', async (req, res) => {
       ORDER BY dt.Transaction_ID DESC
       LIMIT 120
     `, txParams);
+
+    const extractFirstCampaignImage = (rawJson) => {
+      if (!rawJson) return '';
+      try {
+        const parsed = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const first = parsed[0];
+          if (typeof first === 'string') return first;
+          if (first && typeof first === 'object') return first.url || first.src || '';
+        }
+      } catch (_) {}
+      return '';
+    };
 
     const byRail = { GCASH: 0, MAYA: 0, CARD: 0 };
     const campaignMap = new Map();
@@ -10772,15 +10786,16 @@ app.get('/api/donors/:identifier/public-profile', async (req, res) => {
           existing.totalContributedEth += amtEth;
           existing.donationCount += 1;
         } else {
+          const parsedTargetPhp = parseFloat(tx.targetAmountPhp) || 0;
           campaignMap.set(key, {
             id: tx.campaignId,
             title: tx.campaignTitle,
             category: tx.category || 'Disaster Relief',
+            description: tx.description || '',
             locationRegion: tx.locationRegion || 'Philippines',
-            imageUrl: tx.imageUrl || '',
+            imageUrl: extractFirstCampaignImage(tx.disasterImagesJson),
             isActive: tx.isActive !== 0 && tx.isActive !== false,
-            targetAmountPhp: Math.round((parseFloat(tx.targetAmount) || 0) * 170000),
-            currentAmountPhp: Math.round((parseFloat(tx.currentAmount) || 0) * 170000),
+            targetAmountPhp: parsedTargetPhp > 0 ? Math.round(parsedTargetPhp) : Math.round((parseFloat(tx.targetAmount) || 0) * 170000),
             orgId: tx.orgId || null,
             orgName: tx.orgName || 'Verified Relief Organization',
             orgAvatarUrl: tx.orgAvatarUrl || '',

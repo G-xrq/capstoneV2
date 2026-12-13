@@ -7,6 +7,19 @@ import './DonorProfileModal.css';
 
 const SEPOLIA_TX_EXPLORER = 'https://sepolia.etherscan.io/tx/';
 
+const CATEGORY_LABELS = {
+  DR: 'Disaster Relief',
+  CD: 'Charity Drive',
+  ER: 'Emergency Response',
+  CR: 'Community Recovery',
+  MED: 'Medical Aid',
+  FOOD: 'Food & Water Aid',
+  SHELTER: 'Shelter & Evacuation',
+  WATER: 'Clean Water & Sanitation',
+  'FIRE AID': 'Fire Recovery',
+  TYPHOON: 'Typhoon Relief'
+};
+
 const SOCIAL_PLATFORM_META = {
   website: { label: 'Website', icon: 'language' },
   facebook: { label: 'Facebook', icon: 'public' },
@@ -20,14 +33,26 @@ const SOCIAL_PLATFORM_META = {
 };
 
 const RAIL_META = {
-  GCASH: { label: 'GCash', color: '#0ea5e9', cls: 'is-gcash' },
-  MAYA: { label: 'Maya', color: '#10b981', cls: 'is-maya' },
-  CARD: { label: 'Bank / Card', color: '#f59e0b', cls: 'is-card' }
+  GCASH: { label: 'GCash', color: '#0ea5e9' },
+  MAYA: { label: 'Maya', color: '#10b981' },
+  CARD: { label: 'Bank / Card', color: '#f59e0b' }
 };
+
+function formatCategory(cat) {
+  if (!cat) return 'Disaster Relief';
+  const clean = String(cat).trim();
+  return CATEGORY_LABELS[clean.toUpperCase()] || clean;
+}
 
 function formatPhp(val) {
   const n = Math.round(Number(val) || 0);
   return `₱${n.toLocaleString('en-US')}`;
+}
+
+function formatCompactPhp(val) {
+  const n = Number(val) || 0;
+  if (n >= 1_000_000) return `₱${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}M`;
+  return `₱${Math.round(n).toLocaleString('en-US')}`;
 }
 
 function getInitials(name) {
@@ -44,7 +69,7 @@ function formatMonthYear(dateVal) {
     : dateVal;
   const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
 function formatTxDate(dateVal) {
@@ -57,7 +82,7 @@ function formatTxDate(dateVal) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function ExpandableBio({ text, maxLen = 210 }) {
+function ExpandableBio({ text, maxLen = 200 }) {
   const [expanded, setExpanded] = useState(false);
   if (!text) return null;
   const clean = String(text).trim();
@@ -138,7 +163,7 @@ export default function DonorProfileModal({
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(data.error || 'Donor profile not found.');
+          throw new Error(data.error || 'Donor profile record not found.');
         }
         return data;
       })
@@ -312,74 +337,85 @@ export default function DonorProfileModal({
           </div>
 
           <div className="dpm-topbar-right">
-            <span className="dpm-esc">ESC</span>
+            <button type="button" className="bbdrts-kbd-btn" onClick={onClose} title="Press Esc to close">
+              ESC
+            </button>
             <button
               type="button"
               className="dpm-close-btn"
               onClick={onClose}
               aria-label="Close donor profile"
+              title="Close (Esc)"
             >
               <span className="material-symbols-outlined">close</span>
             </button>
           </div>
         </header>
 
-        {/* ── 2. Modal Body ── */}
-        <div className="dpm-scroll">
-          {loading && !profile ? (
-            <div className="dpm-loading-state">
-              <div className="dpm-skel-header">
-                <div className="dpm-skel-avatar" />
-                <div className="dpm-skel-lines">
-                  <div className="dpm-skel-line is-title" />
-                  <div className="dpm-skel-line is-sub" />
-                </div>
-              </div>
-              <div className="dpm-skel-grid">
-                <div className="dpm-skel-card" />
-                <div className="dpm-skel-card" />
-                <div className="dpm-skel-card" />
-              </div>
-              <div className="dpm-skel-list">
-                <div className="dpm-skel-row" />
-                <div className="dpm-skel-row" />
-                <div className="dpm-skel-row" />
-              </div>
-            </div>
-          ) : error ? (
-            <div className="dpm-center-state">
-              <div className="dpm-state-icon">
-                <span className="material-symbols-outlined">person_off</span>
-              </div>
-              <h3 className="dpm-state-title">Profile Unavailable</h3>
-              <p className="dpm-state-desc">{error}</p>
-              <button type="button" className="dpm-btn-secondary" onClick={onClose}>
-                Close
-              </button>
-            </div>
-          ) : isPrivate ? (
-            <div className="dpm-center-state">
-              <div className="dpm-state-icon is-privacy">
-                <span className="material-symbols-outlined">visibility_off</span>
-              </div>
-              <h3 className="dpm-state-title">Anonymous Donor Mode Enabled</h3>
-              <p className="dpm-state-desc">
-                This contributor has enabled Anonymous Donor Mode in their privacy settings. Their display profile,
-                social links, and donation history are hidden from public view.
-              </p>
-              {profile?.isSelf && (
-                <div className="dpm-self-note">
-                  <span className="material-symbols-outlined">info</span>
-                  <span>This is how other users see your profile while Anonymous Donor Mode is active.</span>
-                </div>
-              )}
-              <button type="button" className="dpm-btn-secondary" onClick={onClose}>
-                Close
-              </button>
-            </div>
-          ) : (
+        {/* ── 2. Body: Loading / Error / Privacy / Editorial 2-Pane Split ── */}
+        {loading && !profile ? (
+          <div className="dpm-scroll">
             <div className="dpm-split">
-              {/* ── Left Editorial Column ── */}
+              <div className="dpm-main">
+                <div className="dpm-skel-id-row">
+                  <div className="dpm-skel-avatar" />
+                  <div className="dpm-skel-lines">
+                    <div className="dpm-skel-line w-45" />
+                    <div className="dpm-skel-line w-70" />
+                  </div>
+                </div>
+                <div className="dpm-skel-kpi-row">
+                  <div className="dpm-skel-line w-80" />
+                  <div className="dpm-skel-line w-80" />
+                  <div className="dpm-skel-line w-80" />
+                </div>
+                <div className="dpm-skel-block" />
+                <div className="dpm-skel-block" />
+              </div>
+              <aside className="dpm-rail">
+                <div className="dpm-skel-block" />
+                <div className="dpm-skel-block" />
+              </aside>
+            </div>
+          </div>
+        ) : error && !profile ? (
+          <div className="dpm-center-state">
+            <span className="material-symbols-outlined dpm-state-ico">error_outline</span>
+            <h3>Donor Profile Unavailable</h3>
+            <p>{error}</p>
+            <div className="dpm-state-actions">
+              <button type="button" className="dpm-btn-primary" onClick={() => fetchProfile(donorId)}>
+                Retry
+              </button>
+              <button type="button" className="dpm-btn-secondary" onClick={onClose}>
+                Close
+              </button>
+            </div>
+          </div>
+        ) : isPrivate ? (
+          <div className="dpm-center-state">
+            <span className="material-symbols-outlined dpm-state-ico">visibility_off</span>
+            <h3>Anonymous Donor Mode Enabled</h3>
+            <p>
+              This contributor has enabled Anonymous Donor Mode in their privacy settings. Their display profile,
+              social links, and donation history are hidden from public view.
+            </p>
+            {profile?.isSelf && (
+              <div className="dpm-self-note">
+                <span className="material-symbols-outlined">info</span>
+                <span>This is how other users see your profile while Anonymous Donor Mode is active.</span>
+              </div>
+            )}
+            <div className="dpm-state-actions">
+              <button type="button" className="dpm-btn-secondary" onClick={onClose}>
+                Close
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="dpm-scroll">
+            <div className="dpm-split">
+              {/* ════════ LEFT EDITORIAL PANE (Open Canvas — Zero Box Clutter) ════════ */}
               <div className="dpm-main">
                 {/* Identity Block */}
                 <section className="dpm-identity">
@@ -404,26 +440,18 @@ export default function DonorProfileModal({
                       </div>
 
                       <div className="dpm-subline">
-                        {profile?.location && (
+                        <span>Verified Contributor</span>
+                        {memberSinceStr && (
                           <>
-                            <span className="dpm-meta-item">
-                              <span className="material-symbols-outlined">location_on</span>
-                              <span className="dpm-loc-inline" title={profile.location}>{profile.location}</span>
-                            </span>
-                            {memberSinceStr && <span className="dpm-dot-sep">·</span>}
+                            <span className="dpm-dot-sep">·</span>
+                            <span>Member since {memberSinceStr}</span>
                           </>
                         )}
-                        {memberSinceStr && (
-                          <span className="dpm-meta-item">
-                            <span className="material-symbols-outlined">calendar_today</span>
-                            <span>Member since {memberSinceStr}</span>
-                          </span>
-                        )}
-                        {!profile?.location && !memberSinceStr && (
-                          <span className="dpm-meta-item">
-                            <span className="material-symbols-outlined">verified_user</span>
-                            <span>Verified BBDRTS Community Contributor</span>
-                          </span>
+                        {profile?.location && (
+                          <>
+                            <span className="dpm-dot-sep">·</span>
+                            <span className="dpm-loc-inline" title={profile.location}>{profile.location}</span>
+                          </>
                         )}
                       </div>
                     </div>
@@ -433,13 +461,13 @@ export default function DonorProfileModal({
                     <ExpandableBio text={profile.bio} />
                   ) : (
                     <p className="dpm-bio is-muted">
-                      Verified disaster relief donor contributing through transparent, on-chain audited PHP relief channels.
+                      Verified disaster relief contributor supporting transparent, Sepolia-audited relief campaigns across the Philippines.
                     </p>
                   )}
 
-                  {/* Sanitized Public Social Links */}
+                  {/* Sanitized Public Social Links (Flat Geist Tags matching .ngp-tag) */}
                   {socialLinks.length > 0 && (
-                    <div className="dpm-socials" aria-label="Donor public links">
+                    <div className="dpm-tags" aria-label="Donor public links">
                       {socialLinks.map((link, idx) => {
                         const meta = SOCIAL_PLATFORM_META[link.platform] || SOCIAL_PLATFORM_META.other;
                         return (
@@ -448,11 +476,11 @@ export default function DonorProfileModal({
                             href={link.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="dpm-social-chip"
+                            className="dpm-social-tag"
                             title={link.url}
                           >
                             <span className="material-symbols-outlined">{meta.icon}</span>
-                            <span className="dpm-social-label">{meta.label}</span>
+                            <span>{meta.label}</span>
                             <span className="material-symbols-outlined dpm-social-ext">arrow_outward</span>
                           </a>
                         );
@@ -461,8 +489,27 @@ export default function DonorProfileModal({
                   )}
                 </section>
 
-                {/* Tab Bar */}
-                <div className="dpm-tabs" role="tablist">
+                {/* Hairline 3-Column KPI Ledger Strip (Zero Box Clutter — Exact Parity with .ngp-kpi-ledger) */}
+                <section className="dpm-kpi-ledger" aria-label="Donor impact metrics">
+                  <div className="dpm-kpi-item">
+                    <span className="dpm-kpi-lbl">Total contributed</span>
+                    <strong className="dpm-kpi-val is-emerald">{formatCompactPhp(stats.totalPhp)}</strong>
+                    <span className="dpm-kpi-sub">100% escrow audited</span>
+                  </div>
+                  <div className="dpm-kpi-item">
+                    <span className="dpm-kpi-lbl">Verified donations</span>
+                    <strong className="dpm-kpi-val">{(stats.donationCount || 0).toLocaleString('en-US')}</strong>
+                    <span className="dpm-kpi-sub">Sepolia notarized</span>
+                  </div>
+                  <div className="dpm-kpi-item">
+                    <span className="dpm-kpi-lbl">Campaigns supported</span>
+                    <strong className="dpm-kpi-val">{(stats.campaignsSupported || 0).toLocaleString('en-US')}</strong>
+                    <span className="dpm-kpi-sub">public relief drives</span>
+                  </div>
+                </section>
+
+                {/* Clean Underline Tab Navigation (Exact Parity with .ngp-tabs) */}
+                <nav className="dpm-tabs" role="tablist" aria-label="Donor profile sections">
                   <button
                     type="button"
                     role="tab"
@@ -483,13 +530,13 @@ export default function DonorProfileModal({
                     <span>Verified Donations</span>
                     <span className="dpm-tab-count">{donations.length}</span>
                   </button>
-                </div>
+                </nav>
 
-                {/* Tab Content */}
-                {activeTab === 'campaigns' ? (
-                  <div className="dpm-panel">
+                {/* ── TAB 1: CAMPAIGNS SUPPORTED ── */}
+                {activeTab === 'campaigns' && (
+                  <section className="dpm-tab-panel">
                     {supportedCampaigns.length === 0 ? (
-                      <div className="dpm-empty-panel">
+                      <div className="dpm-empty-inline">
                         <span className="material-symbols-outlined">volunteer_activism</span>
                         <div>
                           <div className="dpm-empty-title">No public campaigns yet</div>
@@ -499,33 +546,26 @@ export default function DonorProfileModal({
                         </div>
                       </div>
                     ) : (
-                      <div className="dpm-camp-list">
+                      <div className="dpm-ops-list">
                         {supportedCampaigns.map((camp) => (
-                          <div key={camp.id} className="dpm-camp-card">
-                            <div className="dpm-camp-thumb">
-                              {camp.imageUrl ? (
-                                <img src={camp.imageUrl} alt={camp.title} />
-                              ) : (
-                                <span className="material-symbols-outlined">campaign</span>
-                              )}
+                          <article key={camp.id} className="dpm-op-row">
+                            <div className="dpm-op-top">
+                              <div className="dpm-op-head-left">
+                                <span className="dpm-op-cat">{formatCategory(camp.category)}</span>
+                                <h4 className="dpm-op-title">{camp.title}</h4>
+                              </div>
+                              <span className={`dpm-status-chip${camp.isActive ? ' is-verified' : ''}`}>
+                                <span className="dpm-dot" />
+                                <span>{camp.isActive ? 'Active' : 'Completed'}</span>
+                              </span>
                             </div>
 
-                            <div className="dpm-camp-info">
-                              <div className="dpm-camp-top">
-                                <button
-                                  type="button"
-                                  className="dpm-camp-title-btn"
-                                  onClick={() => handleOpenCampaign(camp)}
-                                  title={camp.title}
-                                >
-                                  {camp.title}
-                                </button>
-                                <span className={`dpm-camp-status${camp.isActive ? ' is-active' : ''}`}>
-                                  {camp.isActive ? 'Active' : 'Completed'}
-                                </span>
-                              </div>
+                            {camp.description && (
+                              <p className="dpm-op-desc">{camp.description}</p>
+                            )}
 
-                              <div className="dpm-camp-meta">
+                            <div className="dpm-op-footer">
+                              <div className="dpm-op-meta">
                                 {camp.orgId && onOpenNgoProfile ? (
                                   <button
                                     type="button"
@@ -543,61 +583,60 @@ export default function DonorProfileModal({
                                     <span>{camp.locationRegion}</span>
                                   </>
                                 )}
+                                <span className="dpm-dot-sep">·</span>
+                                <span className="dpm-op-contrib">
+                                  <strong>{formatPhp(camp.totalContributedPhp)}</strong>
+                                  <span> ({camp.donationCount} {camp.donationCount === 1 ? 'donation' : 'donations'})</span>
+                                </span>
                               </div>
 
-                              <div className="dpm-camp-foot">
-                                <span className="dpm-camp-contrib">
-                                  <strong>{formatPhp(camp.totalContributedPhp)}</strong>
-                                  <span>
-                                    {' '}across {camp.donationCount} {camp.donationCount === 1 ? 'donation' : 'donations'}
-                                  </span>
-                                </span>
-                                <button
-                                  type="button"
-                                  className="dpm-camp-go"
-                                  onClick={() => handleOpenCampaign(camp)}
-                                >
-                                  <span>View</span>
-                                  <span className="material-symbols-outlined">arrow_forward</span>
-                                </button>
-                              </div>
+                              <button
+                                type="button"
+                                className="dpm-op-go-btn"
+                                onClick={() => handleOpenCampaign(camp)}
+                              >
+                                <span>View Campaign</span>
+                                <span className="material-symbols-outlined">arrow_forward</span>
+                              </button>
                             </div>
-                          </div>
+                          </article>
                         ))}
                       </div>
                     )}
-                  </div>
-                ) : (
-                  <div className="dpm-panel">
+                  </section>
+                )}
+
+                {/* ── TAB 2: VERIFIED DONATIONS ── */}
+                {activeTab === 'donations' && (
+                  <section className="dpm-tab-panel">
                     {donations.length > 0 && (
-                      <div className="dpm-rail-filters">
+                      <div className="dpm-filter-pills">
                         {[
-                          { id: 'ALL', label: 'All Channels', count: donations.length },
-                          { id: 'GCASH', label: 'GCash', count: stats.byRail?.GCASH || 0 },
-                          { id: 'MAYA', label: 'Maya', count: stats.byRail?.MAYA || 0 },
-                          { id: 'CARD', label: 'Bank / Card', count: stats.byRail?.CARD || 0 }
+                          { id: 'ALL', label: `All (${donations.length})` },
+                          { id: 'GCASH', label: `GCash (${stats.byRail?.GCASH || 0})` },
+                          { id: 'MAYA', label: `Maya (${stats.byRail?.MAYA || 0})` },
+                          { id: 'CARD', label: `Bank / Card (${stats.byRail?.CARD || 0})` }
                         ].map((f) => (
                           <button
                             key={f.id}
                             type="button"
-                            className={`dpm-rail-pill${railFilter === f.id ? ' is-active' : ''}`}
+                            className={`dpm-filter-pill${railFilter === f.id ? ' is-active' : ''}`}
                             onClick={() => setRailFilter(f.id)}
                           >
-                            <span>{f.label}</span>
-                            <span className="dpm-rail-pill-n">{f.count}</span>
+                            {f.label}
                           </button>
                         ))}
                       </div>
                     )}
 
                     {filteredDonations.length === 0 ? (
-                      <div className="dpm-empty-panel">
+                      <div className="dpm-empty-inline">
                         <span className="material-symbols-outlined">receipt_long</span>
                         <div>
                           <div className="dpm-empty-title">No matching public donations</div>
                           <p className="dpm-empty-sub">
                             {railFilter !== 'ALL'
-                              ? 'Try switching to All Channels to view all verified public donations.'
+                              ? 'Switch back to All to inspect every verified public donation.'
                               : 'This donor has no publicly listed donations yet.'}
                           </p>
                         </div>
@@ -628,7 +667,7 @@ export default function DonorProfileModal({
                                   )}
                                 </div>
                                 <div className="dpm-tx-sub">
-                                  <span className={`dpm-rail-tag ${railInfo.cls}`}>
+                                  <span className="dpm-rail-tag">
                                     <span className="dpm-rail-dot" style={{ backgroundColor: railInfo.color }} />
                                     <span>{railInfo.label}</span>
                                   </span>
@@ -669,70 +708,53 @@ export default function DonorProfileModal({
                         })}
                       </div>
                     )}
-                  </div>
+                  </section>
                 )}
               </div>
 
-              {/* ── Right Sticky Impact Rail ── */}
+              {/* ════════ RIGHT STICKY RAIL (Exact Tonal Parity with .ngp-rail) ════════ */}
               <aside className="dpm-rail">
-                {/* Giving Circle Card */}
+                {/* Giving Circle Recognition */}
                 {donorTier && TierIcon ? (
-                  <div className="dpm-rail-section">
-                    <div className="dpm-rail-kicker">Giving Circle</div>
-                    <div className="dpm-tier-card">
-                      <div className="dpm-tier-head">
-                        <div className="dpm-tier-icon-wrap">
-                          <TierIcon size={38} />
-                        </div>
-                        <div className="dpm-tier-meta">
-                          <div className="dpm-tier-name">{donorTier.name}</div>
-                          <div className="dpm-tier-sub">{donorTier.subtitle}</div>
-                        </div>
+                  <div className="dpm-rail-hero">
+                    <h3 className="dpm-section-label">Giving Circle</h3>
+                    <div className="dpm-tier-head">
+                      <TierIcon size={40} />
+                      <div className="dpm-tier-meta">
+                        <div className="dpm-tier-name">{donorTier.name}</div>
+                        <div className="dpm-tier-sub">{donorTier.subtitle}</div>
                       </div>
-                      <p className="dpm-tier-desc">{donorTier.description}</p>
-                      <button
-                        type="button"
-                        className="dpm-cert-btn"
-                        onClick={() => setShowCertModal(true)}
-                      >
-                        <span className="material-symbols-outlined">workspace_premium</span>
-                        <span>View Appreciation Certificate</span>
-                      </button>
                     </div>
+                    <p className="dpm-tier-desc">{donorTier.description}</p>
+                    <button
+                      type="button"
+                      className="dpm-btn-primary"
+                      onClick={() => setShowCertModal(true)}
+                    >
+                      <span className="material-symbols-outlined">workspace_premium</span>
+                      <span>View Appreciation Certificate</span>
+                    </button>
                   </div>
                 ) : profile?.hideBadge ? (
-                  <div className="dpm-rail-section">
-                    <div className="dpm-rail-kicker">Giving Circle</div>
-                    <div className="dpm-muted-note">
-                      <span className="material-symbols-outlined">shield_person</span>
-                      <span>Giving Circle badge is hidden by this donor&apos;s preference.</span>
-                    </div>
+                  <div className="dpm-rail-hero">
+                    <h3 className="dpm-section-label">Giving Circle</h3>
+                    <p className="dpm-tier-desc">
+                      Giving Circle insignia is hidden by this donor&apos;s privacy preference.
+                    </p>
                   </div>
-                ) : null}
-
-                {/* Impact Metrics */}
-                <div className="dpm-rail-section">
-                  <div className="dpm-rail-kicker">Public Relief Impact</div>
-                  <div className="dpm-stat-primary">
-                    <span className="dpm-stat-label">Total Contributed</span>
-                    <span className="dpm-stat-big">{formatPhp(stats.totalPhp)}</span>
+                ) : (
+                  <div className="dpm-rail-hero">
+                    <h3 className="dpm-section-label">Community Standing</h3>
+                    <p className="dpm-tier-desc">
+                      Verified BBDRTS donor account participating in transparent Philippine disaster relief.
+                    </p>
                   </div>
-                  <div className="dpm-stat-pair">
-                    <div className="dpm-stat-box">
-                      <span className="dpm-stat-label">Verified Donations</span>
-                      <span className="dpm-stat-val">{(stats.donationCount || 0).toLocaleString('en-US')}</span>
-                    </div>
-                    <div className="dpm-stat-box">
-                      <span className="dpm-stat-label">Campaigns</span>
-                      <span className="dpm-stat-val">{(stats.campaignsSupported || 0).toLocaleString('en-US')}</span>
-                    </div>
-                  </div>
-                </div>
+                )}
 
                 {/* Channel Breakdown */}
                 {railTotalCount > 0 && (
                   <div className="dpm-rail-section">
-                    <div className="dpm-rail-kicker">Payment Channels</div>
+                    <h3 className="dpm-section-label">Payment Channels</h3>
                     <div className="dpm-channel-bar" aria-hidden="true">
                       {['GCASH', 'MAYA', 'CARD'].map((rKey) => {
                         const count = stats.byRail?.[rKey] || 0;
@@ -747,36 +769,49 @@ export default function DonorProfileModal({
                         );
                       })}
                     </div>
-                    <div className="dpm-channel-legend">
+                    <dl className="dpm-rail-kv">
                       {['GCASH', 'MAYA', 'CARD'].map((rKey) => {
                         const count = stats.byRail?.[rKey] || 0;
                         if (!count) return null;
                         return (
-                          <div key={rKey} className="dpm-legend-row">
-                            <span className="dpm-legend-left">
+                          <div key={rKey} className="dpm-rail-kv-row">
+                            <dt>
                               <span className="dpm-rail-dot" style={{ backgroundColor: RAIL_META[rKey].color }} />
                               <span>{RAIL_META[rKey].label}</span>
-                            </span>
-                            <span className="dpm-legend-count">{count}</span>
+                            </dt>
+                            <dd className="dpm-mono">{count} {count === 1 ? 'donation' : 'donations'}</dd>
                           </div>
                         );
                       })}
-                    </div>
+                    </dl>
                   </div>
                 )}
 
-                {/* Audit & Privacy Footnote */}
-                <div className="dpm-rail-footnote">
-                  <span className="material-symbols-outlined">verified_user</span>
-                  <span>
-                    Reflects publicly shared, Sepolia-audited PHP relief donations. Private or anonymous donations
-                    and personal contact details are never disclosed.
-                  </span>
+                {/* Verification & Privacy Summary */}
+                <div className="dpm-rail-section">
+                  <h3 className="dpm-section-label">Audit &amp; Privacy</h3>
+                  <dl className="dpm-rail-kv">
+                    <div className="dpm-rail-kv-row">
+                      <dt>Ledger Network</dt>
+                      <dd className="is-emerald">Ethereum Sepolia</dd>
+                    </div>
+                    <div className="dpm-rail-kv-row">
+                      <dt>Visibility Scope</dt>
+                      <dd>Public Donations Only</dd>
+                    </div>
+                    <div className="dpm-rail-kv-row">
+                      <dt>Contact &amp; Identity</dt>
+                      <dd>Private &amp; Protected</dd>
+                    </div>
+                  </dl>
+                  <p className="dpm-rail-note">
+                    Totals reflect publicly shared, verified PHP donations only. Anonymous donations and personal contact details are never disclosed.
+                  </p>
                 </div>
               </aside>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Nested Appreciation Certificate Modal */}
