@@ -390,17 +390,14 @@ export default function DonorProfileModal({
         {loading && !profile ? (
           <div className="dpm-scroll" role="status" aria-live="polite" aria-label="Loading donor profile">
             <div className="dpm-split">
-              {/* Left Editorial Pane Skeleton (Exact 1:1 Geometry with Loaded View) */}
+              {/* Left Editorial Pane Skeleton (Exact 1:1 with Loaded Open Canvas) */}
               <div className="dpm-main">
-                <section className="dpm-identity" style={{ '--skel-delay': '40ms' }}>
+                <section className="dpm-identity" style={{ '--skel-delay': '0ms' }}>
                   <div className="dpm-id-row">
                     <div className="dpm-skel dpm-skel-avatar" />
                     <div className="dpm-id-meta dpm-skel-meta-col">
                       <div className="dpm-skel dpm-skel-title" />
-                      <div className="dpm-skel-subline-row">
-                        <span className="dpm-skel dpm-skel-meta" style={{ width: '112px' }} />
-                        <span className="dpm-skel dpm-skel-meta" style={{ width: '126px' }} />
-                      </div>
+                      <div className="dpm-skel dpm-skel-subline-1" />
                     </div>
                   </div>
 
@@ -408,59 +405,64 @@ export default function DonorProfileModal({
                     <div className="dpm-skel dpm-skel-line" style={{ width: '92%' }} />
                     <div className="dpm-skel dpm-skel-line" style={{ width: '66%' }} />
                   </div>
+                </section>
 
-                  <div className="dpm-tags">
-                    <span className="dpm-skel dpm-skel-tag" style={{ width: '92px' }} />
-                    <span className="dpm-skel dpm-skel-tag" style={{ width: '84px' }} />
+                {/* 3-Column KPI Ledger Strip (real static labels, shimmering values) */}
+                <section className="dpm-kpi-ledger" style={{ '--skel-delay': '90ms' }}>
+                  <div className="dpm-kpi-item">
+                    <span className="dpm-kpi-lbl">Total contributed</span>
+                    <span className="dpm-skel dpm-skel-kpi-val" style={{ width: '74px' }} />
+                    <span className="dpm-kpi-sub">100% escrow audited</span>
+                  </div>
+                  <div className="dpm-kpi-item">
+                    <span className="dpm-kpi-lbl">Verified donations</span>
+                    <span className="dpm-skel dpm-skel-kpi-val" style={{ width: '36px' }} />
+                    <span className="dpm-kpi-sub">Sepolia notarized</span>
+                  </div>
+                  <div className="dpm-kpi-item">
+                    <span className="dpm-kpi-lbl">Campaigns supported</span>
+                    <span className="dpm-skel dpm-skel-kpi-val" style={{ width: '32px' }} />
+                    <span className="dpm-kpi-sub">public relief drives</span>
                   </div>
                 </section>
 
-                {/* 3-Column KPI Ledger Strip (reuses .dpm-kpi-ledger & .dpm-kpi-item) */}
-                <section className="dpm-kpi-ledger" style={{ '--skel-delay': '110ms' }}>
-                  {[
-                    { l: '86px', v: '74px', s: '96px' },
-                    { l: '92px', v: '34px', s: '88px' },
-                    { l: '108px', v: '28px', s: '92px' }
-                  ].map((col, idx) => (
-                    <div key={idx} className="dpm-kpi-item">
-                      <span className="dpm-skel dpm-skel-kpi-lbl" style={{ width: col.l }} />
-                      <span className="dpm-skel dpm-skel-kpi-val" style={{ width: col.v }} />
-                      <span className="dpm-skel dpm-skel-kpi-sub" style={{ width: col.s }} />
-                    </div>
-                  ))}
-                </section>
-
-                {/* Underline Tabs (reuses .dpm-tabs) */}
-                <div className="dpm-tabs dpm-skel-tabs" style={{ '--skel-delay': '160ms' }}>
-                  <div className="dpm-skel-tab is-active">
-                    <span className="dpm-skel dpm-skel-tab-lbl" style={{ width: '126px' }} />
+                {/* Clean Underline Tabs (real static tabs, shimmering count badges) */}
+                <nav className="dpm-tabs" aria-hidden="true" style={{ '--skel-delay': '150ms' }}>
+                  <div className="dpm-tab is-active">
+                    <span>Campaigns Supported</span>
                     <span className="dpm-skel dpm-skel-tab-cnt" />
                   </div>
-                  <div className="dpm-skel-tab">
-                    <span className="dpm-skel dpm-skel-tab-lbl" style={{ width: '114px' }} />
+                  <div className="dpm-tab">
+                    <span>Verified Donations</span>
                     <span className="dpm-skel dpm-skel-tab-cnt" />
                   </div>
-                </div>
+                </nav>
 
-                {/* Supported Campaigns List Skeleton */}
-                <div className="dpm-skel-list" style={{ '--skel-delay': '210ms' }}>
-                  {[0, 1, 2].map((idx) => (
-                    <div key={idx} className="dpm-skel-camp-card">
-                      <div className="dpm-skel dpm-skel-camp-thumb" />
-                      <div className="dpm-skel-camp-body">
-                        <div className="dpm-skel dpm-skel-camp-title" style={{ width: idx === 1 ? '56%' : '68%' }} />
-                        <div className="dpm-skel dpm-skel-meta" style={{ width: '44%' }} />
+                {/* Open Hairline-Separated Campaign Rows (exact .dpm-ops-list & .dpm-op-row) */}
+                <div className="dpm-ops-list" style={{ '--skel-delay': '200ms' }}>
+                  {[0, 1].map((idx) => (
+                    <div key={idx} className="dpm-op-row">
+                      <div className="dpm-op-top">
+                        <div className="dpm-op-head-left dpm-skel-op-head">
+                          <span className="dpm-skel dpm-skel-op-cat" style={{ width: idx === 0 ? '96px' : '110px' }} />
+                          <span className="dpm-skel dpm-skel-op-title" style={{ width: idx === 0 ? '240px' : '205px' }} />
+                        </div>
+                        <span className="dpm-skel dpm-skel-op-pill" />
                       </div>
-                      <div className="dpm-skel dpm-skel-camp-amt" />
+                      <div className="dpm-skel dpm-skel-line" style={{ width: idx === 0 ? '68%' : '56%' }} />
+                      <div className="dpm-op-footer">
+                        <span className="dpm-skel dpm-skel-meta" style={{ width: '164px' }} />
+                        <span className="dpm-skel dpm-skel-meta" style={{ width: '74px' }} />
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Right Sticky Rail Skeleton (reuses .dpm-rail-hero, .dpm-rail-section, .dpm-rail-kv) */}
+              {/* Right Sticky Rail Skeleton (real static headings, shimmering values) */}
               <aside className="dpm-rail">
-                <div className="dpm-rail-hero" style={{ '--skel-delay': '80ms' }}>
-                  <div className="dpm-skel dpm-skel-kicker" style={{ width: '92px' }} />
+                <div className="dpm-rail-hero" style={{ '--skel-delay': '60ms' }}>
+                  <h3 className="dpm-section-label">Giving Circle</h3>
                   <div className="dpm-tier-head">
                     <div className="dpm-skel dpm-skel-tier-ico" />
                     <div className="dpm-skel-lines">
@@ -475,8 +477,8 @@ export default function DonorProfileModal({
                   <div className="dpm-skel dpm-skel-btn" />
                 </div>
 
-                <div className="dpm-rail-section" style={{ '--skel-delay': '160ms' }}>
-                  <div className="dpm-skel dpm-skel-kicker" style={{ width: '116px' }} />
+                <div className="dpm-rail-section" style={{ '--skel-delay': '140ms' }}>
+                  <h3 className="dpm-section-label">Payment Channels</h3>
                   <div className="dpm-skel dpm-skel-channel-bar" />
                   <div className="dpm-rail-kv">
                     {[

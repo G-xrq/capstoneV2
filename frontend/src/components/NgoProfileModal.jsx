@@ -481,135 +481,133 @@ export default function NgoProfileModal({ orgId, orgData, onClose, onSelectCampa
         {/* ── 2. Body: Loading / Error / Editorial 2-Pane Split ── */}
         {loading && !profile ? (
           <div className="ngp-split-scroll" role="status" aria-live="polite" aria-label="Loading organization profile">
-            <div className="ngp-split ngp-skel-wrap">
-              {/* Left Editorial Pane Skeleton (Exact 1:1 Geometry with Loaded View) */}
+            <div className="ngp-split">
+              {/* Left Editorial Pane Skeleton (Exact 1:1 with Loaded Open Canvas) */}
               <div className="ngp-main">
-                {/* Banner Hero (152px exact height) */}
-                <div className="ngp-skel ngp-skel-banner" />
-
                 {/* Identity Block (reuses .ngp-identity & .ngp-id-row) */}
-                <section className="ngp-identity" style={{ '--skel-delay': '60ms' }}>
+                <section className="ngp-identity" style={{ '--skel-delay': '0ms' }}>
                   <div className="ngp-id-row">
                     <div className="ngp-skel ngp-skel-avatar" />
                     <div className="ngp-id-meta ngp-skel-meta-col">
                       <div className="ngp-skel ngp-skel-title" />
                       <div className="ngp-skel ngp-skel-subline-1" />
-                      <div className="ngp-skel ngp-skel-subline-2" />
                     </div>
                   </div>
 
-                  {/* 3-line Bio matching .ngp-bio line rhythm */}
                   <div className="ngp-skel-bio">
-                    <div className="ngp-skel ngp-skel-bio-line" style={{ width: '96%' }} />
                     <div className="ngp-skel ngp-skel-bio-line" style={{ width: '92%' }} />
-                    <div className="ngp-skel ngp-skel-bio-line" style={{ width: '52%' }} />
-                  </div>
-
-                  {/* Squared 6px-radius Focus Area Tags (matching .ngp-tags & .ngp-tag) */}
-                  <div className="ngp-tags">
-                    <span className="ngp-skel ngp-skel-tag" style={{ width: '88px' }} />
-                    <span className="ngp-skel ngp-skel-tag" style={{ width: '104px' }} />
-                    <span className="ngp-skel ngp-skel-tag" style={{ width: '122px' }} />
-                    <span className="ngp-skel ngp-skel-tag" style={{ width: '92px' }} />
-                    <span className="ngp-skel ngp-skel-tag" style={{ width: '124px' }} />
-                    <span className="ngp-skel ngp-skel-tag" style={{ width: '138px' }} />
+                    <div className="ngp-skel ngp-skel-bio-line" style={{ width: '64%' }} />
                   </div>
                 </section>
 
-                {/* 4-Column KPI Ledger Strip (reuses .ngp-kpi-ledger & .ngp-kpi-item) */}
-                <section className="ngp-kpi-ledger" style={{ '--skel-delay': '120ms' }}>
-                  {[
-                    { l: '64px', v: '74px', s: '96px' },
-                    { l: '72px', v: '38px', s: '90px' },
-                    { l: '60px', v: '26px', s: '52px' },
-                    { l: '92px', v: '68px', s: '98px' }
-                  ].map((col, idx) => (
-                    <div key={idx} className="ngp-kpi-item">
-                      <span className="ngp-skel ngp-skel-kpi-lbl" style={{ width: col.l }} />
-                      <span className="ngp-skel ngp-skel-kpi-val" style={{ width: col.v }} />
-                      <span className="ngp-skel ngp-skel-kpi-sub" style={{ width: col.s }} />
-                    </div>
-                  ))}
+                {/* 4-Column KPI Ledger Strip (real static labels, shimmering values) */}
+                <section className="ngp-kpi-ledger" style={{ '--skel-delay': '90ms' }}>
+                  <div className="ngp-kpi-item">
+                    <span className="ngp-kpi-lbl">Total raised</span>
+                    <span className="ngp-skel ngp-skel-kpi-val" style={{ width: '74px' }} />
+                    <span className="ngp-kpi-sub">100% escrow audited</span>
+                  </div>
+                  <div className="ngp-kpi-item">
+                    <span className="ngp-kpi-lbl">Aid disbursed</span>
+                    <span className="ngp-skel ngp-skel-kpi-val" style={{ width: '56px' }} />
+                    <span className="ngp-skel ngp-skel-kpi-sub" style={{ width: '88px' }} />
+                  </div>
+                  <div className="ngp-kpi-item">
+                    <span className="ngp-kpi-lbl">Operations</span>
+                    <span className="ngp-skel ngp-skel-kpi-val" style={{ width: '32px' }} />
+                    <span className="ngp-skel ngp-skel-kpi-sub" style={{ width: '52px' }} />
+                  </div>
+                  <div className="ngp-kpi-item">
+                    <span className="ngp-kpi-lbl">Community reach</span>
+                    <span className="ngp-skel ngp-skel-kpi-val" style={{ width: '70px' }} />
+                    <span className="ngp-kpi-sub">documented reach</span>
+                  </div>
                 </section>
 
-                {/* Underline Tabs (reuses .ngp-tabs) */}
-                <div className="ngp-tabs ngp-skel-tabs" style={{ '--skel-delay': '170ms' }}>
-                  <div className="ngp-skel-tab is-active">
-                    <span className="ngp-skel ngp-skel-tab-lbl" style={{ width: '74px' }} />
+                {/* Clean Underline Tabs (real static tabs, shimmering count badge) */}
+                <nav className="ngp-tabs" aria-hidden="true" style={{ '--skel-delay': '150ms' }}>
+                  <div className="ngp-tab is-active">
+                    <span>Operations</span>
                     <span className="ngp-skel ngp-skel-tab-cnt" />
                   </div>
-                  <div className="ngp-skel-tab">
-                    <span className="ngp-skel ngp-skel-tab-lbl" style={{ width: '108px' }} />
+                  <div className="ngp-tab">
+                    <span>Governance &amp; SEC</span>
                   </div>
-                  <div className="ngp-skel-tab">
-                    <span className="ngp-skel ngp-skel-tab-lbl" style={{ width: '94px' }} />
+                  <div className="ngp-tab">
+                    <span>Payment Channels</span>
                   </div>
-                </div>
+                </nav>
 
-                {/* Operations List Skeleton (below the fold, matching loaded state) */}
-                <div className="ngp-skel-ops-list" style={{ '--skel-delay': '220ms' }}>
+                {/* Open Hairline-Separated Operations Rows (exact .ngp-ops-list & .ngp-op-row) */}
+                <div className="ngp-ops-list" style={{ '--skel-delay': '200ms' }}>
                   {[0, 1].map((idx) => (
-                    <div key={idx} className="ngp-skel-op-card">
-                      <div className="ngp-skel ngp-skel-op-thumb" />
-                      <div className="ngp-skel-op-body">
-                        <div className="ngp-skel-op-top">
-                          <div className="ngp-skel ngp-skel-op-title" style={{ width: idx === 0 ? '62%' : '52%' }} />
-                          <div className="ngp-skel ngp-skel-op-badge" />
+                    <div key={idx} className="ngp-op-row">
+                      <div className="ngp-op-top">
+                        <div className="ngp-op-head-left ngp-skel-op-head">
+                          <span className="ngp-skel ngp-skel-op-cat" style={{ width: idx === 0 ? '96px' : '114px' }} />
+                          <span className="ngp-skel ngp-skel-op-title" style={{ width: idx === 0 ? '250px' : '215px' }} />
                         </div>
-                        <div className="ngp-skel ngp-skel-line" style={{ width: '84%' }} />
-                        <div className="ngp-skel ngp-skel-op-bar" />
-                        <div className="ngp-skel-op-foot">
-                          <span className="ngp-skel ngp-skel-meta" style={{ width: '110px' }} />
-                          <span className="ngp-skel ngp-skel-meta" style={{ width: '58px' }} />
+                        <span className="ngp-skel ngp-skel-op-pill" />
+                      </div>
+
+                      <div className="ngp-skel ngp-skel-bio-line" style={{ width: idx === 0 ? '62%' : '76%' }} />
+
+                      <div className="ngp-op-progress">
+                        <div className="ngp-skel ngp-skel-progress-track" />
+                        <div className="ngp-progress-meta">
+                          <span className="ngp-skel ngp-skel-meta" style={{ width: '78px' }} />
+                          <span className="ngp-skel ngp-skel-meta" style={{ width: '124px' }} />
                         </div>
+                      </div>
+
+                      <div className="ngp-op-footer">
+                        <div className="ngp-skel-op-loc">
+                          <span className="ngp-skel ngp-skel-loc-ico" />
+                          <span className="ngp-skel ngp-skel-meta" style={{ width: idx === 0 ? '260px' : '210px' }} />
+                        </div>
+                        <span className="ngp-skel ngp-skel-donate-btn" />
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Right Sticky Rail Skeleton (Exact 1:1 Geometry with Loaded Rail) */}
+              {/* Right Sticky Rail Skeleton (Exact 1:1 with Loaded Rail) */}
               <aside className="ngp-rail">
-                {/* Primary & Secondary Actions (reuses .ngp-rail-actions) */}
-                <div className="ngp-rail-actions" style={{ '--skel-delay': '80ms' }}>
+                <div className="ngp-rail-actions" style={{ '--skel-delay': '60ms' }}>
                   <div className="ngp-skel ngp-skel-btn-pri" />
                   <div className="ngp-skel ngp-skel-btn-sec" />
                 </div>
 
-                {/* Verification & Trust (reuses .ngp-rail-section & .ngp-rail-kv) */}
-                <div className="ngp-rail-section" style={{ '--skel-delay': '140ms' }}>
-                  <div className="ngp-skel ngp-skel-kicker" style={{ width: '122px' }} />
-                  <div className="ngp-rail-kv">
-                    {[
-                      { k: '54px', v: '112px' },
-                      { k: '64px', v: '124px' },
-                      { k: '74px', v: '92px' },
-                      { k: '60px', v: '118px' }
-                    ].map((row, idx) => (
-                      <div key={idx} className="ngp-rail-kv-row">
-                        <span className="ngp-skel ngp-skel-kv-lbl" style={{ width: row.k }} />
-                        <span className="ngp-skel ngp-skel-kv-val" style={{ width: row.v }} />
-                      </div>
-                    ))}
-                  </div>
+                <div className="ngp-rail-section" style={{ '--skel-delay': '130ms' }}>
+                  <h3 className="ngp-section-label">Verification &amp; Trust</h3>
+                  <dl className="ngp-rail-kv">
+                    <div className="ngp-rail-kv-row">
+                      <dt>SEC Reg.</dt>
+                      <dd><span className="ngp-skel ngp-skel-kv-val" style={{ width: '112px' }} /></dd>
+                    </div>
+                    <div className="ngp-rail-kv-row">
+                      <dt>DSWD Acc.</dt>
+                      <dd><span className="ngp-skel ngp-skel-kv-val" style={{ width: '124px' }} /></dd>
+                    </div>
+                    <div className="ngp-rail-kv-row">
+                      <dt>Platform Fee</dt>
+                      <dd className="is-emerald">0% Commission</dd>
+                    </div>
+                    <div className="ngp-rail-kv-row">
+                      <dt>Audit Trail</dt>
+                      <dd>Sepolia EVM · Gasless</dd>
+                    </div>
+                  </dl>
                   <div className="ngp-skel-link-row">
                     <span className="ngp-skel ngp-skel-link-ico" />
                     <span className="ngp-skel ngp-skel-link-txt" />
                   </div>
                 </div>
 
-                {/* Dispatch & Contact (reuses .ngp-rail-section & .ngp-contact-list) */}
-                <div className="ngp-rail-section" style={{ '--skel-delay': '200ms' }}>
-                  <div className="ngp-skel ngp-skel-kicker" style={{ width: '114px' }} />
+                <div className="ngp-rail-section" style={{ '--skel-delay': '190ms' }}>
+                  <h3 className="ngp-section-label">Dispatch &amp; Contact</h3>
                   <div className="ngp-contact-list">
-                    <div className="ngp-contact-row">
-                      <span className="ngp-skel ngp-skel-contact-ico" />
-                      <div className="ngp-contact-text ngp-skel-contact-lines">
-                        <span className="ngp-skel ngp-skel-contact-lbl" style={{ width: '118px' }} />
-                        <span className="ngp-skel ngp-skel-contact-val" style={{ width: '98px' }} />
-                      </div>
-                      <span className="ngp-skel ngp-skel-copy-ico" />
-                    </div>
                     <div className="ngp-contact-row">
                       <span className="ngp-skel ngp-skel-contact-ico" />
                       <div className="ngp-contact-text ngp-skel-contact-lines">
@@ -621,12 +619,19 @@ export default function NgoProfileModal({ orgId, orgData, onClose, onSelectCampa
                     <div className="ngp-contact-row">
                       <span className="ngp-skel ngp-skel-contact-ico" />
                       <div className="ngp-contact-text ngp-skel-contact-lines">
-                        <span className="ngp-skel ngp-skel-contact-lbl" style={{ width: '78px' }} />
-                        <span className="ngp-skel ngp-skel-contact-val" style={{ width: '94%' }} />
-                        <span className="ngp-skel ngp-skel-contact-val" style={{ width: '78%' }} />
+                        <span className="ngp-skel ngp-skel-contact-lbl" style={{ width: '88px' }} />
+                        <span className="ngp-skel ngp-skel-contact-val" style={{ width: '124px' }} />
                       </div>
+                      <span className="ngp-skel ngp-skel-copy-ico" />
                     </div>
                   </div>
+                </div>
+
+                <div className="ngp-rail-footnote">
+                  <span className="material-symbols-outlined">shield</span>
+                  <span>
+                    Verified under Republic Act 11232 (SEC). Every PHP donation and field disbursement is cryptographically notarized.
+                  </span>
                 </div>
               </aside>
             </div>

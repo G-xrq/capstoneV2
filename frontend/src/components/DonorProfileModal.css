@@ -1358,17 +1358,17 @@
 /* ── 2-Pane Animated Shimmer Skeleton Loader (Exact Geist V4 Parity with NgoProfileModal) ── */
 @keyframes dpmShimmerSweep {
   0% {
-    transform: translateX(-110%);
+    transform: translateX(-120%);
   }
   100% {
-    transform: translateX(110%);
+    transform: translateX(120%);
   }
 }
 
 .dpm-skel {
   position: relative;
   overflow: hidden;
-  background: #17171b;
+  background: #1a1a1f;
   border-radius: 6px;
 }
 
@@ -1376,16 +1376,16 @@
   content: '';
   position: absolute;
   inset: 0;
-  transform: translateX(-110%);
+  transform: translateX(-120%);
   background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.04) 28%,
-    rgba(255, 255, 255, 0.095) 50%,
-    rgba(255, 255, 255, 0.04) 72%,
-    transparent 100%
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.055) 38%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.055) 62%,
+    transparent 80%
   );
-  animation: dpmShimmerSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: dpmShimmerSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   animation-delay: var(--skel-delay, 0ms);
   pointer-events: none;
 }
@@ -1396,12 +1396,12 @@
 
 .dpm-backdrop[data-theme="light"] .dpm-skel::after {
   background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.45) 30%,
-    rgba(255, 255, 255, 0.85) 50%,
-    rgba(255, 255, 255, 0.45) 70%,
-    transparent 100%
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.45) 38%,
+    rgba(255, 255, 255, 0.88) 50%,
+    rgba(255, 255, 255, 0.45) 62%,
+    transparent 80%
   );
 }
 
@@ -1434,7 +1434,7 @@
 .dpm-skel-meta-col {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .dpm-skel-lines {
@@ -1446,16 +1446,15 @@
 }
 
 .dpm-skel-title {
-  width: 44%;
+  width: 48%;
   height: 24px;
   border-radius: 6px;
 }
 
-.dpm-skel-subline-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+.dpm-skel-subline-1 {
+  width: 54%;
+  height: 12px;
+  border-radius: 4px;
 }
 
 .dpm-skel-meta {
@@ -1476,127 +1475,47 @@
   border-radius: 4px;
 }
 
-.dpm-skel-tag {
-  height: 22px;
-  border-radius: 6px;
-  border: 1px solid #232326;
-}
-
-.dpm-backdrop[data-theme="light"] .dpm-skel-tag {
-  border-color: #e4e4e7;
-}
-
-.dpm-skel-kpi-lbl {
-  display: block;
-  height: 10px;
-  margin: 2px 0;
-  border-radius: 4px;
-}
-
 .dpm-skel-kpi-val {
   display: block;
-  height: 21px;
+  height: 22px;
   margin: 2px 0;
   border-radius: 5px;
 }
 
-.dpm-skel-kpi-sub {
-  display: block;
-  height: 10px;
-  margin: 2px 0;
-  border-radius: 4px;
-}
-
-.dpm-skel-tabs {
-  padding-bottom: 11px;
-}
-
-.dpm-skel-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-top: 4px;
-}
-
-.dpm-skel-tab.is-active::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -12px;
-  height: 2px;
-  border-radius: 2px;
-  background: #3f3f46;
-}
-
-.dpm-backdrop[data-theme="light"] .dpm-skel-tab.is-active::after {
-  background: #a1a1aa;
-}
-
-.dpm-skel-tab-lbl {
-  display: inline-block;
-  height: 12px;
+.dpm-tabs[aria-hidden="true"] .dpm-tab {
+  cursor: default;
+  pointer-events: none;
 }
 
 .dpm-skel-tab-cnt {
   display: inline-block;
-  width: 22px;
+  width: 20px;
   height: 16px;
   border-radius: 999px;
 }
 
-.dpm-skel-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.dpm-skel-camp-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid #1e1e22;
-  background: rgba(255, 255, 255, 0.015);
-}
-
-.dpm-backdrop[data-theme="light"] .dpm-skel-camp-card {
-  border-color: #e4e4e7;
-  background: #fafafa;
-}
-
-.dpm-skel-camp-thumb {
-  width: 60px;
-  height: 48px;
-  border-radius: 8px;
-  flex-shrink: 0;
-}
-
-.dpm-skel-camp-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
+.dpm-skel-op-head {
   gap: 7px;
 }
 
-.dpm-skel-camp-title {
-  height: 14px;
-}
-
-.dpm-skel-camp-amt {
-  width: 68px;
-  height: 22px;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-
-.dpm-skel-kicker {
+.dpm-skel-op-cat {
+  display: block;
   height: 10px;
   border-radius: 4px;
-  margin: 2px 0;
+}
+
+.dpm-skel-op-title {
+  display: block;
+  max-width: 100%;
+  height: 17px;
+  border-radius: 5px;
+}
+
+.dpm-skel-op-pill {
+  width: 78px;
+  height: 22px;
+  border-radius: 9999px;
+  flex-shrink: 0;
 }
 
 .dpm-skel-tier-ico {
