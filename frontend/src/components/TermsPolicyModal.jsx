@@ -8,10 +8,10 @@ const LEGAL_DOCUMENTS = [
     name: 'User Agreement',
     shortName: 'User Agreement',
     icon: 'assignment',
-    version: 'Version 2.4',
-    effectiveDate: 'November 1, 2026',
-    governingBody: 'National Privacy Commission & SEC',
-    summary: 'Master operational agreement governing all users, donors, accredited NGOs, and humanitarian volunteers on BBDRTS.',
+    version: 'Version 2.5',
+    effectiveDate: 'December 2026',
+    governingBody: 'Republic of the Philippines (SEC, DSWD & NPC)',
+    summary: 'Master operational agreement governing donors, accredited humanitarian NGOs, and platform administrators on BBDRTS.',
     clauses: [
       {
         id: 'agreement-1',
@@ -23,15 +23,15 @@ const LEGAL_DOCUMENTS = [
             parts: [
               { text: 'Welcome to the ' },
               { text: 'Blockchain-Based Donation & Relief Transparency System (BBDRTS)', bold: true },
-              { text: '. By accessing our application, creating an institutional or donor profile, contributing humanitarian funds via Philippine digital payment rails (GCash, Maya, Cards, and Bank Transfer), or publishing relief campaigns, you agree to enter into a legally binding contract governed by the laws of the Republic of the Philippines.' }
+              { text: '. By accessing this application, creating a donor or institutional account, contributing Philippine Peso (PHP) relief funds via supported digital payment rails (Xendit QR Ph, GCash, Maya, Cards, and Bank Transfer), or publishing disaster relief campaigns, you agree to be bound by this Agreement under the laws of the Republic of the Philippines.' }
             ]
           },
           {
             type: 'p',
             parts: [
-              { text: 'If you are registering on behalf of a Non-Governmental Organization (NGO), Foundation, or Humanitarian Unit, you represent and warrant that you possess the requisite corporate capacity, board resolution, and statutory authority under ' },
-              { text: 'Republic Act No. 11232 (The Revised Corporation Code of the Philippines)', bold: true },
-              { text: ' to bind your entity to these terms.' }
+              { text: 'If you register on behalf of a Non-Governmental Organization (NGO), Foundation, or Humanitarian Unit, you represent and warrant that your organization is duly constituted under ' },
+              { text: 'Republic Act No. 11232 (Revised Corporation Code of the Philippines)', bold: true },
+              { text: ' and that you hold authorized signatory capacity to submit accreditation documents and operate relief campaigns on its behalf.' }
             ]
           }
         ]
@@ -48,13 +48,13 @@ const LEGAL_DOCUMENTS = [
                 icon: 'volunteer_activism',
                 tone: 'emerald',
                 title: 'Verified Relief Donors',
-                body: 'Individual and corporate benefactors contributing financial resources towards verified Philippine disaster campaigns. Donors receive cryptographic on-chain receipts, real-time milestone tracking, and immutable audit proof of all funds disbursed.'
+                body: 'Registered individuals and guest supporters contributing PHP monetary aid to verified Philippine disaster campaigns. Registered donors receive verifiable on-chain audit receipts, Giving Circle recognition, privacy controls, and real-time disbursement tracking.'
               },
               {
                 icon: 'domain',
                 tone: 'sky',
                 title: 'Accredited Humanitarian NGOs',
-                body: 'Non-profit organizations possessing verified certificates from the Securities and Exchange Commission (SEC) and the Department of Social Welfare and Development (DSWD). Accredited NGOs undertake fiduciary custody of relief deployment on ground disaster sites.'
+                body: 'Non-profit organizations vetted by platform administrators using Securities and Exchange Commission (SEC) registration documents, DSWD accreditation records, and verified official payout accounts. Accredited NGOs manage campaign execution and upload field disbursement proof.'
               }
             ]
           }
@@ -67,26 +67,26 @@ const LEGAL_DOCUMENTS = [
         blocks: [
           {
             type: 'p',
-            parts: [{ text: 'All participants within the BBDRTS ecosystem covenant and agree to uphold the following non-negotiable principles:' }]
+            parts: [{ text: 'All participants within the BBDRTS ecosystem agree to uphold the following core humanitarian obligations:' }]
           },
           {
             type: 'bullets',
             items: [
               {
+                lead: 'Monetary-Only Relief Scope:',
+                text: 'BBDRTS exclusively facilitates Philippine Peso (PHP) monetary contributions directed toward emergency food, potable water, shelter, medical aid, and community recovery as published in each campaign allocation breakdown. Physical in-kind collections are not coordinated through the platform.'
+              },
+              {
                 lead: 'Zero Aid Diversion:',
-                text: '100% of collected campaign contributions must be allocated strictly towards emergency food supplies, clean potable water, temporary shelter materials, medical first aid, and community rehabilitation as detailed in the published campaign allocation breakdown.'
+                text: '100% of verified campaign contributions received by an accredited NGO must be utilized strictly for the declared disaster relief purpose and beneficiary communities.'
               },
               {
-                lead: 'Photographic Ground Verification:',
-                text: 'NGOs must upload GPS-stamped, unedited ground photographic evidence documenting disaster impact and emergency relief distribution before, during, and after aid dispatch.'
+                lead: 'Documented Field Disbursement Proof:',
+                text: 'Accredited NGOs are required to submit field disbursement records—including expenditure summaries, beneficiary counts, receipts, and photographic evidence—which are publicly displayed and anchored onto Ethereum Sepolia.'
               },
               {
-                lead: 'Transparent Expenditure Records:',
-                text: 'All fiat withdrawals and smart contract fund disbursements must be backed by verified commercial receipts, beneficiary acknowledgment manifests, and logistical haul bills.'
-              },
-              {
-                lead: 'Prohibition of Extortion or Political Favor:',
-                text: 'Relief distributions must be delivered on a strictly humanitarian, non-sectarian, and non-partisan basis without regard to race, creed, or political affiliation.'
+                lead: 'Non-Partisan & Non-Sectarian Delivery:',
+                text: 'Disaster assistance must be delivered purely on humanitarian need without discrimination based on political affiliation, religion, ethnicity, or social status.'
               }
             ]
           }
@@ -95,12 +95,18 @@ const LEGAL_DOCUMENTS = [
       {
         id: 'agreement-4',
         num: '04',
-        title: 'Limitation of Platform Liability',
+        title: 'Platform Role & Limitation of Liability',
         blocks: [
           {
             type: 'p',
             parts: [
-              { text: 'BBDRTS operates as a decentralized coordination protocol and public transparency registry. While BBDRTS enforces algorithmic receipt verification, automated QR OCR checking, and SEC/DSWD registry vetting, the actual execution of physical disaster field operations is carried out by the accredited NGO. BBDRTS shall not be held liable for losses resulting from natural force majeure, regional power blackouts, telecommunication fiber cuts during severe tropical typhoons, or unauthorized local administrative delays.' }
+              { text: 'BBDRTS operates as a non-custodial transparency, verification, and public audit registry. While BBDRTS conducts SEC/DSWD document review, AI Vision OCR receipt inspection, duplicate reference checks, and gasless Sepolia audit anchoring, physical disaster relief logistics and direct fiduciary handling of funds are performed by the accredited NGO.' }
+            ]
+          },
+          {
+            type: 'p',
+            parts: [
+              { text: 'BBDRTS shall not be held liable for delays or service interruptions caused by force majeure, severe tropical cyclones, regional power outages, third-party payment gateway downtime, or telecommunications disruptions during active calamities.' }
             ]
           }
         ]
@@ -108,14 +114,37 @@ const LEGAL_DOCUMENTS = [
       {
         id: 'agreement-5',
         num: '05',
-        title: 'Dispute Resolution & Arbitration',
+        title: 'Dispute Resolution & Escalation',
         blocks: [
           {
             type: 'p',
             parts: [
-              { text: 'Any dispute, controversy, or claim arising out of or relating to this Agreement shall be referred to and finally resolved by arbitration administered by the ' },
-              { text: 'Philippine Dispute Resolution Center, Inc. (PDRCI)', bold: true },
-              { text: ' in accordance with the Arbitration Rules of the PDRCI for the time being in force. The seat of arbitration shall be Metro Manila, Philippines.' }
+              { text: 'BBDRTS provides an integrated, auditable ' },
+              { text: 'In-Platform Donation Dispute Resolution Workflow', bold: true },
+              { text: ' for uncredited transfers, receipt discrepancies, or suspected campaign irregularities:' }
+            ]
+          },
+          {
+            type: 'bullets',
+            items: [
+              {
+                lead: 'Step 1 — Donor Filing:',
+                text: 'Donors may submit a formal dispute directly from their receipt or donation record with supporting payment proof.'
+              },
+              {
+                lead: 'Step 2 — NGO Response:',
+                text: 'The receiving accredited NGO is notified in real time and required to submit reconciliation evidence or an official response.'
+              },
+              {
+                lead: 'Step 3 — Administrator Review:',
+                text: 'Platform administrators review all submitted evidence, issue a binding platform resolution, and record the outcome on the audit log.'
+              }
+            ]
+          },
+          {
+            type: 'p',
+            parts: [
+              { text: 'Unresolved legal controversies beyond platform governance remain subject to applicable laws and courts of the Republic of the Philippines.' }
             ]
           }
         ]
@@ -127,10 +156,10 @@ const LEGAL_DOCUMENTS = [
     name: 'Terms of Service',
     shortName: 'Terms of Service',
     icon: 'gavel',
-    version: 'Version 2.4',
-    effectiveDate: 'November 1, 2026',
-    governingBody: 'National Privacy Commission & SEC',
-    summary: 'Gasless Sepolia audit architecture, Philippine PHP multi-rail payment processing, record finality, and platform code of conduct.',
+    version: 'Version 2.5',
+    effectiveDate: 'December 2026',
+    governingBody: 'Republic of the Philippines (SEC, DSWD & NPC)',
+    summary: 'Gasless Sepolia audit notarization, PHP payment rail routing, immutable proof finality, and prohibited platform conduct.',
     clauses: [
       {
         id: 'terms-1',
@@ -140,9 +169,11 @@ const LEGAL_DOCUMENTS = [
           {
             type: 'p',
             parts: [
-              { text: 'BBDRTS uses immutable Ethereum smart contracts (deployed on Sepolia EVM) strictly as a ' },
-              { text: 'public, tamper-proof transparency ledger', bold: true },
-              { text: '. All donations are processed in Philippine Pesos (PHP) — users are never required to purchase cryptocurrency, manage private keys, or install MetaMask.' }
+              { text: 'BBDRTS uses an Ethereum smart contract deployed on the ' },
+              { text: 'Ethereum Sepolia EVM network', bold: true },
+              { text: ' strictly as a ' },
+              { text: 'public, tamper-evident transparency and audit ledger', bold: true },
+              { text: '. All contributions are made in Philippine Pesos (PHP)—donors and NGOs are never required to buy cryptocurrency, hold private keys, or install browser wallets.' }
             ]
           },
           {
@@ -150,7 +181,7 @@ const LEGAL_DOCUMENTS = [
             tone: 'emerald',
             icon: 'lock',
             lead: 'Zero-Wallet Gasless Relayer:',
-            text: 'Our platform relayer automatically covers blockchain gas fees and anchors verified PHP donation receipts and NGO disbursement proofs onto Ethereum Sepolia for public verification.'
+            text: 'The BBDRTS backend relayer automatically covers all Sepolia network gas fees and anchors verified PHP donation proofs and NGO field disbursement records on-chain for open public inspection.'
           }
         ]
       },
@@ -162,7 +193,7 @@ const LEGAL_DOCUMENTS = [
           {
             type: 'p',
             parts: [
-              { text: 'Once a verified donation or NGO disbursement milestone is notarized onto the Ethereum Sepolia ledger, its cryptographic audit hash is permanent and cannot be silently altered or deleted by any administrator or organization.' }
+              { text: 'Once a verified PHP donation or NGO disbursement milestone is notarized onto the Ethereum Sepolia ledger, its transaction hash and cryptographic audit footprint are permanent and cannot be silently altered or erased by any administrator or organization.' }
             ]
           }
         ]
@@ -175,23 +206,23 @@ const LEGAL_DOCUMENTS = [
           {
             type: 'p',
             parts: [
-              { text: 'To ensure 100% financial inclusion across the Philippine archipelago, BBDRTS operates natively in Philippine Pesos across GCash, Maya, Bank Transfer, and Card rails:' }
+              { text: 'To keep disaster giving accessible nationwide, BBDRTS supports Philippine Peso transfers across GCash, Maya, Bank Transfer, and Debit/Credit Cards through two verified flows:' }
             ]
           },
           {
             type: 'bullets',
             items: [
               {
-                lead: 'Direct Recipient Routing:',
-                text: 'Donations made via QR Ph (Xendit), GCash, Maya, credit/debit card, or direct Philippine bank transfer settle to the verified NGO with 0% BBDRTS platform commission (standard third-party Xendit or bank/e-wallet processing fees may apply).'
+                lead: 'Instant Checkout (Xendit QR Ph & Cards):',
+                text: 'Automated payment confirmation settles via Xendit with 0% BBDRTS platform commission (standard third-party payment gateway processing fees may apply).'
               },
               {
-                lead: 'Receipt Reference Deduplication:',
-                text: 'Every uploaded payment slip is parsed by our automated AI Vision OCR engine. Bank and e-wallet reference numbers are cryptographically hashed and deduplicated to prevent counterfeit or recycled slips.'
+                lead: 'Direct NGO QR Transfer with AI OCR Verification:',
+                text: 'Donors may transfer directly to an accredited NGO’s official GCash, Maya, or Bank QR account and upload their receipt. Our automated AI Vision OCR extracts key receipt fields and checks for duplicate reference numbers prior to NGO confirmation and on-chain notarization.'
               },
               {
-                lead: 'Public On-Chain Reconciliation:',
-                text: 'Every verified donation and NGO field disbursement is anchored onto Sepolia with a public Etherscan verification link.'
+                lead: 'Public Etherscan Reconciliation:',
+                text: 'Every confirmed donation and NGO field disbursement receives a verifiable Sepolia transaction hash accessible directly on Etherscan.'
               }
             ]
           }
@@ -204,16 +235,16 @@ const LEGAL_DOCUMENTS = [
         blocks: [
           {
             type: 'p',
-            parts: [{ text: 'Users and organizations agree that they shall NOT:' }]
+            parts: [{ text: 'Users and accredited organizations agree that they shall NOT:' }]
           },
           {
             type: 'bullets',
             items: [
-              { text: 'Upload falsified, AI-generated, or edited disaster impact photos to inflate calamity severity.' },
-              { text: 'Submit counterfeit, forged, or altered bank deposit slips or GCash/Maya transfer receipts.' },
-              { text: 'Use the platform for money laundering, structured deposits, or financing of terrorist activities under the Philippine Anti-Money Laundering Act (AMLA / RA 9160).' },
-              { text: 'Attempt to exploit smart contract reentrancy, deploy flash loans against campaign balances, or inject malicious scripts into public verification uploads.' },
-              { text: 'Harvest or scrape personal contact details, mobile numbers, or identities of relief donors or disaster victims.' }
+              { text: 'Upload fabricated, recycled, or edited disaster aftermath photos or disbursement proof images.' },
+              { text: 'Submit counterfeit, altered, or previously used GCash, Maya, or bank transfer receipts to claim duplicate credits.' },
+              { text: 'Misrepresent SEC registration, DSWD accreditation, authorized signatory identity, or official NGO payout accounts.' },
+              { text: 'Use BBDRTS for money laundering, structured deposits, or illicit financing prohibited under the Philippine Anti-Money Laundering Act (RA 9160).' },
+              { text: 'Attempt unauthorized access, credential stuffing, API abuse, automated scraping of user records, or injection of malicious payloads into uploads.' }
             ]
           }
         ]
@@ -221,12 +252,12 @@ const LEGAL_DOCUMENTS = [
       {
         id: 'terms-5',
         num: '05',
-        title: 'Service Availability & Emergency SLA',
+        title: 'Service Availability & Maintenance Windows',
         blocks: [
           {
             type: 'p',
             parts: [
-              { text: 'While BBDRTS maintains distributed multi-region cloud infrastructure designed for 99.9% uptime during severe natural disasters, we do not warrant uninterrupted operation during severe international subsea fiber cuts, grid collapse, or widespread regional catastrophe. In such events, local cached data and immutable on-chain records remain queryable directly through public EVM RPC endpoints.' }
+              { text: 'BBDRTS aims for continuous availability during disaster emergencies and provides advance notice for scheduled platform maintenance windows. In the event of temporary backend downtime, all previously notarized donation and disbursement proofs remain independently verifiable on the public Ethereum Sepolia explorer.' }
             ]
           }
         ]
@@ -238,10 +269,10 @@ const LEGAL_DOCUMENTS = [
     name: 'Privacy Policy (RA 10173)',
     shortName: 'Privacy Policy',
     icon: 'verified_user',
-    version: 'Version 2.4',
-    effectiveDate: 'November 1, 2026',
+    version: 'Version 2.5',
+    effectiveDate: 'December 2026',
     governingBody: 'National Privacy Commission (NPC)',
-    summary: 'Compliance with the Philippine Data Privacy Act of 2012 (RA 10173), personal data handling, encryption, and statutory donor rights.',
+    summary: 'Compliance with the Philippine Data Privacy Act of 2012 (RA 10173), personal data handling, account security, and donor privacy controls.',
     clauses: [
       {
         id: 'privacy-0',
@@ -258,7 +289,7 @@ const LEGAL_DOCUMENTS = [
             parts: [
               { text: 'The ' },
               { text: 'Blockchain-Based Donation & Relief Transparency System (BBDRTS)', bold: true },
-              { text: ' is committed to safeguarding the privacy and data rights of our users, donors, humanitarian volunteers, and accredited non-profit entities. This Privacy Policy details our operational protocols for the collection, processing, protection, and retention of personal and sensitive personal data.' }
+              { text: ' is committed to safeguarding the personal data of donors, accredited non-profit representatives, and platform users. This Privacy Policy describes what data we collect, how it is protected, and the built-in privacy controls available in your account.' }
             ]
           }
         ]
@@ -270,17 +301,17 @@ const LEGAL_DOCUMENTS = [
         blocks: [
           {
             type: 'p',
-            parts: [{ text: 'We collect and process only the minimal data strictly necessary to fulfill humanitarian aid verification:' }]
+            parts: [{ text: 'We collect only the data strictly required to authenticate accounts, verify donations, and vet accredited organizations:' }]
           },
           {
             type: 'table',
             headers: ['Data Category', 'Specific Data Elements', 'Purpose of Processing'],
             rows: [
-              ['Identity Data', 'Public Display Name, User Role, Profile Avatar', 'Public donor ledger attribution and verified receipt generation.'],
-              ['Contact Data', 'Mobile Contact Number (Philippine +63 format), Verified Email Address', 'Two-factor SMS OTP authentication, disaster alert notifications, and receipt confirmation.'],
-              ['Location Data', 'Region, Province, City/Municipality, Barangay (PSGC Standard)', 'Geographic matching of relief donors to nearby regional calamity zones.'],
-              ['Financial & Audit Data', 'GCash/Maya/Bank Reference #, Receipt Image, Sepolia Audit Transaction Hash', 'AI receipt verification and immutable gasless on-chain audit reconciliation.'],
-              ['Institutional Data', 'SEC Certificate, DSWD Permit #, Official NGO Name, Representative Name', 'Accreditation verification and anti-fraud institutional compliance.']
+              ['Identity & Profile Data', 'Display Name, Legal Name, Avatar, Bio, Optional Social Links', 'Public donor attribution (unless hidden via Anonymous Mode) and verified receipt generation.'],
+              ['Contact & Security Data', 'Verified Email Address, Optional Philippine Mobile Number (+63), Active Session & Trusted Device Logs', 'Email OTP verification, optional SMS verification, TOTP 2FA protection, security alerts, and receipt delivery.'],
+              ['Location Data', 'Region, Province, City/Municipality, Barangay (PSGC Standard)', 'Regional disaster context and optional profile location display.'],
+              ['Donation & Audit Data', 'PHP Amount, Payment Channel (GCash/Maya/Bank/Card), Receipt Reference #, Uploaded Receipt Image, Sepolia Tx Hash', 'AI Vision OCR validation, duplicate reference prevention, NGO reconciliation, and gasless on-chain audit logging.'],
+              ['Institutional KYC Data', 'SEC Registration #, SEC Certificate, DSWD Permit #, Authorized Representative & Official Payout Accounts', 'NGO legitimacy vetting, anti-fraud compliance, and transparent payout routing.']
             ]
           }
         ]
@@ -292,22 +323,22 @@ const LEGAL_DOCUMENTS = [
         blocks: [
           {
             type: 'p',
-            parts: [{ text: 'We process personal data under the following legal bases recognized by the Data Privacy Act of 2012:' }]
+            parts: [{ text: 'We process personal data under the legal bases recognized by the Data Privacy Act of 2012:' }]
           },
           {
             type: 'bullets',
             items: [
               {
                 lead: 'Explicit Consent (Section 12.a):',
-                text: 'Freely given, specific, and informed consent indicated when creating an account or submitting a donation.'
+                text: 'Informed consent given when registering an account, submitting KYC accreditation documents, or completing a donation.'
               },
               {
                 lead: 'Contractual Necessity (Section 12.b):',
-                text: 'Necessary for the fulfillment of the user agreement and execution of relief contribution contracts.'
+                text: 'Required to verify payment receipts, issue auditable records, manage disputes, and deliver account security notifications.'
               },
               {
                 lead: 'Legitimate Humanitarian Interest (Section 12.f):',
-                text: 'Vital public interest in ensuring disaster relief transparently reaches calamity-stricken communities during declared States of Calamity.'
+                text: 'Preventing charity fraud and preserving transparent public accounting during Philippine disaster relief operations.'
               }
             ]
           }
@@ -316,30 +347,30 @@ const LEGAL_DOCUMENTS = [
       {
         id: 'privacy-3',
         num: '03',
-        title: 'Data Protection & Cryptographic Security',
+        title: 'Account Security & Privacy Controls',
         blocks: [
           {
             type: 'p',
-            parts: [{ text: 'BBDRTS enforces bank-grade organizational, physical, and technical safeguards:' }]
+            parts: [{ text: 'BBDRTS implements layered technical safeguards alongside user-controlled privacy settings:' }]
           },
           {
             type: 'bullets',
             items: [
               {
-                lead: 'Encryption at Rest & in Transit:',
-                text: 'All database records are encrypted with AES-256; web traffic is secured exclusively via TLS 1.3 with strict HSTS headers.'
+                lead: 'Password Hashing & Session Protection:',
+                text: 'Passwords are salted and hashed with bcrypt (cost factor 10). Authenticated sessions use signed JWT tokens with active session management, login alerts, and remote session revocation.'
               },
               {
-                lead: 'Cryptographic Salting:',
-                text: 'Passwords, OTP pins, and confidential references are hashed using industry-standard bcrypt with high cost factors.'
+                lead: 'Multi-Factor Verification:',
+                text: 'Users can enable TOTP Authenticator App 2FA with single-use recovery codes, alongside Email OTP verification for registration, sensitive account changes, and account recovery.'
               },
               {
-                lead: 'Privacy-Preserving Public Ledger:',
-                text: 'On-chain audit events record only anonymized campaign and donation hashes. Personal identifiers like full names, emails, or phone numbers are never published on the public blockchain.'
+                lead: 'Anonymous Donor Mode & Badge Privacy:',
+                text: 'Donors can enable Anonymous Donor Mode (which masks their name on public feeds and restricts public profile viewing), mark individual donations anonymous, or hide their Giving Circle badge at any time in Account Settings.'
               },
               {
-                lead: 'Zero Data Selling:',
-                text: 'We NEVER sell, lease, monetize, or disclose donor or user records to commercial advertising networks or third-party marketing entities.'
+                lead: 'Privacy-Preserving On-Chain Ledger:',
+                text: 'Email addresses, phone numbers, and private credentials are never written to the public Ethereum Sepolia blockchain. We never sell or share personal data with third-party advertisers.'
               }
             ]
           }
@@ -352,15 +383,15 @@ const LEGAL_DOCUMENTS = [
         blocks: [
           {
             type: 'p',
-            parts: [{ text: 'As a data subject registered on BBDRTS, you are entitled to the full protection of your statutory rights:' }]
+            parts: [{ text: 'Registered users can exercise their statutory rights directly through Account Settings or by contacting our platform team:' }]
           },
           {
             type: 'rights',
             items: [
-              { title: 'Right to be Informed', body: 'You have the right to know whether your personal data shall be, are being, or have been processed.' },
-              { title: 'Right of Access', body: 'You may request reasonable access to your personal information and audit logs stored on our systems.' },
-              { title: 'Right to Rectification', body: 'You can dispute inaccuracies and modify your profile details anytime via your Account Settings.' },
-              { title: 'Right to Erasure / Blocking', body: 'You may request account deletion, subject to statutory 5-year disaster accounting retention rules.' }
+              { title: 'Right to be Informed', body: 'Clear disclosure of what personal data is collected, how receipts are verified, and what appears on public audit feeds.' },
+              { title: 'Right of Access & Portability', body: 'Download a structured JSON export of your profile, donations, and activity history anytime from Account Settings.' },
+              { title: 'Right to Rectification', body: 'Update your display name, bio, location, avatar, social links, and privacy preferences directly in your account.' },
+              { title: 'Right to Erasure (30-Day Grace Period)', body: 'Schedule account deletion with a 30-day cancellation grace period; immutable on-chain audit hashes remain anonymized for public integrity.' }
             ]
           }
         ]
@@ -368,14 +399,14 @@ const LEGAL_DOCUMENTS = [
       {
         id: 'privacy-5',
         num: '05',
-        title: 'Data Retention & Disposal',
+        title: 'Data Retention & Account Deletion',
         blocks: [
           {
             type: 'p',
             parts: [
-              { text: 'Personal data is retained only for as long as necessary to achieve humanitarian auditing purposes. Under applicable Philippine disaster risk accounting standards and Commission on Audit (COA) guidelines, disaster contribution records and allocation receipts are retained for a statutory period of ' },
-              { text: 'five (5) years following campaign completion', bold: true },
-              { text: ', after which records are anonymized or cryptographically shredded.' }
+              { text: 'When you request account deletion, your account enters a ' },
+              { text: '30-day grace period', bold: true },
+              { text: ' during which you may cancel the request before permanent deactivation takes effect. Because verified disaster relief records are notarized on the public Ethereum Sepolia ledger and subject to Philippine humanitarian audit standards, anonymized transaction hashes and aggregate campaign totals remain preserved for public accountability.' }
             ]
           }
         ]
@@ -383,20 +414,21 @@ const LEGAL_DOCUMENTS = [
       {
         id: 'privacy-6',
         num: '06',
-        title: 'Contact our Data Protection Officer (DPO)',
+        title: 'Data Protection & Governance Contact',
         blocks: [
           {
             type: 'p',
-            parts: [{ text: 'For inquiries, complaints, or exercising your data rights under RA 10173, you may contact our designated Data Protection Officer:' }]
+            parts: [{ text: 'For privacy inquiries, data correction requests, or concerns under RA 10173, contact the BBDRTS platform governance team:' }]
           },
           {
             type: 'contact',
             tone: 'emerald',
             icon: 'mail',
-            title: 'BBDRTS Data Protection Office',
+            title: 'BBDRTS Governance & Data Privacy Desk',
             lines: [
-              { label: 'Email', value: 'privacy@bbdrts.ph', href: 'mailto:privacy@bbdrts.ph' },
-              { label: 'Address', value: '37 EDSA cor. Boni Ave, Mandaluyong City, Metro Manila, Philippines' }
+              { label: 'Official Email', value: 'bbdrts@gmail.com', href: 'mailto:bbdrts@gmail.com' },
+              { label: 'Institution', value: 'College of Computer Studies, Saint Joseph College (SJC)' },
+              { label: 'Location', value: 'Maasin City, Southern Leyte, Philippines' }
             ]
           }
         ]
@@ -408,10 +440,10 @@ const LEGAL_DOCUMENTS = [
     name: 'Aid Integrity & Anti-Fraud',
     shortName: 'Aid Integrity',
     icon: 'shield',
-    version: 'Version 2.4',
-    effectiveDate: 'November 1, 2026',
-    governingBody: 'NDRRMC, PNP-ACG & NBI Liaison',
-    summary: 'Zero-tolerance verification standards, AI OCR receipt validation, milestone disbursements, and sanctions against fraudulent campaigns.',
+    version: 'Version 2.5',
+    effectiveDate: 'December 2026',
+    governingBody: 'BBDRTS Audit Governance · PNP-ACG & NBI Referral',
+    summary: 'Zero-tolerance NGO accreditation, AI OCR receipt validation, live hazard radar context, and transparent disbursement accountability.',
     clauses: [
       {
         id: 'integrity-1',
@@ -421,18 +453,34 @@ const LEGAL_DOCUMENTS = [
           {
             type: 'p',
             parts: [
-              { text: 'BBDRTS operates under an uncompromising ' },
+              { text: 'BBDRTS enforces a ' },
               { text: 'Zero-Tolerance Anti-Fraud Policy', bold: true },
-              { text: '. Every disaster relief campaign must strictly pass four independent verification pillars before funds can be withdrawn or disbursed:' }
+              { text: ' anchored on four operational verification pillars across every campaign lifecycle:' }
             ]
           },
           {
             type: 'pillars',
             items: [
-              { num: '01', title: 'Statutory Accreditation Vetting', body: 'Mandatory cross-verification of SEC Non-Profit Registration and DSWD Authority to Solicit licenses.' },
-              { num: '02', title: 'Ground Photographic & GPS Evidence', body: 'Mandatory minimum of ground disaster aftermath photos verified against PAGASA and NDRRMC calamity telemetry.' },
-              { num: '03', title: 'AI OCR Receipt & Duplicate Reference Inspection', body: 'Every commercial invoice and fiat slip is scanned to ensure reference IDs and vendor TINs are authentic.' },
-              { num: '04', title: 'Milestone-Based Smart Contract Release', body: 'Campaign funds are released in stepped tranches matching operational logistics milestones.' }
+              {
+                num: '01',
+                title: 'SEC & DSWD Institutional Vetting',
+                body: 'Organizations undergo administrator review of SEC Non-Profit Registration, DSWD accreditation records, authorized signatory details, and verified official payout accounts before publishing campaigns.'
+              },
+              {
+                num: '02',
+                title: 'GIS Hazard Context & Ground Evidence',
+                body: 'Campaigns are mapped using Philippine PSGC location data alongside live USGS Earthquake, NASA EONET, and Open-Meteo weather/radar telemetry, backed by NGO-submitted disaster aftermath and field delivery photos.'
+              },
+              {
+                num: '03',
+                title: 'AI Vision OCR & Duplicate Reference Inspection',
+                body: 'Uploaded GCash, Maya, and bank payment slips are scanned by automated Vision OCR and checked against recorded reference numbers to flag forged, mismatched, or recycled receipts.'
+              },
+              {
+                num: '04',
+                title: 'Gasless On-Chain Proof & NGO Trust Scoring',
+                body: 'Confirmed donations and documented NGO field disbursements are notarized gaslessly on Ethereum Sepolia and reflected in each organization’s public Trust Score and audit trail.'
+              }
             ]
           }
         ]
@@ -440,26 +488,26 @@ const LEGAL_DOCUMENTS = [
       {
         id: 'integrity-2',
         num: '02',
-        title: 'Sanctions for Fraudulent Relief Campaigns',
+        title: 'Sanctions for Fraudulent Activity',
         blocks: [
           {
             type: 'p',
-            parts: [{ text: 'Any organization, representative, or individual found attempting to siphon relief aid, upload forged receipts, misrepresent disaster severity, or duplicate transaction claims shall face immediate and irreversible sanctions:' }]
+            parts: [{ text: 'Any organization, representative, or user found fabricating receipts, misrepresenting disaster operations, or misappropriating relief contributions faces decisive platform sanctions:' }]
           },
           {
             type: 'bullets',
             items: [
               {
-                lead: 'Immediate Account Freezing & Blacklisting:',
-                text: 'Permanent deactivation of organizational profile and smart contract addresses across the entire BBDRTS network.'
+                lead: 'Immediate Campaign Deactivation & Account Suspension:',
+                text: 'Administrators immediately halt affected campaigns, revoke NGO accreditation status, and suspend offending accounts across the platform.'
               },
               {
-                lead: 'Forfeiture of Calamity Reserve:',
-                text: 'Immediate transfer of remaining campaign funds to the National Disaster Risk Reduction & Management Council (NDRRMC) emergency reserve pool.'
+                lead: 'Public Audit Flagging & Dispute Adjudication:',
+                text: 'Disputed transactions and governance actions are preserved in the platform audit trail so affected donors and oversight bodies have a complete evidentiary record.'
               },
               {
-                lead: 'Statutory Criminal Referral:',
-                text: 'Formal referral to the Philippine National Police Anti-Cybercrime Group (PNP-ACG) and National Bureau of Investigation (NBI) Cybercrime Division for prosecution under RA 10175 (Cybercrime Prevention Act) and Article 315 of the Revised Penal Code (Swindling / Estafa).'
+                lead: 'Law Enforcement & Regulatory Referral:',
+                text: 'Documented fraud evidence may be referred to the Philippine National Police Anti-Cybercrime Group (PNP-ACG), the National Bureau of Investigation (NBI) Cybercrime Division, SEC, or DSWD for investigation under RA 10175 (Cybercrime Prevention Act) and Article 315 of the Revised Penal Code (Estafa).'
               }
             ]
           }
@@ -468,20 +516,21 @@ const LEGAL_DOCUMENTS = [
       {
         id: 'integrity-3',
         num: '03',
-        title: 'Whistleblower & Fraud Reporting Desk',
+        title: 'Reporting Suspicious Activity & Emergency Liaison',
         blocks: [
           {
             type: 'p',
-            parts: [{ text: 'If you observe discrepancies in relief distribution, missing field photo evidence, or suspect fraudulent activity on any active relief campaign, please report it immediately to our 24/7 Aid Integrity Desk:' }]
+            parts: [{ text: 'If you notice a receipt discrepancy, uncredited transfer, missing disbursement proof, or suspected fraudulent campaign, file a formal Donation Dispute directly from your receipt or contact our Aid Integrity Desk:' }]
           },
           {
             type: 'contact',
             tone: 'danger',
             icon: 'security',
-            title: 'BBDRTS Humanitarian Aid Integrity Desk',
+            title: 'BBDRTS Aid Integrity & Reporting Desk',
             lines: [
-              { label: 'Hotline', value: '(02) 8911-5061 (NDRRMC Liaison) / 911' },
-              { label: 'Confidential Email', value: 'integrity@bbdrts.ph', href: 'mailto:integrity@bbdrts.ph' }
+              { label: 'In-Platform Action', value: 'File a Donation Dispute directly from any receipt in My Donations' },
+              { label: 'Confidential Email', value: 'bbdrts@gmail.com', href: 'mailto:bbdrts@gmail.com' },
+              { label: 'National Emergency', value: '911 · NDRRMC Operations Center (02) 8911-5061' }
             ]
           }
         ]
