@@ -16,6 +16,7 @@ const ALL_SCOPES = [
   'donors',
   'public_stats',
   'disputes',
+  'reports',
   'announcements',
   'maintenance',
   'notifications',
@@ -155,6 +156,11 @@ function resolveScopesForRequest(method, rawPath, reqBody = null) {
     p.startsWith('/api/admin/disputes')
   ) {
     return ['disputes', 'donations', 'campaigns', 'public_stats', 'audit', 'notifications'];
+  }
+
+  // Community Safety & Content Reports (campaigns, NGOs, donor profiles)
+  if (p.startsWith('/api/reports') || p.startsWith('/api/admin/reports')) {
+    return ['reports', 'audit', 'notifications'];
   }
 
   // Manual donation verification & submissions

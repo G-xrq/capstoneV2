@@ -296,7 +296,7 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
   }, [dbUser, filter]);
 
   useRealtimeSync(
-    ['notifications', 'donations', 'manual_donations', 'disbursements', 'organizations', 'announcements', 'disputes'],
+    ['notifications', 'donations', 'manual_donations', 'disbursements', 'organizations', 'announcements', 'disputes', 'reports'],
     () => {
       if (dbUser) fetchNotifications(1, false, activeFilterRef.current);
     },

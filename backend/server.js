@@ -8048,6 +8048,351 @@ app.patch('/api/admin/disputes/:id', authenticateToken, async (req, res) => {
   }
 });
 
+// ══════════════════════════════════════════════════════════════════════════════
+// COMMUNITY SAFETY & CONTENT REPORTING (Campaigns, Accredited NGOs, Donor Profiles)
+// ══════════════════════════════════════════════════════════════════════════════
+const REPORT_TARGET_TYPES = new Set(['campaign', 'organization', 'donor']);
+const REPORT_CATEGORIES = {
+  campaign: new Set([
+    'SUSPECTED_FRAUD',
+    'FAKE_DISASTER_MEDIA',
+    'MISLEADING_BUDGET',
+    'MISSING_DISBURSEMENT_PROOF',
+    'DUPLICATE_CAMPAIGN',
+    'INAPPROPRIATE_CONTENT'
+  ]),
+  organization: new Set([
+    'IMPERSONATION',
+    'QUESTIONABLE_CREDENTIALS',
+    'SUSPICIOUS_PAYOUT_ACCOUNT',
+    'UNFULFILLED_AID',
+    'UNETHICAL_CONDUCT'
+  ]),
+  donor: new Set([
+    'OFFENSIVE_PROFILE',
+    'SPAM_OR_MALICIOUS_LINKS',
+    'IMPERSONATION',
+    'HARASSMENT_OR_ABUSE'
+  ])
+};
+
+const REPORT_CATEGORY_LABELS = {
+  SUSPECTED_FRAUD: 'Suspected Fraud or Scam',
+  FAKE_DISASTER_MEDIA: 'Fake or Recycled Disaster Photos',
+  MISLEADING_BUDGET: 'Misleading Budget or Allocation',
+  MISSING_DISBURSEMENT_PROOF: 'Missing Disbursement Proof',
+  DUPLICATE_CAMPAIGN: 'Duplicate Campaign',
+  INAPPROPRIATE_CONTENT: 'Inappropriate Content',
+  IMPERSONATION: 'Impersonation',
+  QUESTIONABLE_CREDENTIALS: 'Questionable SEC/DSWD Credentials',
+  SUSPICIOUS_PAYOUT_ACCOUNT: 'Suspicious Payout Account',
+  UNFULFILLED_AID: 'Unfulfilled Relief Commitments',
+  UNETHICAL_CONDUCT: 'Unethical or Partisan Conduct',
+  OFFENSIVE_PROFILE: 'Offensive Name, Bio, or Avatar',
+  SPAM_OR_MALICIOUS_LINKS: 'Spam or Malicious Social Links',
+  HARASSMENT_OR_ABUSE: 'Harassment or Abusive Behavior'
+};
+
+// POST /api/reports — Submit a community safety report (authenticated users only)
+app.post('/api/reports', authenticateToken, rateLimiter(10, 15 * 60 * 1000), async (req, res) => {
+  try {
+    const targetType = String(req.body?.targetType || '').trim().toLowerCase();
+    const targetId = parseInt(req.body?.targetId, 10);
+    const category = String(req.body?.category || '').trim().toUpperCase();
+    const cleanDetails = String(req.body?.details || '').trim();
+
+    if (!REPORT_TARGET_TYPES.has(targetType)) {
+      return res.status(400).json({ error: 'Invalid report target type.' });
+    }
+    if (!Number.isFinite(targetId) || targetId <= 0) {
+      return res.status(400).json({ error: 'A valid target ID is required.' });
+    }
+    if (!REPORT_CATEGORIES[targetType]?.has(category)) {
+      return res.status(400).json({ error: 'Please select a valid report reason.' });
+    }
+    if (cleanDetails.length < 15) {
+      return res.status(400).json({ error: 'Please provide at least 15 characters describing your concern.' });
+    }
+    if (cleanDetails.length > 1500) {
+      return res.status(400).json({ error: 'Report details must be 1,500 characters or fewer.' });
+    }
+
+    const reporterId = Number(req.user.id);
+    const reporterRole = String(req.user.role || 'donor').toLowerCase();
+    const reporterEmail = req.user.email || req.user.username || '';
+    const reporterName = req.user.display_name || req.user.name || req.user.org_name || reporterEmail || 'User';
+
+    // Prevent self-reporting
+    if (targetType === 'donor' && reporterRole === 'donor' && targetId === reporterId) {
+      return res.status(400).json({ error: 'You cannot report your own profile.' });
+    }
+    if (targetType === 'organization' && reporterRole === 'organization' && targetId === reporterId) {
+      return res.status(400).json({ error: 'You cannot report your own organization.' });
+    }
+
+    // Verify target exists and resolve canonical label server-side
+    let targetLabel = '';
+    if (targetType === 'campaign') {
+      const [cRows] = await db.query(
+        'SELECT Campaign_ID, Campaign_Title, Org_ID FROM CAMPAIGN WHERE Campaign_ID = ? LIMIT 1',
+        [targetId]
+      );
+      if (!cRows || cRows.length === 0) {
+        return res.status(404).json({ error: 'Campaign not found.' });
+      }
+      if (reporterRole === 'organization' && Number(cRows[0].Org_ID) === reporterId) {
+        return res.status(400).json({ error: 'You cannot report your own campaign.' });
+      }
+      targetLabel = cRows[0].Campaign_Title || `Campaign #${targetId}`;
+    } else if (targetType === 'organization') {
+      const [oRows] = await db.query(
+        'SELECT Org_ID, Org_Name FROM ORGANIZATION WHERE Org_ID = ? LIMIT 1',
+        [targetId]
+      );
+      if (!oRows || oRows.length === 0) {
+        return res.status(404).json({ error: 'Organization not found.' });
+      }
+      targetLabel = oRows[0].Org_Name || `Organization #${targetId}`;
+    } else if (targetType === 'donor') {
+      const [dRows] = await db.query(
+        `SELECT Donor_ID, Display_Name, Legal_Name, Name, Username, COALESCE(Is_Anonymous, 0) as Is_Anonymous,
+                COALESCE(Is_Deleted, 0) as Is_Deleted
+         FROM DONOR WHERE Donor_ID = ? LIMIT 1`,
+        [targetId]
+      );
+      if (!dRows || dRows.length === 0 || Number(dRows[0].Is_Deleted) === 1) {
+        return res.status(404).json({ error: 'Donor profile not found.' });
+      }
+      if (Number(dRows[0].Is_Anonymous) === 1) {
+        return res.status(400).json({ error: 'This donor profile is private.' });
+      }
+      const rawName = (dRows[0].Display_Name || dRows[0].Legal_Name || dRows[0].Name || '').trim();
+      targetLabel = (rawName && !rawName.includes('@')) ? rawName : `Donor #${targetId}`;
+    }
+
+    // Anti-abuse: prevent duplicate active reports by the same user on the same target
+    const [existing] = await db.query(
+      `SELECT Ticket_Code FROM CONTENT_REPORT
+       WHERE Target_Type = ? AND Target_ID = ? AND Reporter_ID = ? AND Reporter_Role = ?
+         AND Status IN ('OPEN', 'UNDER_REVIEW')
+       LIMIT 1`,
+      [targetType, targetId, reporterId, reporterRole]
+    );
+    if (existing && existing.length > 0) {
+      return res.status(409).json({
+        error: `You already have an open report (${existing[0].Ticket_Code}) under review for this ${targetType}.`
+      });
+    }
+
+    const ticketCode = `RPT-${Date.now().toString(36).toUpperCase().slice(-4)}${Math.random().toString(36).toUpperCase().slice(2, 4)}`;
+    const [ins] = await db.query(
+      `INSERT INTO CONTENT_REPORT (
+        Ticket_Code, Target_Type, Target_ID, Target_Label,
+        Reporter_ID, Reporter_Role, Reporter_Email, Reporter_Name,
+        Category, Details, Status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN')`,
+      [
+        ticketCode, targetType, targetId, targetLabel,
+        reporterId, reporterRole, reporterEmail, reporterName,
+        category, cleanDetails
+      ]
+    );
+
+    const reportId = ins.insertId || ins[0]?.insertId;
+    const categoryLabel = REPORT_CATEGORY_LABELS[category] || category;
+    const targetTypePretty = targetType === 'organization' ? 'NGO' : targetType === 'campaign' ? 'Campaign' : 'Donor Profile';
+
+    // Notify Administrators
+    try {
+      const [admins] = await db.query('SELECT Username FROM ADMINISTRATOR LIMIT 5');
+      const adminEmails = (admins && admins.length > 0)
+        ? admins.map((a) => a.Username).filter(Boolean)
+        : ['bbdrts@gmail.com'];
+      for (const aEmail of adminEmails) {
+        await sendNotificationToUser({
+          userEmail: aEmail,
+          role: 'admin',
+          type: 'SECURITY',
+          title: `Safety Report Filed (${ticketCode}): ${targetTypePretty}`,
+          message: `${reporterName} reported ${targetTypePretty.toLowerCase()} "${targetLabel}" for ${categoryLabel}. Details: ${cleanDetails.slice(0, 180)}`,
+          referenceId: ticketCode,
+          referenceType: 'REPORT',
+          link: '/admin?tab=reports'
+        });
+      }
+    } catch (_) {}
+
+    logActivity({
+      req,
+      activity: `${reporterName} filed safety report ${ticketCode} against ${targetTypePretty} "${targetLabel}" (${categoryLabel})`,
+      userName: reporterName,
+      userEmail: reporterEmail,
+      role: reporterRole.toUpperCase(),
+      target: `Report ${ticketCode} · ${targetTypePretty} #${targetId}`,
+      category: 'ADMIN_SECURITY',
+      status: 'WARNING',
+      details: { reportId, ticketCode, targetType, targetId, targetLabel, category, details: cleanDetails }
+    }).catch(() => {});
+
+    try { realtimeBus.publish(['reports', 'audit', 'notifications'], { reportId, ticketCode, targetType, targetId }); } catch (_) {}
+
+    return res.status(201).json({
+      success: true,
+      message: `Report ${ticketCode} submitted to platform administrators for review.`,
+      report: {
+        id: reportId,
+        ticketCode,
+        targetType,
+        targetId,
+        targetLabel,
+        category,
+        categoryLabel,
+        status: 'OPEN',
+        createdAt: new Date().toISOString()
+      }
+    });
+  } catch (err) {
+    console.error('Error in POST /api/reports:', err);
+    return res.status(500).json({ error: 'Failed to submit report.' });
+  }
+});
+
+// GET /api/admin/reports — List all community safety reports for Admin review
+app.get('/api/admin/reports', authenticateToken, async (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Access denied. Admin privileges required.' });
+  }
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  try {
+    const [rows] = await db.query(`
+      SELECT
+        r.Report_ID as id,
+        r.Ticket_Code as ticketCode,
+        r.Target_Type as targetType,
+        r.Target_ID as targetId,
+        r.Target_Label as targetLabel,
+        r.Reporter_ID as reporterId,
+        r.Reporter_Role as reporterRole,
+        r.Reporter_Email as reporterEmail,
+        r.Reporter_Name as reporterName,
+        r.Category as category,
+        r.Details as details,
+        r.Status as status,
+        r.Admin_Action as adminAction,
+        r.Admin_Notes as adminNotes,
+        r.Reviewed_By as reviewedBy,
+        r.Reviewed_At as reviewedAt,
+        r.Created_At as createdAt,
+        c.Is_Active as campaignIsActive,
+        o.Verification_Status as orgVerificationStatus
+      FROM CONTENT_REPORT r
+      LEFT JOIN CAMPAIGN c ON (r.Target_Type = 'campaign' AND r.Target_ID = c.Campaign_ID)
+      LEFT JOIN ORGANIZATION o ON (r.Target_Type = 'organization' AND r.Target_ID = o.Org_ID)
+      ORDER BY
+        CASE WHEN r.Status = 'OPEN' THEN 0 WHEN r.Status = 'UNDER_REVIEW' THEN 1 ELSE 2 END ASC,
+        r.Report_ID DESC
+      LIMIT 300
+    `);
+
+    const formatted = (rows || []).map((r) => ({
+      ...r,
+      categoryLabel: REPORT_CATEGORY_LABELS[r.category] || r.category,
+      campaignIsActive: r.targetType === 'campaign' ? (r.campaignIsActive !== 0 && r.campaignIsActive !== false) : null
+    }));
+
+    return res.json({ reports: formatted });
+  } catch (err) {
+    console.error('Error in GET /api/admin/reports:', err);
+    return res.status(500).json({ error: 'Failed to load safety reports.' });
+  }
+});
+
+// PATCH /api/admin/reports/:id — Review, resolve, or dismiss a community safety report
+app.patch('/api/admin/reports/:id', authenticateToken, async (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Access denied. Admin privileges required.' });
+  }
+  try {
+    const reportId = parseInt(req.params.id, 10);
+    const cleanStatus = String(req.body?.status || '').trim().toUpperCase();
+    const cleanAction = String(req.body?.adminAction || '').trim().slice(0, 64);
+    const cleanNotes = String(req.body?.adminNotes || '').trim().slice(0, 1500);
+    const deactivateCampaign = Boolean(req.body?.deactivateCampaign);
+
+    if (!['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED'].includes(cleanStatus)) {
+      return res.status(400).json({ error: 'Invalid report status.' });
+    }
+
+    const [rows] = await db.query('SELECT * FROM CONTENT_REPORT WHERE Report_ID = ? LIMIT 1', [reportId]);
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ error: 'Report not found.' });
+    }
+    const rpt = rows[0];
+    const adminActor = req.user.email || req.user.username || 'bbdrts@gmail.com';
+    const reviewedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    let campaignDeactivated = false;
+    if (deactivateCampaign && rpt.Target_Type === 'campaign' && cleanStatus === 'RESOLVED') {
+      await db.query('UPDATE CAMPAIGN SET Is_Active = 0 WHERE Campaign_ID = ?', [rpt.Target_ID]);
+      invalidateCampaignsCache();
+      campaignDeactivated = true;
+    }
+
+    const effectiveAction = cleanAction || (campaignDeactivated ? 'Campaign Suspended' : (cleanStatus === 'DISMISSED' ? 'No Violation Found' : 'Reviewed by Admin'));
+
+    await db.query(
+      `UPDATE CONTENT_REPORT
+       SET Status = ?, Admin_Action = ?, Admin_Notes = ?, Reviewed_By = ?, Reviewed_At = ?
+       WHERE Report_ID = ?`,
+      [cleanStatus, effectiveAction, cleanNotes || null, adminActor, reviewedAt, reportId]
+    );
+
+    // Notify the reporter when report is resolved or dismissed
+    if ((cleanStatus === 'RESOLVED' || cleanStatus === 'DISMISSED') && rpt.Reporter_Email) {
+      sendNotificationToUser({
+        userEmail: rpt.Reporter_Email,
+        role: rpt.Reporter_Role || 'donor',
+        type: 'SYSTEM',
+        title: `Safety Report ${rpt.Ticket_Code} ${cleanStatus === 'RESOLVED' ? 'Resolved' : 'Closed'}`,
+        message: `Your report regarding "${rpt.Target_Label || rpt.Target_Type}" has been reviewed by administrators (${effectiveAction}).${cleanNotes ? ` Note: ${cleanNotes}` : ''}`,
+        referenceId: rpt.Ticket_Code,
+        referenceType: 'REPORT',
+        link: '/'
+      }).catch(() => {});
+    }
+
+    logActivity({
+      req,
+      activity: `Admin updated safety report ${rpt.Ticket_Code} (${rpt.Target_Label || rpt.Target_Type}) to ${cleanStatus}${campaignDeactivated ? ' and suspended campaign' : ''}`,
+      userName: req.user.name || 'Administrator',
+      userEmail: adminActor,
+      role: 'ADMIN',
+      target: `Report ${rpt.Ticket_Code}`,
+      category: 'ADMIN_SECURITY',
+      status: cleanStatus === 'RESOLVED' ? 'SUCCESS' : 'INFO',
+      details: { reportId, ticketCode: rpt.Ticket_Code, status: cleanStatus, adminAction: effectiveAction, campaignDeactivated }
+    }).catch(() => {});
+
+    const scopes = campaignDeactivated
+      ? ['reports', 'campaigns', 'public_stats', 'audit', 'notifications']
+      : ['reports', 'audit', 'notifications'];
+    try { realtimeBus.publish(scopes, { reportId, ticketCode: rpt.Ticket_Code, status: cleanStatus }); } catch (_) {}
+
+    return res.json({
+      success: true,
+      message: campaignDeactivated
+        ? `Report ${rpt.Ticket_Code} resolved and campaign suspended.`
+        : `Report ${rpt.Ticket_Code} marked as ${cleanStatus.replace('_', ' ')}.`,
+      status: cleanStatus,
+      adminAction: effectiveAction,
+      campaignDeactivated
+    });
+  } catch (err) {
+    console.error('Error in PATCH /api/admin/reports/:id:', err);
+    return res.status(500).json({ error: 'Failed to update report.' });
+  }
+});
+
 app.post('/api/donations/verify-mock-gateway', async (req, res) => {
   const { campaign_id, amount, method, wallet_address, is_anonymous, ref_no, receipt_base64 } = req.body;
   if (!campaign_id || !amount || !method) return res.status(400).json({ error: 'Missing parameters.' });

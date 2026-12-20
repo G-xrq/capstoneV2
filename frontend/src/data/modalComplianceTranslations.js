@@ -572,5 +572,117 @@ export const MODAL_COMPLIANCE_PHRASE_PAIRS = [
     'This research demonstrates how gasless Ethereum Sepolia audit anchoring, Philippine PHP digital payment rails (Xendit QR Ph, GCash, Maya, and Bank transfers), AI Vision OCR receipt checks, and real-time GIS hazard mapping (USGS, NASA EONET, and Open-Meteo) work together to strengthen public trust and accountability during typhoons, earthquakes, volcanic unrest, and flooding.',
     'Ipinapakita ng pananaliksik na ito kung paano nagsasama-sama ang libreng pag-notaryo sa Ethereum Sepolia, mga digital payment rail sa Pilipinas (Xendit QR Ph, GCash, Maya, at Bank transfer), AI Vision OCR ng resibo, at live na mapa ng sakuna (USGS, NASA EONET, at Open-Meteo) upang palakasin ang tiwala at transparency sa panahon ng bagyo, lindol, pagsabog ng bulkan, at baha.',
     'Gipakita niining panukiduki kon giunsa paghiusa ang libreng pag-notaryo sa Ethereum Sepolia, mga digital payment rail sa Pilipinas (Xendit QR Ph, GCash, Maya, ug Bank transfer), AI Vision OCR sa resibo, ug live nga mapa sa katalagman (USGS, NASA EONET, ug Open-Meteo) aron mapalig-on ang pagsalig ug transparency panahon sa bagyo, linog, pagbuto sa bulkan, ug baha.'
-  ]
+  ],
+
+  // =========================================================================
+  // 5. COMMUNITY REPORTING & ADMIN SAFETY QUEUE (ReportModal & AdminReportsPanel)
+  // =========================================================================
+  ['Aid Integrity', 'Integridad ng Tulong', 'Integridad sa Tabang'],
+  ['Report', 'I-report', 'I-report'],
+  ['Report Campaign', 'I-report ang Kampanya', 'I-report ang Kampanya'],
+  ['Report Organization', 'I-report ang Organisasyon', 'I-report ang Organisasyon'],
+  ['Report Donor Profile', 'I-report ang Profile ng Donor', 'I-report ang Profile sa Donor'],
+  ['Submit Report', 'Isumite ang Report', 'Isumite ang Report'],
+  ['Submitting...', 'Isinusumite...', 'Gisumite...'],
+  ['Report Submitted for Review', 'Naisumite ang Report para sa Pagsusuri', 'Nasumite ang Report alang sa Pagsusi'],
+  [
+    'Thank you for helping protect the integrity of Philippine disaster relief on BBDRTS. Administrators have been notified and will review this privately.',
+    'Salamat sa pagtulong na maprotektahan ang integridad ng tulong pang-sakuna sa BBDRTS. Naabisuhan na ang mga administrador at susuriin nila ito nang pribado.',
+    'Salamat sa pagtabang nga mapanalipdan ang integridad sa tabang sa katalagman sa BBDRTS. Gipahibalo na ang mga administrador ug susihon nila kini nga pribado.'
+  ],
+  ['Reference Ticket', 'Ticket ng Sanggunian', 'Reference Ticket'],
+  ['Done', 'Tapos na', 'Human na'],
+  ['Sign In Required', 'Kailangang Mag-sign In', 'Kinahanglan Mag-sign In'],
+  [
+    'To prevent spam and allow administrators to notify you when your report is reviewed, please sign in before flagging a campaign, NGO, or donor profile.',
+    'Upang maiwasan ang spam at maabisuhan ka ng mga administrador kapag nasuri ang iyong report, mangyaring mag-sign in bago mag-report ng kampanya, NGO, o donor profile.',
+    'Aron malikayan ang spam ug mapahibalo ka sa mga administrador kon masusi na ang imong report, palihog pag-sign in sa dili pa mo-report og kampanya, NGO, o donor profile.'
+  ],
+  ['Sign In to Report', 'Mag-sign In upang Mag-report', 'Pag-sign In aron Mo-report'],
+  ['Reason for Report', 'Dahilan ng Pag-report', 'Hinungdan sa Pag-report'],
+  ['Supporting Details', 'Mga Detalye ng Suporta', 'Mga Detalye sa Suporta'],
+  [
+    'Describe what appears suspicious, inaccurate, or harmful (minimum 15 characters)...',
+    'Ilarawan kung ano ang kahina-hinala, mali, o nakakapinsala (hindi bababa sa 15 karakter)...',
+    'Ihulagway kon unsa ang kadudahan, sayop, o makadaot (labing menos 15 ka karakter)...'
+  ],
+  [
+    'Reports are reviewed privately by platform administrators. Submitting a report does not automatically suspend a campaign or account without verification.',
+    'Pribadong sinusuri ng mga administrador ang mga report. Ang pagsusumite ng report ay hindi awtomatikong nagsususpinde ng kampanya o account nang walang beripikasyon.',
+    'Pribado nga gisusi sa mga administrador ang mga report. Ang pagsumite og report dili awtomatikong mosuspinde sa kampanya o account nga walay beripikasyon.'
+  ],
+  ['Please select a reason for this report.', 'Mangyaring pumili ng dahilan para sa report na ito.', 'Palihog pagpili og hinungdan alang niining report.'],
+  ['Please provide at least 15 characters describing your concern.', 'Mangyaring magbigay ng hindi bababa sa 15 karakter na naglalarawan sa iyong alalahanin.', 'Palihog paghatag og labing menos 15 ka karakter nga naghulagway sa imong kabalaka.'],
+  ['Please sign in to submit a safety report.', 'Mangyaring mag-sign in upang makapagsumite ng safety report.', 'Palihog pag-sign in aron makasumite og safety report.'],
+  ['Suspected Fraud or Scam', 'Hinihinalang Panloloko o Scam', 'Gidudahang Panglimbong o Scam'],
+  ['Deceptive fundraising, fake crisis, or fund diversion concern.', 'Mapanlinlang na pangangalap ng pondo, pekeng sakuna, o maling paggamit ng pondo.', 'Malimbongong pagpangayo og pondo, pekeng katalagman, o sayop nga paggamit sa pondo.'],
+  ['Fake or Recycled Disaster Photos', 'Peke o Inulit na Larawan ng Sakuna', 'Peke o Gibalik-balik nga Hulagway sa Katalagman'],
+  ['Images appear altered, AI-generated, or taken from unrelated events.', 'Ang mga larawan ay mukhang binago, gawa ng AI, o mula sa ibang pangyayari.', 'Ang mga hulagway murag giusab, hinimo sa AI, o gikan sa laing panghitabo.'],
+  ['Misleading Budget or Allocation', 'Mapanlinlang na Badyet o Alokasyon', 'Malimbongong Badyet o Alokasyon'],
+  ['Unrealistic target amount or unclear expense breakdown.', 'Hindi makatotohanang target o malabong detalye ng gastusin.', 'Dili realistiko nga target o dili klaro nga detalye sa galastohan.'],
+  ['Missing Disbursement Proof', 'Walang Patunay ng Pamamahagi', 'Walay Pruweba sa Pagpanghatag'],
+  ['Concluded campaign lacks transparent ground delivery documentation.', 'Ang natapos na kampanya ay walang malinaw na dokumentasyon ng pamamahagi.', 'Ang nahuman nga kampanya walay klaro nga dokumentasyon sa pagpanghatag.'],
+  ['Duplicate Campaign', 'Dobleng Kampanya', 'Dobleng Kampanya'],
+  ['Appears to copy another active campaign on the platform.', 'Mukhang kumokopya ng isa pang aktibong kampanya sa plataporma.', 'Murag nangopya og laing aktibong kampanya sa plataporma.'],
+  ['Inappropriate Content', 'Hindi Angkop na Nilalaman', 'Dili Angay nga Sulod'],
+  ['Offensive, harmful, or non-humanitarian campaign content.', 'Nakasasakit, nakakapinsala, o hindi makataong nilalaman ng kampanya.', 'Makapasakit, makadaot, o dili makatawhanon nga sulod sa kampanya.'],
+  ['Impersonation', 'Pagpapanggap sa Iba', 'Pagpakaaron-ingnon'],
+  ['Posing as a legitimate charity, government body, or another NGO.', 'Nagpapanggap bilang lehitimong charity, ahensya ng gobyerno, o ibang NGO.', 'Nagpakaaron-ingnon nga lehitimong charity, ahensya sa gobyerno, o laing NGO.'],
+  ['Questionable SEC/DSWD Credentials', 'Kahina-hinalang Kredensyal sa SEC/DSWD', 'Kadudahang Kredensyal sa SEC/DSWD'],
+  ['Registration details or permits appear invalid or expired.', 'Ang mga detalye ng rehistro o permit ay mukhang hindi wasto o paso na.', 'Ang mga detalye sa rehistro o permit murag dili balido o paso na.'],
+  ['Suspicious Payout Account', 'Kahina-hinalang Payout Account', 'Kadudahang Payout Account'],
+  ['GCash, Maya, or bank account does not match the official NGO name.', 'Ang GCash, Maya, o bank account ay hindi tugma sa opisyal na pangalan ng NGO.', 'Ang GCash, Maya, o bank account dili motugma sa opisyal nga ngalan sa NGO.'],
+  ['Unfulfilled Relief Commitments', 'Hindi Natupad na Pangakong Tulong', 'Wala Matuman nga Saad sa Tabang'],
+  ['Pattern of unverified or undelivered relief commitments.', 'Paulit-ulit na hindi beripikado o hindi naibigay na pangakong tulong.', 'Balik-balik nga dili beripikado o wala nahatod nga saad sa tabang.'],
+  ['Unethical or Partisan Conduct', 'Hindi Etikal o May Kinikilingang Asal', 'Dili Etikal o May Gidapigan nga Pamatasan'],
+  ['Political conditioning, extortion, or discriminatory aid distribution.', 'May kondisyong pulitikal, pangingikil, o may diskriminasyon sa pamamahagi ng tulong.', 'May kondisyong politikal, pangilkil, o diskriminasyon sa pagpanghatag og tabang.'],
+  ['Offensive Name, Bio, or Avatar', 'Nakasasakit na Pangalan, Bio, o Avatar', 'Makapasakit nga Ngalan, Bio, o Avatar'],
+  ['Contains hate speech, profanity, or inappropriate imagery.', 'Naglalaman ng mapoot na salita, pagmumura, o hindi angkop na larawan.', 'Adunay mapungtanong pulong, pamalikas, o dili angay nga hulagway.'],
+  ['Spam or Malicious Social Links', 'Spam o Mapanganib na Social Link', 'Spam o Makadaot nga Social Link'],
+  ['Profile links promote scams, phishing, or commercial spam.', 'Ang mga link sa profile ay nagpo-promote ng scam, phishing, o spam.', 'Ang mga link sa profile nag-promote og scam, phishing, o spam.'],
+  ['Impersonating a public official, NGO representative, or another user.', 'Nagpapanggap bilang opisyal ng publiko, kinatawan ng NGO, o ibang user.', 'Nagpakaaron-ingnon nga opisyal sa publiko, representante sa NGO, o laing user.'],
+  ['Harassment or Abusive Behavior', 'Panliligalig o Mapang-abusong Asal', 'Panghasi o Mapang-abuso nga Pamatasan'],
+  ['Abusive or harmful profile messaging directed at the community.', 'Mapang-abuso o nakakapinsalang mensahe sa profile laban sa komunidad.', 'Mapang-abuso o makadaot nga mensahe sa profile batok sa komunidad.'],
+  ['Safety Reports', 'Mga Safety Report', 'Mga Safety Report'],
+  ['Community Trust & Safety Reports', 'Mga Report ng Tiwala at Kaligtasan ng Komunidad', 'Mga Report sa Pagsalig ug Kaluwasan sa Komunidad'],
+  [
+    'Review community-flagged relief campaigns, NGO profiles, and donor accounts, log governance findings, and enforce platform integrity.',
+    'Suriin ang mga na-report na kampanya, profile ng NGO, at account ng donor, itala ang resulta ng imbestigasyon, at ipatupad ang integridad ng plataporma.',
+    'Susiha ang mga gi-report nga kampanya, profile sa NGO, ug account sa donor, itala ang resulta sa imbestigasyon, ug ipatuman ang integridad sa plataporma.'
+  ],
+  ['Open Reports', 'Bukas na Report', 'Abli nga Report'],
+  ['Awaiting triage', 'Naghihintay ng pagsusuri', 'Naghulat sa pagsusi'],
+  ['Active investigation', 'Kasalukuyang iniimbestigahan', 'Karon giimbestigahan'],
+  ['Action completed', 'Tapos na ang aksyon', 'Nahuman na ang aksyon'],
+  ['Total Reports', 'Kabuuang Report', 'Kinatibuk-ang Report'],
+  ['All Targets', 'Lahat ng Target', 'Tanang Target'],
+  ['Search ticket, target, reporter...', 'Maghanap ng ticket, target, nag-report...', 'Pangita og ticket, target, nag-report...'],
+  ['Loading community safety reports...', 'Nilo-load ang mga safety report ng komunidad...', 'Nag-load sa mga safety report sa komunidad...'],
+  ['No safety reports match the current filter', 'Walang safety report na tumugma sa kasalukuyang filter', 'Walay safety report nga nitugma sa kasamtangang filter'],
+  [
+    'Community reports submitted against campaigns, NGOs, or donor profiles will appear here in real time.',
+    'Lalabas dito nang real-time ang mga report ng komunidad laban sa mga kampanya, NGO, o profile ng donor.',
+    'Mopakita dinhi sa real-time ang mga report sa komunidad batok sa mga kampanya, NGO, o profile sa donor.'
+  ],
+  ['Ticket', 'Ticket', 'Ticket'],
+  ['Reported Target', 'Inireport na Target', 'Gi-report nga Target'],
+  ['Reason', 'Dahilan', 'Hinungdan'],
+  ['Reporter', 'Nag-report', 'Nag-report'],
+  ['Filed', 'Isinumite', 'Gisumite'],
+  ['Review', 'Suriin', 'Susiha'],
+  ['Safety Report Review', 'Pagsusuri ng Safety Report', 'Pagsusi sa Safety Report'],
+  ['Target', 'Target', 'Target'],
+  ['Reported By', 'Inireport Ni', 'Gi-report Ni'],
+  ['Submitted', 'Isinumite', 'Gisumite'],
+  ['Reporter Details', 'Mga Detalye ng Nag-report', 'Mga Detalye sa Nag-report'],
+  ['Governance Action', 'Aksyon ng Pamamahala', 'Aksyon sa Pagdumala'],
+  ['e.g. Warning Issued, No Violation Found', 'hal. Nagbigay ng Babala, Walang Nakitang Paglabag', 'pananglitan: Naghatag og Pasidaan, Walay Nakitang Kalapasan'],
+  ['Also suspend / deactivate this campaign immediately', 'Suspindihin / isara rin agad ang kampanyang ito', 'Suspindihon / sirhan usab dayon kini nga kampanya'],
+  ['Admin Resolution Notes', 'Mga Tala ng Resolusyon ng Admin', 'Mga Tala sa Resolusyon sa Admin'],
+  [
+    'Document review findings (included in audit log and reporter closure notice)...',
+    'Itala ang mga natuklasan sa pagsusuri (kasama sa audit log at abiso sa nag-report)...',
+    'Itala ang mga nakita sa pagsusi (apil sa audit log ug pahibalo sa nag-report)...'
+  ],
+  ['Save Decision', 'I-save ang Desisyon', 'I-save ang Desisyon']
 ];

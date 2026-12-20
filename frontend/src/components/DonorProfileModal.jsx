@@ -337,6 +337,34 @@ export default function DonorProfileModal({
           </div>
 
           <div className="dpm-topbar-right">
+            {!loading && profile && !error && !isPrivate && !profile.isSelf && profile.donorId && (() => {
+              let isAdminViewer = false;
+              try {
+                const cu = JSON.parse(localStorage.getItem('bbdrts_user') || 'null');
+                if (String(cu?.role || '').toLowerCase() === 'admin') isAdminViewer = true;
+              } catch (_) {}
+              if (isAdminViewer) return null;
+              return (
+                <button
+                  type="button"
+                  className="dpm-report-btn"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('bbdrts_open_report_modal', {
+                      detail: {
+                        targetType: 'donor',
+                        targetId: profile.donorId,
+                        targetLabel: displayName
+                      }
+                    }));
+                  }}
+                  title="Report a concern about this donor profile"
+                  aria-label="Report donor profile"
+                >
+                  <span className="material-symbols-outlined">flag</span>
+                  <span>Report</span>
+                </button>
+              );
+            })()}
             <button type="button" className="bbdrts-kbd-btn" onClick={onClose} title="Press Esc to close">
               ESC
             </button>

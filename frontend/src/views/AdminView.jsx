@@ -21,6 +21,7 @@ import AdminMaintenancePanel from '../components/AdminMaintenancePanel';
 import AdminActiveUsersPanel from '../components/AdminActiveUsersPanel';
 import AdminDonorsPanel from '../components/AdminDonorsPanel';
 import AdminDisputesPanel from '../components/AdminDisputesPanel';
+import AdminReportsPanel from '../components/AdminReportsPanel';
 import AnalyticsReportsPanel from '../components/AnalyticsReportsPanel';
 import PageGuideButton from '../components/PageGuideButton';
 import {
@@ -567,6 +568,17 @@ export default function AdminView({
       case 'relief-proofs':
         setActiveTab('finance');
         setFinanceSubTab('disbursements');
+        break;
+      case 'disputes':
+      case 'audit-disputes':
+        setActiveTab('finance');
+        setFinanceSubTab('disputes');
+        break;
+      case 'reports':
+      case 'safety-reports':
+      case 'community-reports':
+        setActiveTab('finance');
+        setFinanceSubTab('reports');
         break;
       case 'campaigns':
       case 'my-campaigns':
@@ -1244,6 +1256,42 @@ export default function AdminView({
     }).length;
   }, [disputesList]);
 
+  // ── DATA STATE: COMMUNITY TRUST & SAFETY REPORTS ───────────
+  const [reportsList, setReportsList] = useState([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+
+  const loadReports = async (arg) => {
+    const silent = Boolean(arg && typeof arg === 'object' && arg.silent === true);
+    try {
+      if (!silent) setReportsLoading(true);
+      let token = await getAdminToken();
+      let res = await fetch(`${API_URL}/api/admin/reports`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if ((res.status === 401 || res.status === 403) && token !== 'direct_admin_access_token') {
+        token = 'direct_admin_access_token';
+        res = await fetch(`${API_URL}/api/admin/reports`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+      }
+      if (res.ok) {
+        const data = await res.json();
+        setReportsList(Array.isArray(data) ? data : []);
+      }
+    } catch (err) {
+      if (!silent) console.error('Error loading reports:', err);
+    } finally {
+      if (!silent) setReportsLoading(false);
+    }
+  };
+
+  const openReportsCount = useMemo(() => {
+    return reportsList.filter(r => {
+      const s = String(r.status || '').toUpperCase();
+      return s === 'OPEN' || s === 'UNDER_REVIEW';
+    }).length;
+  }, [reportsList]);
+
   // Helper mappings for organization fields
   const getOrgName = (org) => org?.Org_Name || org?.Name || 'Unnamed Entity';
   const getOrgEmail = (org) => org?.Username || org?.Email || 'No email registered';
@@ -1509,6 +1557,7 @@ export default function AdminView({
       loadOrganizations(),
       loadDonors(),
       loadDisputes(),
+      loadReports(),
       loadAuditLogs(),
       loadFinancialLedger(),
       loadDisbursements()
@@ -1536,6 +1585,12 @@ export default function AdminView({
     { debounceMs: 280 }
   );
 
+  useRealtimeSync(
+    ['reports'],
+    () => loadReports({ silent: true }),
+    { debounceMs: 280 }
+  );
+
   // ── REAL-TIME LIVE SYNC ACROSS ALL ADMIN GOVERNANCE TABLES ──
   useRealtimeSync(
     ['organizations', 'profile'],
@@ -1556,7 +1611,7 @@ export default function AdminView({
   );
 
   useRealtimeSync(
-    ['audit', 'campaigns', 'donations', 'manual_donations', 'disbursements', 'organizations', 'announcements', 'maintenance', 'backups'],
+    ['audit', 'campaigns', 'donations', 'manual_donations', 'disbursements', 'organizations', 'announcements', 'maintenance', 'backups', 'reports'],
     () => loadAuditLogs(auditPageRef.current, { silent: true }),
     { debounceMs: 400 }
   );
@@ -1797,11 +1852,19 @@ export default function AdminView({
               type="button"
               className={`ref-nav-item ${activeTab === 'finance' ? 'active' : ''}`}
               onClick={() => { setActiveTab('finance'); setMobileSidebarOpen(false); }}
-              title="Multi-Rail Financial Ledger & Relief Disbursements"
+              title="Multi-Rail Financial Ledger, Relief Disbursements, Disputes & Safety Reports"
             >
               <span className="material-symbols-outlined">receipt_long</span>
               <span>Finance &amp; Audit</span>
-              {(ledgerData.onChain.length + ledgerData.manual.length) > 0 && (
+              {(openDisputesCount + openReportsCount) > 0 ? (
+                <span
+                  className="ref-nav-count tab-count"
+                  style={{ background: '#ef4444', color: '#fff', fontWeight: 800 }}
+                  title={`${openDisputesCount} open disputes · ${openReportsCount} open safety reports`}
+                >
+                  {openDisputesCount + openReportsCount}
+                </span>
+              ) : (ledgerData.onChain.length + ledgerData.manual.length) > 0 && (
                 <span className="ref-nav-count tab-count">
                   {ledgerData.onChain.length + ledgerData.manual.length}
                 </span>
@@ -3423,6 +3486,21 @@ export default function AdminView({
                     {openDisputesCount > 0 ? openDisputesCount : disputesList.length}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={financeSubTab === 'reports'}
+                  className={`admin-segmented-tab-btn ${financeSubTab === 'reports' ? 'active' : ''}`}
+                  onClick={() => setFinanceSubTab('reports')}
+                >
+                  <span>Safety Reports</span>
+                  <span
+                    className="count-badge"
+                    style={openReportsCount > 0 ? { background: '#ef4444', color: '#fff', fontWeight: 800 } : undefined}
+                  >
+                    {openReportsCount > 0 ? openReportsCount : reportsList.length}
+                  </span>
+                </button>
               </div>
 
               {financeSubTab === 'ledger' && (
@@ -4142,6 +4220,36 @@ export default function AdminView({
                     getAdminToken={getAdminToken}
                     onRefresh={loadDisputes}
                     onToast={(msg) => showSuccess(msg)}
+                  />
+                </div>
+              )}
+
+              {financeSubTab === 'reports' && (
+                <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div className="admin-page-header">
+                    <div className="admin-page-title-wrap">
+                      <h2 className="admin-page-title">
+                        <span className="material-symbols-outlined" style={{ fontSize: '24px', color: '#f59e0b' }}>flag</span>
+                        <span>Community Trust &amp; Safety Reports</span>
+                      </h2>
+                      <p className="admin-page-sub">
+                        Review community-flagged relief campaigns, NGO profiles, and donor accounts, log governance findings, and enforce platform integrity.
+                      </p>
+                    </div>
+                  </div>
+
+                  <AdminReportsPanel
+                    reports={reportsList}
+                    loading={reportsLoading}
+                    apiUrl={API_URL}
+                    getAdminToken={getAdminToken}
+                    onRefresh={loadReports}
+                    onToast={(msg) => showSuccess(msg)}
+                    onOpenNgoProfile={onOpenNgoProfile}
+                    onInspectCampaign={() => {
+                      setActiveTab('campaigns-hub');
+                      setCampaignsSubTab('campaigns');
+                    }}
                   />
                 </div>
               )}

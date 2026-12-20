@@ -8195,6 +8195,37 @@ export default function CampaignCard(props) {
                     </div>
 
                     <div className="cdm-hero-controls">
+                      {role !== ROLES.ADMIN && camp.id !== undefined && camp.id !== null && !camp.isPreview && (() => {
+                        let isSelfOrg = false;
+                        try {
+                          const cu = JSON.parse(localStorage.getItem('bbdrts_user') || 'null');
+                          if (cu && String(cu.role || '').toLowerCase() === 'organization' && camp.orgId && String(cu.id) === String(camp.orgId)) {
+                            isSelfOrg = true;
+                          }
+                        } catch (_) {}
+                        if (isSelfOrg) return null;
+                        return (
+                          <button
+                            type="button"
+                            className="cdm-hero-expand-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.dispatchEvent(new CustomEvent('bbdrts_open_report_modal', {
+                                detail: {
+                                  targetType: 'campaign',
+                                  targetId: camp.id,
+                                  targetLabel: displayTitle
+                                }
+                              }));
+                            }}
+                            title="Report a concern with this campaign"
+                            aria-label="Report this campaign"
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>flag</span>
+                            <span>Report</span>
+                          </button>
+                        );
+                      })()}
                       <button
                         type="button"
                         className="cdm-hero-expand-btn"

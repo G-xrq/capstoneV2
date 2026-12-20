@@ -425,6 +425,37 @@ export default function NgoProfileModal({ orgId, orgData, onClose, onSelectCampa
           </div>
 
           <div className="ngp-topbar-right">
+            {!loading && profile && (profile.id || orgId) && (() => {
+              let hideReport = false;
+              try {
+                const cu = JSON.parse(localStorage.getItem('bbdrts_user') || 'null');
+                const r = String(cu?.role || '').toLowerCase();
+                if (r === 'admin' || (r === 'organization' && String(cu?.id) === String(profile.id || orgId))) {
+                  hideReport = true;
+                }
+              } catch (_) {}
+              if (hideReport) return null;
+              return (
+                <button
+                  type="button"
+                  className="ngp-report-btn"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('bbdrts_open_report_modal', {
+                      detail: {
+                        targetType: 'organization',
+                        targetId: profile.id || orgId,
+                        targetLabel: orgName
+                      }
+                    }));
+                  }}
+                  title="Report a concern about this organization"
+                  aria-label="Report organization"
+                >
+                  <span className="material-symbols-outlined">flag</span>
+                  <span>Report</span>
+                </button>
+              );
+            })()}
             <button type="button" className="bbdrts-kbd-btn" onClick={onClose} title="Press Esc to close">ESC</button>
             <button
               type="button"

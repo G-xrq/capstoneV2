@@ -530,6 +530,29 @@ function initSqlite() {
           `);
 
           sqliteDb.run(`
+            CREATE TABLE IF NOT EXISTS CONTENT_REPORT (
+              Report_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+              Ticket_Code TEXT NOT NULL UNIQUE,
+              Target_Type TEXT NOT NULL,
+              Target_ID INTEGER NOT NULL,
+              Target_Label TEXT NULL,
+              Reporter_ID INTEGER NOT NULL,
+              Reporter_Role TEXT NOT NULL,
+              Reporter_Email TEXT NULL,
+              Reporter_Name TEXT NULL,
+              Category TEXT NOT NULL,
+              Details TEXT NOT NULL,
+              Status TEXT DEFAULT 'OPEN',
+              Admin_Action TEXT NULL,
+              Admin_Notes TEXT NULL,
+              Reviewed_By TEXT NULL,
+              Reviewed_At DATETIME NULL,
+              Created_At DATETIME DEFAULT CURRENT_TIMESTAMP,
+              Updated_At DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+          `);
+
+          sqliteDb.run(`
             CREATE TABLE IF NOT EXISTS LIVE_PRESENCE (
               Session_ID TEXT PRIMARY KEY,
               Visitor_Code TEXT NOT NULL,
@@ -1101,6 +1124,32 @@ async function initializeDatabase() {
         INDEX idx_dispute_tx_hash (Tx_Hash),
         INDEX idx_dispute_status (Status),
         INDEX idx_dispute_donor (Donor_ID)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
+    await mysqlPool.query(`
+      CREATE TABLE IF NOT EXISTS CONTENT_REPORT (
+        Report_ID INT AUTO_INCREMENT PRIMARY KEY,
+        Ticket_Code VARCHAR(48) NOT NULL UNIQUE,
+        Target_Type VARCHAR(32) NOT NULL,
+        Target_ID INT NOT NULL,
+        Target_Label VARCHAR(255) NULL,
+        Reporter_ID INT NOT NULL,
+        Reporter_Role VARCHAR(32) NOT NULL,
+        Reporter_Email VARCHAR(255) NULL,
+        Reporter_Name VARCHAR(255) NULL,
+        Category VARCHAR(64) NOT NULL,
+        Details TEXT NOT NULL,
+        Status VARCHAR(32) DEFAULT 'OPEN',
+        Admin_Action VARCHAR(64) NULL,
+        Admin_Notes TEXT NULL,
+        Reviewed_By VARCHAR(255) NULL,
+        Reviewed_At DATETIME NULL,
+        Created_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        Updated_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_report_target (Target_Type, Target_ID),
+        INDEX idx_report_status (Status),
+        INDEX idx_report_reporter (Reporter_ID, Reporter_Role)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 

@@ -168,6 +168,43 @@
   flex-shrink: 0;
 }
 
+.dpm-report-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid #27272a;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.dpm-report-btn .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.dpm-report-btn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #f87171;
+}
+
+.dpm-backdrop[data-theme="light"] .dpm-report-btn {
+  border-color: #e4e4e7;
+  color: #71717a;
+}
+
+.dpm-backdrop[data-theme="light"] .dpm-report-btn:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
 .dpm-close-btn {
   width: 30px;
   height: 30px;

@@ -15,6 +15,7 @@ import Header from './components/Header';
 import Footer from './components/Footer';
 import NgoProfileModal from './components/NgoProfileModal';
 import DonorProfileModal from './components/DonorProfileModal';
+import ReportModal from './components/ReportModal';
 import AccreditedNgosModal from './components/AccreditedNgosModal';
 import DisbursementProofModal from './components/DisbursementProofModal';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -1472,6 +1473,7 @@ export default function App() {
 
   const [selectedNgoForProfile, setSelectedNgoForProfile] = useState(null);
   const [selectedDonorForProfile, setSelectedDonorForProfile] = useState(null);
+  const [reportTarget, setReportTarget] = useState(null);
 
   useEffect(() => {
     const onOpenDonorProfile = (e) => {
@@ -1487,6 +1489,20 @@ export default function App() {
     };
     window.addEventListener('bbdrts_open_donor_profile', onOpenDonorProfile);
     return () => window.removeEventListener('bbdrts_open_donor_profile', onOpenDonorProfile);
+  }, []);
+
+  useEffect(() => {
+    const onOpenReportModal = (e) => {
+      const detail = e?.detail;
+      if (!detail || !detail.targetType || detail.targetId === undefined || detail.targetId === null) return;
+      setReportTarget({
+        targetType: detail.targetType,
+        targetId: detail.targetId,
+        targetLabel: detail.targetLabel || ''
+      });
+    };
+    window.addEventListener('bbdrts_open_report_modal', onOpenReportModal);
+    return () => window.removeEventListener('bbdrts_open_report_modal', onOpenReportModal);
   }, []);
   const [activeTabInfo, setActiveTabInfo] = useState({
     tab: 'dashboard',
@@ -1875,6 +1891,27 @@ export default function App() {
             setSelectedDonorForProfile(null);
             if (id) setSelectedNgoForProfile(id);
           }}
+          theme={theme}
+        />
+      )}
+
+      {/* ── Community Trust & Safety Report Modal ── */}
+      {reportTarget && (
+        <ReportModal
+          key={`${reportTarget.targetType}-${reportTarget.targetId}`}
+          isOpen={Boolean(reportTarget)}
+          targetType={reportTarget.targetType}
+          targetId={reportTarget.targetId}
+          targetLabel={reportTarget.targetLabel}
+          currentUser={dbUser}
+          onRequireLogin={() => {
+            setReportTarget(null);
+            setSelectedNgoForProfile(null);
+            setSelectedDonorForProfile(null);
+            setAuthMode('login');
+            setShowAuth(true);
+          }}
+          onClose={() => setReportTarget(null)}
           theme={theme}
         />
       )}
