@@ -22,6 +22,11 @@ const EXEMPT_SELECTOR = [
   '.cdm-hero-title',
   '.rcp-camp-name',
   '.bbdrts-notif-campaign-title',
+  '.dpm-title',
+  '.dpm-crumb-current',
+  '.dpm-op-title',
+  '.dpm-tx-camp-btn',
+  '.dpm-org-inline-btn',
   '.leaflet-tile-pane',
   '.leaflet-overlay-pane'
 ].join(',');

@@ -4,6 +4,7 @@
 
 import { EXTENDED_PHRASE_PAIRS } from './uiPhrasePacks.js';
 import { TOUR_PHRASE_PAIRS } from './tourTranslations.js';
+import { MODAL_COMPLIANCE_PHRASE_PAIRS } from './modalComplianceTranslations.js';
 
 // Exact UI phrase dictionary (case-insensitive lookup via normalized key)
 const PHRASE_PAIRS = [
@@ -456,7 +457,7 @@ function normalizeLookupKey(s) {
 }
 
 const EXACT_MAP = { fil: new Map(), ceb: new Map() };
-for (const [en, fil, ceb] of [...PHRASE_PAIRS, ...EXTENDED_PHRASE_PAIRS, ...TOUR_PHRASE_PAIRS]) {
+for (const [en, fil, ceb] of [...PHRASE_PAIRS, ...EXTENDED_PHRASE_PAIRS, ...TOUR_PHRASE_PAIRS, ...MODAL_COMPLIANCE_PHRASE_PAIRS]) {
   const key = normalizeLookupKey(en);
   if (!key) continue;
   if (!EXACT_MAP.fil.has(key)) EXACT_MAP.fil.set(key, fil);
@@ -709,6 +710,31 @@ const REGEX_TEMPLATES = [
       const t = translateUiText(rest, 'ceb');
       return t !== rest ? `● ${t}` : null;
     }
+  },
+  {
+    re: /^Member since\s+(.+)$/i,
+    fil: (_, dateStr) => `Miyembro mula ${dateStr}`,
+    ceb: (_, dateStr) => `Miyembro sukad ${dateStr}`
+  },
+  {
+    re: /^(\d[\d,]*)\s+donations?$/i,
+    fil: (_, n) => `${n} donasyon`,
+    ceb: (_, n) => `${n} ka donasyon`
+  },
+  {
+    re: /^\((\d[\d,]*)\s+donations?\)$/i,
+    fil: (_, n) => `(${n} donasyon)`,
+    ceb: (_, n) => `(${n} ka donasyon)`
+  },
+  {
+    re: /^No matches in\s+(.+)$/i,
+    fil: (_, doc) => `Walang nakitang tugma sa ${translateUiText(doc, 'fil')}`,
+    ceb: (_, doc) => `Walay nakit-ang motakdo sa ${translateUiText(doc, 'ceb')}`
+  },
+  {
+    re: /^View\s+(.+?)'s public profile$/i,
+    fil: (_, name) => `Tingnan ang pampublikong profile ni ${name}`,
+    ceb: (_, name) => `Tan-awa ang publikong profile ni ${name}`
   }
 ];
 
