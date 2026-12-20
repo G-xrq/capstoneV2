@@ -8303,6 +8303,7 @@ function shortMediaHash(str) {
 
 function invalidateCampaignsCache() {
   invalidateNgoTrustCache();
+  invalidatePublicStatsCache();
   cachedCampaignsData = null;
   cachedCampaignsTimestamp = 0;
   if (typeof campaignMediaCache !== 'undefined' && campaignMediaCache) {
@@ -8318,6 +8319,24 @@ function invalidatePublicStatsCache() {
   cachedPublicStats = null;
   cachedPublicStatsTimestamp = 0;
 }
+
+// Immediately clear cachedPublicStats BEFORE any SSE update frame is broadcast
+realtimeBus.onPublish((scopes) => {
+  if (
+    Array.isArray(scopes) &&
+    scopes.some((s) =>
+      s === 'public_stats' ||
+      s === 'donors' ||
+      s === 'organizations' ||
+      s === 'campaigns' ||
+      s === 'donations' ||
+      s === 'manual_donations' ||
+      s === 'disbursements'
+    )
+  ) {
+    invalidatePublicStatsCache();
+  }
+});
 
 // ── Background Query & In-Memory Pre-warming Helper ────────
 async function loadCampaignsFromDb() {

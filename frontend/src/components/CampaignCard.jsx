@@ -11,6 +11,7 @@ import DisburseModal from './DisburseModal';
 import DisbursementProofModal from './DisbursementProofModal';
 import EvidenceLightboxModal from './EvidenceLightboxModal';
 import { API_URL } from '../config';
+import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import LiveCounter from './LiveCounter';
 import { autoCropQrScreenshot } from '../utils/qrCropper';
 import { formatPhoneNumber } from '../utils/formatters';
@@ -3537,15 +3538,16 @@ export default function CampaignCard(props) {
   };
 
   /* ── Ledger ───────────────────────────────────── */
-  const fetchHistory = async (force = false) => {
+  const fetchHistory = async (force = false, opts = {}) => {
+    const silent = Boolean(opts?.silent);
     if (!force && history !== null) return;
     try {
-      setHistoryLoading(true);
+      if (!silent) setHistoryLoading(true);
       const apiUrl = API_URL;
       let list = [];
 
       try {
-        const res = await fetch(`${apiUrl}/api/campaigns/${camp.id}/donations`);
+        const res = await fetch(`${apiUrl}/api/campaigns/${camp.id}/donations?_t=${Date.now()}`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           list = data.map((d) => {
@@ -3684,6 +3686,15 @@ export default function CampaignCard(props) {
       fetchHistory();
     }
   }, [camp.id]);
+
+  // Live SSE sync: keep open campaign audit ledger & supporter attribution updated in real time
+  useRealtimeSync(
+    ['donations', 'manual_donations', 'profile', 'donors'],
+    () => {
+      if (camp?.id) fetchHistory(true, { silent: true });
+    },
+    { enabled: Boolean(camp?.id && (ledgerOpen || detailsOpen)), debounceMs: 300 }
+  );
 
   const cardRootRef = useRef(null);
   const isTargetFromUrl = useMemo(() => {

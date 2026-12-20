@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import TermsPolicyModal from '../components/TermsPolicyModal';
 import OtpPinBoxes from '../components/OtpPinBoxes';
 import PasswordRequirementsPopover from '../components/PasswordRequirementsPopover';
+import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import './AuthView.css';
 
 import { API_URL, apiFetch } from '../config';
@@ -198,8 +199,7 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
     return data;
   };
 
-  useEffect(() => {
-    let active = true;
+  const fetchLivePublicStats = useCallback(() => {
     fetch(`${API_URL}/api/public-stats?_t=${Date.now()}`, { cache: 'no-store' })
       .then(async res => {
         if (!res.ok) return null;
@@ -207,7 +207,7 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
         try { return JSON.parse(text); } catch { return null; }
       })
       .then(data => {
-        if (!active || !data || typeof data !== 'object') return;
+        if (!data || typeof data !== 'object') return;
         const donorsNum = Number(data.donors ?? 0);
         const orgsNum = Number(data.orgs ?? 0);
         const campaignsNum = Number(data.campaigns ?? 0);
@@ -233,8 +233,18 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
         } catch (_) {}
       })
       .catch(err => console.warn('Public stats refresh skipped:', err));
-    return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    fetchLivePublicStats();
+  }, [fetchLivePublicStats]);
+
+  // Live SSE sync: immediately update donor, NGO, and campaign counts whenever anyone signs up, gets approved, or launches a campaign
+  useRealtimeSync(
+    ['donors', 'organizations', 'campaigns', 'public_stats'],
+    fetchLivePublicStats,
+    { debounceMs: 200 }
+  );
 
   // ── Deep Link & Route Detection (Password Reset & Device Security Alert) ──
   useEffect(() => {

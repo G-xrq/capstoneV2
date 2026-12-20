@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import OtpPinBoxes from '../components/OtpPinBoxes';
 import { API_URL, apiFetch } from '../config';
+import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import './AuthView.css';
 import './AdminPortalView.css';
 
@@ -54,8 +55,7 @@ export default function AdminPortalView({
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, []);
 
-  useEffect(() => {
-    let active = true;
+  const fetchLivePublicStats = useCallback(() => {
     fetch(`${API_URL}/api/public-stats?_t=${Date.now()}`, { cache: 'no-store' })
       .then(async (res) => {
         if (!res.ok) return null;
@@ -63,7 +63,7 @@ export default function AdminPortalView({
         try { return JSON.parse(text); } catch { return null; }
       })
       .then((data) => {
-        if (!active || !data || typeof data !== 'object') return;
+        if (!data || typeof data !== 'object') return;
         const donorsNum = Number(data.donors ?? 0);
         const orgsNum = Number(data.orgs ?? 0);
         const campaignsNum = Number(data.campaigns ?? 0);
@@ -84,8 +84,17 @@ export default function AdminPortalView({
         } catch (_) {}
       })
       .catch(() => {});
-    return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    fetchLivePublicStats();
+  }, [fetchLivePublicStats]);
+
+  useRealtimeSync(
+    ['donors', 'organizations', 'campaigns', 'public_stats'],
+    fetchLivePublicStats,
+    { debounceMs: 200 }
+  );
 
   const parseApiResponse = async (response) => {
     const text = await response.text();

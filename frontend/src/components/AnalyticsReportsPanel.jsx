@@ -108,7 +108,7 @@ export default function AnalyticsReportsPanel({ mode = 'admin', onNavigateTab })
   }, [fetchAnalytics]);
 
   useRealtimeSync(
-    ['analytics', 'donations', 'manual_donations', 'campaigns', 'disbursements', 'organizations'],
+    ['analytics', 'donations', 'manual_donations', 'campaigns', 'disbursements', 'organizations', 'donors', 'public_stats'],
     () => fetchAnalytics(true),
     { debounceMs: 450 }
   );

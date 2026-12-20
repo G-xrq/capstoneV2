@@ -199,7 +199,7 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
   }, [isOpen, isPaused, fetchLiveStream]);
 
   useRealtimeSync(
-    ["donations", "manual_donations", "campaigns"],
+    ["donations", "manual_donations", "campaigns", "profile", "donors"],
     () => fetchLiveStream(true),
     { enabled: isOpen && !isPaused, debounceMs: 180 }
   );

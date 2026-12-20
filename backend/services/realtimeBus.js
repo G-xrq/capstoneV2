@@ -13,6 +13,9 @@ const ALL_SCOPES = [
   'manual_donations',
   'disbursements',
   'organizations',
+  'donors',
+  'public_stats',
+  'disputes',
   'announcements',
   'maintenance',
   'notifications',
@@ -25,6 +28,7 @@ const ALL_SCOPES = [
 ];
 
 const clients = new Set();
+const publishListeners = new Set();
 let globalVersion = 1;
 const scopeVersions = {};
 ALL_SCOPES.forEach((s) => {
@@ -35,6 +39,16 @@ let nextClientId = 1;
 let lastPresenceEmitAt = 0;
 
 /**
+ * Register a server-side hook that executes synchronously right before SSE frames
+ * are dispatched (ideal for invalidating in-memory caches before clients refetch).
+ */
+function onPublish(listener) {
+  if (typeof listener !== 'function') return () => {};
+  publishListeners.add(listener);
+  return () => publishListeners.delete(listener);
+}
+
+/**
  * Publish a real-time change event to all connected SSE clients.
  * @param {string|string[]} scopes - One or more affected data scopes
  * @param {object} meta - Optional metadata (method, path, reason)
@@ -43,6 +57,12 @@ function publish(scopes, meta = {}) {
   const list = Array.isArray(scopes) ? scopes : [scopes];
   const validScopes = Array.from(new Set(list.filter(Boolean)));
   if (validScopes.length === 0) return;
+
+  for (const listener of publishListeners) {
+    try {
+      listener(validScopes, meta);
+    } catch (_) {}
+  }
 
   globalVersion += 1;
   const now = Date.now();
@@ -122,15 +142,24 @@ function resolveScopesForRequest(method, rawPath, reqBody = null) {
 
   // Disbursements & campaign mutations
   if (p.includes('/disburse')) {
-    return ['disbursements', 'campaigns', 'audit', 'analytics', 'notifications'];
+    return ['disbursements', 'campaigns', 'public_stats', 'audit', 'analytics', 'notifications'];
   }
   if (p.startsWith('/api/campaigns')) {
-    return ['campaigns', 'audit', 'analytics', 'notifications'];
+    return ['campaigns', 'public_stats', 'audit', 'analytics', 'notifications'];
+  }
+
+  // Disputes (donor filings, NGO responses, admin resolutions)
+  if (
+    p.startsWith('/api/disputes') ||
+    p.startsWith('/api/org/disputes') ||
+    p.startsWith('/api/admin/disputes')
+  ) {
+    return ['disputes', 'donations', 'campaigns', 'public_stats', 'audit', 'notifications'];
   }
 
   // Manual donation verification & submissions
   if (p.startsWith('/api/manual-donations')) {
-    return ['manual_donations', 'donations', 'campaigns', 'audit', 'analytics', 'notifications'];
+    return ['manual_donations', 'donations', 'campaigns', 'public_stats', 'audit', 'analytics', 'notifications'];
   }
 
   // Direct donations, intents, checkouts, webhooks
@@ -140,7 +169,7 @@ function resolveScopesForRequest(method, rawPath, reqBody = null) {
     p.startsWith('/api/webhooks') ||
     p.startsWith('/api/org/donations')
   ) {
-    return ['donations', 'campaigns', 'audit', 'analytics', 'notifications'];
+    return ['donations', 'campaigns', 'public_stats', 'audit', 'analytics', 'notifications'];
   }
 
   // Organization KYC & Admin Organization Verification
@@ -149,7 +178,12 @@ function resolveScopesForRequest(method, rawPath, reqBody = null) {
     p.startsWith('/api/org/kyc-submit') ||
     p.startsWith('/api/admin/organizations')
   ) {
-    return ['organizations', 'profile', 'audit', 'analytics', 'notifications'];
+    return ['organizations', 'public_stats', 'profile', 'audit', 'analytics', 'notifications'];
+  }
+
+  // Admin donor management actions
+  if (p.startsWith('/api/admin/donors')) {
+    return ['donors', 'public_stats', 'audit'];
   }
 
   // Saved Organization QR Codes
@@ -177,7 +211,7 @@ function resolveScopesForRequest(method, rawPath, reqBody = null) {
     return ['notifications'];
   }
 
-  // User profile, preferences, wallet, email change, account registration
+  // User profile, preferences, wallet, email change, account lifecycle
   if (
     p.startsWith('/api/auth/profile') ||
     p.startsWith('/api/auth/preferences') ||
@@ -185,11 +219,18 @@ function resolveScopesForRequest(method, rawPath, reqBody = null) {
     p.startsWith('/api/auth/verify-email-change') ||
     p.startsWith('/api/auth/cancel-email-change')
   ) {
-    return ['profile', 'organizations'];
+    return ['profile', 'donors', 'organizations'];
+  }
+
+  if (
+    p === '/api/auth/request-account-deletion' ||
+    p === '/api/auth/cancel-account-deletion'
+  ) {
+    return ['donors', 'organizations', 'profile', 'public_stats', 'audit'];
   }
 
   if (p === '/api/auth/register' || p === '/api/auth/register-verify') {
-    return ['organizations', 'audit', 'analytics', 'presence'];
+    return ['donors', 'organizations', 'public_stats', 'audit', 'analytics', 'presence'];
   }
 
   return ['audit'];
@@ -278,6 +319,7 @@ function handleVersion(req, res) {
 module.exports = {
   ALL_SCOPES,
   publish,
+  onPublish,
   realtimeAutoPublishMiddleware,
   handleStream,
   handleVersion,

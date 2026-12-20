@@ -87,7 +87,7 @@ export default function LeaderboardModal({
 
   // Real-time live sync while open
   useRealtimeSync(
-    ['donations', 'manual_donations', 'organizations'],
+    ['donations', 'manual_donations', 'organizations', 'profile', 'donors'],
     async () => {
       try {
         const token = localStorage.getItem('bbdrts_token') || localStorage.getItem('token');

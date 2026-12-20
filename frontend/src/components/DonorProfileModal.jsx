@@ -193,11 +193,11 @@ export default function DonorProfileModal({
   }, [donorId, fetchProfile]);
 
   useRealtimeSync(
-    ['donations', 'campaigns', 'profiles'],
+    ['donations', 'manual_donations', 'campaigns', 'profile', 'donors'],
     () => {
       if (donorId) fetchProfile(donorId);
     },
-    { enabled: Boolean(donorId), debounceMs: 350 }
+    { enabled: Boolean(donorId), debounceMs: 300 }
   );
 
   // Lock body scroll & handle ESC cleanly (nested certificate modal closes first)

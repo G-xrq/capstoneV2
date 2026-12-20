@@ -1383,7 +1383,7 @@ export default function LandingView({
   }, []);
 
   useRealtimeSync(
-    ['campaigns', 'donations', 'manual_donations', 'disbursements', 'organizations'],
+    ['campaigns', 'donations', 'manual_donations', 'disbursements', 'organizations', 'donors', 'public_stats'],
     () => window.dispatchEvent(new CustomEvent('bbdrts_landing_realtime_refresh')),
     { debounceMs: 250 }
   );
