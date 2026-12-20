@@ -1276,15 +1276,36 @@ export default function LandingView({
         const apiUrl = API_URL;
 
         // Fetch real database counts and live campaigns in parallel
-        const [statsRes, campsRes] = await Promise.all([
-          fetch(`${apiUrl}/api/public-stats`).catch(() => null),
+        const statsPromise = fetch(`${apiUrl}/api/public-stats?_t=${Date.now()}`, { cache: 'no-store' })
+          .then(async (r) => {
+            if (!r || !r.ok) return null;
+            const d = await r.json().catch(() => null);
+            if (d && typeof d === 'object') {
+              const phpVal = d.totalPhp !== undefined ? Math.round(Number(d.totalPhp) || 0) : 0;
+              const ethVal = d.totalEth !== undefined ? Number(d.totalEth) || 0 : 0;
+              const immediateStats = {
+                donors: Number(d.donors ?? 0),
+                orgs: Number(d.orgs ?? 0),
+                campaigns: Number(d.campaigns ?? 0),
+                totalEthRaised: ethVal > 0 ? ethVal.toFixed(4) : '0.0000',
+                totalPhp: phpVal,
+                totalPhpEstimated: phpVal.toLocaleString()
+              };
+              try {
+                localStorage.setItem('bbdrts_cached_stats_v1', JSON.stringify(immediateStats));
+              } catch (_) {}
+              if (isMounted) setStats((prev) => ({ ...prev, ...immediateStats }));
+            }
+            return d;
+          })
+          .catch(() => null);
+
+        const [realDbStatsRaw, campsRes] = await Promise.all([
+          statsPromise,
           fetch(`${apiUrl}/api/campaigns`).catch(() => null)
         ]);
 
-        let realDbStats = { donors: 0, orgs: 0, campaigns: 0 };
-        if (statsRes && statsRes.ok) {
-          realDbStats = await statsRes.json();
-        }
+        const realDbStats = realDbStatsRaw || { donors: 0, orgs: 0, campaigns: 0 };
 
         if (campsRes && campsRes.ok) {
           const data = await campsRes.json();
@@ -1305,7 +1326,9 @@ export default function LandingView({
             const nextStats = {
               donors: realDbStats.donors || 0,
               orgs: realDbStats.orgs || 0,
-              campaigns: validList.length || realDbStats.campaigns || 0,
+              campaigns: (realDbStats && realDbStats.campaigns !== undefined && realDbStats.campaigns !== null)
+                ? realDbStats.campaigns
+                : (validList.length || 0),
               totalEthRaised: ethSum > 0 ? ethSum.toFixed(4) : '0.0000',
               totalPhp: phpEst > 0 ? phpEst : 0,
               totalPhpEstimated: phpEst > 0 ? phpEst.toLocaleString() : '0'

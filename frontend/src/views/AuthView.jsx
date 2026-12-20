@@ -44,7 +44,27 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
-  const [stats, setStats] = useState({ donors: '3', orgs: '2', campaigns: '6' });
+  const [stats, setStats] = useState(() => {
+    try {
+      const cached = localStorage.getItem('bbdrts_cached_stats_v1');
+      if (cached) {
+        const p = JSON.parse(cached);
+        if (
+          p &&
+          typeof p === 'object' &&
+          (p.donors !== undefined || p.orgs !== undefined || p.campaigns !== undefined) &&
+          (Number(p.donors) > 0 || Number(p.orgs) > 0 || Number(p.campaigns) > 0)
+        ) {
+          return {
+            donors: Number(p.donors ?? 0).toLocaleString('en-US'),
+            orgs: Number(p.orgs ?? 0).toLocaleString('en-US'),
+            campaigns: Number(p.campaigns ?? 0).toLocaleString('en-US')
+          };
+        }
+      }
+    } catch (_) {}
+    return null;
+  });
 
   const handleSecCertUpload = (e) => {
     const file = e.target.files?.[0];
@@ -179,21 +199,41 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
   };
 
   useEffect(() => {
-    fetch(`${API_URL}/api/public-stats`)
+    let active = true;
+    fetch(`${API_URL}/api/public-stats?_t=${Date.now()}`, { cache: 'no-store' })
       .then(async res => {
+        if (!res.ok) return null;
         const text = await res.text();
         try { return JSON.parse(text); } catch { return null; }
       })
       .then(data => {
-        if (data && typeof data === 'object') {
-          setStats({
-            donors: String(data.donors || '3'),
-            orgs: String(data.orgs || '2'),
-            campaigns: String(data.campaigns || '6')
-          });
-        }
+        if (!active || !data || typeof data !== 'object') return;
+        const donorsNum = Number(data.donors ?? 0);
+        const orgsNum = Number(data.orgs ?? 0);
+        const campaignsNum = Number(data.campaigns ?? 0);
+        setStats({
+          donors: donorsNum.toLocaleString('en-US'),
+          orgs: orgsNum.toLocaleString('en-US'),
+          campaigns: campaignsNum.toLocaleString('en-US')
+        });
+        try {
+          const prevRaw = localStorage.getItem('bbdrts_cached_stats_v1');
+          const prev = prevRaw ? JSON.parse(prevRaw) : {};
+          const nextPhp = data.totalPhp !== undefined ? Math.round(Number(data.totalPhp) || 0) : (prev.totalPhp || 0);
+          const nextEth = data.totalEth !== undefined ? Number(data.totalEth) || 0 : Number(prev.totalEthRaised || 0);
+          localStorage.setItem('bbdrts_cached_stats_v1', JSON.stringify({
+            ...prev,
+            donors: donorsNum,
+            orgs: orgsNum,
+            campaigns: campaignsNum,
+            totalEthRaised: nextEth > 0 ? nextEth.toFixed(4) : (prev.totalEthRaised || '0.0000'),
+            totalPhp: nextPhp,
+            totalPhpEstimated: nextPhp.toLocaleString()
+          }));
+        } catch (_) {}
       })
-      .catch(err => console.warn('Using fallback stats', err));
+      .catch(err => console.warn('Public stats refresh skipped:', err));
+    return () => { active = false; };
   }, []);
 
   // ── Deep Link & Route Detection (Password Reset & Device Security Alert) ──
@@ -1586,17 +1626,29 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
                 {/* Hairline Metric Strip */}
                 <div className="brand-metrics-glass-card">
                   <div className="metric-col">
-                    <span className="metric-val">{stats.donors}</span>
+                    {stats ? (
+                      <span className="metric-val">{stats.donors}</span>
+                    ) : (
+                      <span className="metric-val-skeleton" aria-label="Loading donor count" />
+                    )}
                     <span className="metric-lbl">TOTAL DONORS</span>
                   </div>
                   <div className="metric-divider"></div>
                   <div className="metric-col">
-                    <span className="metric-val">{stats.orgs}</span>
+                    {stats ? (
+                      <span className="metric-val">{stats.orgs}</span>
+                    ) : (
+                      <span className="metric-val-skeleton" aria-label="Loading NGO count" />
+                    )}
                     <span className="metric-lbl">ACCREDITED NGOS</span>
                   </div>
                   <div className="metric-divider"></div>
                   <div className="metric-col">
-                    <span className="metric-val">{stats.campaigns}</span>
+                    {stats ? (
+                      <span className="metric-val">{stats.campaigns}</span>
+                    ) : (
+                      <span className="metric-val-skeleton" aria-label="Loading campaign count" />
+                    )}
                     <span className="metric-lbl">TOTAL CAMPAIGNS</span>
                   </div>
                 </div>

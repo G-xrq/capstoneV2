@@ -338,6 +338,24 @@
   letter-spacing: -0.02em;
 }
 
+.metric-val-skeleton {
+  display: inline-block;
+  width: 34px;
+  height: 1.375rem;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  animation: metricValPulse 1.3s ease-in-out infinite;
+}
+
+[data-theme="light"] .metric-val-skeleton {
+  background: rgba(9, 9, 11, 0.08);
+}
+
+@keyframes metricValPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+
 .metric-lbl {
   font-size: 0.60rem;
   font-weight: 600;

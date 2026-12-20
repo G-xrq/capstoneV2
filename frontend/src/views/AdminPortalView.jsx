@@ -32,8 +32,23 @@ export default function AdminPortalView({
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotDevUrl, setForgotDevUrl] = useState('');
 
-  // Live stats matching AuthView brand panel
-  const [stats, setStats] = useState({ donors: '--', orgs: '--', campaigns: '--' });
+  // Live stats matching AuthView brand panel (synchronously hydrated from shared cache)
+  const [stats, setStats] = useState(() => {
+    try {
+      const cached = localStorage.getItem('bbdrts_cached_stats_v1');
+      if (cached) {
+        const p = JSON.parse(cached);
+        if (p && typeof p === 'object' && (Number(p.donors) > 0 || Number(p.orgs) > 0 || Number(p.campaigns) > 0)) {
+          return {
+            donors: Number(p.donors ?? 0).toLocaleString('en-US'),
+            orgs: Number(p.orgs ?? 0).toLocaleString('en-US'),
+            campaigns: Number(p.campaigns ?? 0).toLocaleString('en-US')
+          };
+        }
+      }
+    } catch (_) {}
+    return { donors: '--', orgs: '--', campaigns: '--' };
+  });
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -41,18 +56,32 @@ export default function AdminPortalView({
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_URL}/api/public-stats`)
+    fetch(`${API_URL}/api/public-stats?_t=${Date.now()}`, { cache: 'no-store' })
       .then(async (res) => {
+        if (!res.ok) return null;
         const text = await res.text();
         try { return JSON.parse(text); } catch { return null; }
       })
       .then((data) => {
         if (!active || !data || typeof data !== 'object') return;
+        const donorsNum = Number(data.donors ?? 0);
+        const orgsNum = Number(data.orgs ?? 0);
+        const campaignsNum = Number(data.campaigns ?? 0);
         setStats({
-          donors: String(data.donors ?? '0'),
-          orgs: String(data.orgs ?? '0'),
-          campaigns: String(data.campaigns ?? '0')
+          donors: donorsNum.toLocaleString('en-US'),
+          orgs: orgsNum.toLocaleString('en-US'),
+          campaigns: campaignsNum.toLocaleString('en-US')
         });
+        try {
+          const prevRaw = localStorage.getItem('bbdrts_cached_stats_v1');
+          const prev = prevRaw ? JSON.parse(prevRaw) : {};
+          localStorage.setItem('bbdrts_cached_stats_v1', JSON.stringify({
+            ...prev,
+            donors: donorsNum,
+            orgs: orgsNum,
+            campaigns: campaignsNum
+          }));
+        } catch (_) {}
       })
       .catch(() => {});
     return () => { active = false; };
