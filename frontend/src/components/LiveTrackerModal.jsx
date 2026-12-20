@@ -590,15 +590,28 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
             {/* Stream Feed */}
             <div className="ltm-feed-scroll">
               {loading ? (
-                <div className="ltm-skel-list">
-                  {[1, 2, 3, 4, 5, 6].map((i) => (
-                    <div key={i} className="ltm-skel-row">
+                <div className="ltm-stream-list" role="status" aria-live="polite" aria-label="Loading live donations">
+                  {[0, 1, 2, 3, 4, 5].map((idx) => (
+                    <div
+                      key={idx}
+                      className="ltm-row ltm-row--skel"
+                      style={{ '--skel-delay': `${idx * 55}ms` }}
+                    >
                       <div className="ltm-skel ltm-skel--avatar" />
-                      <div className="ltm-skel-lines">
-                        <div className="ltm-skel ltm-skel--name" />
-                        <div className="ltm-skel ltm-skel--sub" />
+                      <div className="ltm-row-main">
+                        <div className="ltm-row-top">
+                          <span className="ltm-skel ltm-skel--name" style={{ width: idx % 2 === 0 ? '42%' : '34%' }} />
+                          <span className="ltm-skel ltm-skel--amt" />
+                        </div>
+                        <span className="ltm-skel ltm-skel--cause" style={{ width: idx % 2 === 0 ? '66%' : '54%' }} />
+                        <div className="ltm-row-meta">
+                          <div className="ltm-row-meta-left">
+                            <span className="ltm-skel ltm-skel--rail" />
+                            <span className="ltm-skel ltm-skel--time" />
+                          </div>
+                          {!isDocked && <span className="ltm-skel ltm-skel--hash" />}
+                        </div>
                       </div>
-                      <div className="ltm-skel ltm-skel--amt" />
                     </div>
                   ))}
                 </div>

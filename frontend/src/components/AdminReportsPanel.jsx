@@ -262,7 +262,49 @@ export default function AdminReportsPanel({
 
       {/* Reports Table */}
       {loading && reports.length === 0 ? (
-        <div className="arp-empty">Loading community safety reports...</div>
+        <div className="arp-table-wrap" role="status" aria-live="polite" aria-label="Loading community safety reports">
+          <table className="arp-table">
+            <thead>
+              <tr>
+                <th>Ticket</th>
+                <th>Reported Target</th>
+                <th>Reason</th>
+                <th>Reporter</th>
+                <th>Status</th>
+                <th>Filed</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[0, 1, 2, 3].map((idx) => (
+                <tr key={idx} style={{ '--skel-delay': `${idx * 65}ms` }}>
+                  <td><span className="arp-skel" style={{ width: '78px', height: '16px' }} /></td>
+                  <td>
+                    <div className="arp-target-cell">
+                      <span className="arp-skel" style={{ width: '64px', height: '14px' }} />
+                      <span className="arp-skel" style={{ width: idx % 2 === 0 ? '148px' : '124px', height: '13px' }} />
+                    </div>
+                  </td>
+                  <td>
+                    <div className="arp-reason-cell">
+                      <span className="arp-skel" style={{ width: '142px', height: '13px' }} />
+                      <span className="arp-skel" style={{ width: '196px', height: '11px' }} />
+                    </div>
+                  </td>
+                  <td>
+                    <div className="arp-reporter-cell">
+                      <span className="arp-skel" style={{ width: '96px', height: '13px' }} />
+                      <span className="arp-skel" style={{ width: '52px', height: '10px' }} />
+                    </div>
+                  </td>
+                  <td><span className="arp-skel" style={{ width: '74px', height: '21px', borderRadius: '999px' }} /></td>
+                  <td><span className="arp-skel" style={{ width: '108px', height: '12px' }} /></td>
+                  <td><span className="arp-skel" style={{ width: '66px', height: '28px', borderRadius: '7px' }} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : filteredReports.length === 0 ? (
         <div className="arp-empty">
           <span className="material-symbols-outlined">verified_user</span>

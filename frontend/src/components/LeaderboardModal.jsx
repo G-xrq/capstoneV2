@@ -525,16 +525,42 @@ export default function LeaderboardModal({
           </div>
 
           {loading || tabLoading ? (
-            <div className="lbv-skel-list">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="lbv-skel-row">
-                  <div className="lbv-skel lbv-skel--rank" />
-                  <div className="lbv-skel lbv-skel--avatar" />
-                  <div className="lbv-skel-lines">
-                    <div className="lbv-skel lbv-skel--name" />
-                    <div className="lbv-skel lbv-skel--sub" />
+            <div className="lbv-rows" role="status" aria-live="polite" aria-label="Loading leaderboard rankings">
+              {[0, 1, 2, 3, 4, 5].map((idx) => (
+                <div
+                  key={idx}
+                  className="lbv-row lbv-row--skel"
+                  style={{ '--skel-delay': `${idx * 55}ms` }}
+                >
+                  {/* Col 1: Rank */}
+                  <div className="lbv-cell-rank">
+                    <span className="lbv-skel lbv-skel--rank" />
                   </div>
-                  <div className="lbv-skel lbv-skel--amt" />
+
+                  {/* Col 2: Entity Avatar + Name + Subline */}
+                  <div className="lbv-cell-entity">
+                    <div className="lbv-skel lbv-skel--avatar" />
+                    <div className="lbv-skel-lines">
+                      <span className="lbv-skel lbv-skel--name" style={{ width: idx % 2 === 0 ? '54%' : '44%' }} />
+                      <span className="lbv-skel lbv-skel--sub" style={{ width: idx % 2 === 0 ? '68%' : '58%' }} />
+                    </div>
+                  </div>
+
+                  {/* Col 3: Giving Circle / Trust Badge */}
+                  <div className="lbv-cell-circle">
+                    <span className="lbv-skel lbv-skel--badge" />
+                  </div>
+
+                  {/* Col 4: Impact Metrics */}
+                  <div className="lbv-cell-metrics">
+                    <span className="lbv-skel lbv-skel--amt" />
+                    <span className="lbv-skel lbv-skel--metric-sub" />
+                  </div>
+
+                  {/* Col 5: Actions */}
+                  <div className="lbv-cell-actions">
+                    <span className="lbv-skel lbv-skel--action" />
+                  </div>
                 </div>
               ))}
             </div>

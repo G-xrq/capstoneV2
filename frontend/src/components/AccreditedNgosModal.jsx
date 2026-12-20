@@ -223,18 +223,49 @@ export default function AccreditedNgosModal({ isOpen, onClose, onSelectNgo, them
         {/* Directory Body */}
         <div className="bbdrts-ngo-dir-body">
           {loading ? (
-            <div className="bbdrts-ngo-dir-grid">
-              {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="bbdrts-ngo-dir-card is-skeleton">
-                  <div className="skel-row">
-                    <div className="skel-avatar" />
-                    <div className="skel-lines">
-                      <div className="skel-line w-60" />
-                      <div className="skel-line w-40" />
+            <div className="bbdrts-ngo-dir-grid" role="status" aria-live="polite" aria-label="Loading accredited organizations">
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="bbdrts-ngo-dir-card is-skeleton"
+                  style={{ '--skel-delay': `${idx * 70}ms` }}
+                >
+                  <div className="ngo-card-top">
+                    <div className="ngo-skel ngo-skel-avatar" />
+                    <div className="ngo-card-head-meta ngo-skel-head">
+                      <div className="ngo-skel ngo-skel-name" style={{ width: idx % 2 === 0 ? '68%' : '58%' }} />
+                      <div className="ngo-card-badges">
+                        <span className="ngo-skel ngo-skel-pill" style={{ width: '98px' }} />
+                        <span className="ngo-skel ngo-skel-pill" style={{ width: '82px' }} />
+                      </div>
                     </div>
                   </div>
-                  <div className="skel-line w-90" />
-                  <div className="skel-line w-75" />
+
+                  <div className="ngo-skel-bio">
+                    <div className="ngo-skel ngo-skel-line" style={{ width: '94%' }} />
+                    <div className="ngo-skel ngo-skel-line" style={{ width: '72%' }} />
+                  </div>
+
+                  <div className="ngo-card-meta-line">
+                    <span className="ngo-skel ngo-skel-meta" style={{ width: '132px' }} />
+                    <span className="ngo-skel ngo-skel-meta" style={{ width: '94px' }} />
+                  </div>
+
+                  <div className="ngo-card-stats">
+                    <div className="ngo-stat">
+                      <span className="lbl">Campaigns</span>
+                      <span className="ngo-skel ngo-skel-stat-val" style={{ width: '24px' }} />
+                    </div>
+                    <div className="ngo-stat">
+                      <span className="lbl">Raised</span>
+                      <span className="ngo-skel ngo-skel-stat-val" style={{ width: '56px' }} />
+                    </div>
+                    <div className="ngo-stat">
+                      <span className="lbl">Disbursed</span>
+                      <span className="ngo-skel ngo-skel-stat-val" style={{ width: '48px' }} />
+                    </div>
+                    <span className="ngo-skel ngo-skel-cta" />
+                  </div>
                 </div>
               ))}
             </div>

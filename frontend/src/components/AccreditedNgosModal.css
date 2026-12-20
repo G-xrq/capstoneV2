@@ -644,46 +644,121 @@
   max-width: 380px;
 }
 
+@keyframes ngoDirShimmerSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
 .bbdrts-ngo-dir-card.is-skeleton {
   cursor: default;
   pointer-events: none;
 }
 
-.skel-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.ngo-skel {
+  position: relative;
+  overflow: hidden;
+  background: #1a1a1f;
+  border-radius: 5px;
 }
 
-.skel-avatar {
+.ngo-skel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.055) 38%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.055) 62%,
+    transparent 80%
+  );
+  animation: ngoDirShimmerSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: var(--skel-delay, 0ms);
+  pointer-events: none;
+}
+
+[data-theme="light"] .ngo-skel {
+  background: #e4e4e7;
+}
+
+[data-theme="light"] .ngo-skel::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.45) 38%,
+    rgba(255, 255, 255, 0.88) 50%,
+    rgba(255, 255, 255, 0.45) 62%,
+    transparent 80%
+  );
+}
+
+.ngo-skel-avatar {
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: #1c1c21;
+  flex-shrink: 0;
 }
 
-.skel-lines {
-  flex: 1;
+.ngo-skel-head {
+  gap: 7px;
+}
+
+.ngo-skel-name {
+  height: 15px;
+  border-radius: 5px;
+}
+
+.ngo-skel-pill {
+  display: inline-block;
+  height: 19px;
+  border-radius: 999px;
+}
+
+.ngo-skel-bio {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
+  min-height: 2.25em;
 }
 
-.skel-line {
+.ngo-skel-line {
   height: 11px;
   border-radius: 4px;
-  background: #1c1c21;
 }
 
-[data-theme="light"] .skel-avatar,
-[data-theme="light"] .skel-line {
-  background: #e2e8f0;
+.ngo-skel-meta {
+  display: inline-block;
+  height: 11px;
+  border-radius: 4px;
 }
 
-.skel-line.w-60 { width: 60%; }
-.skel-line.w-40 { width: 40%; }
-.skel-line.w-90 { width: 90%; }
-.skel-line.w-75 { width: 75%; }
+.ngo-skel-stat-val {
+  display: block;
+  height: 15px;
+  margin-top: 3px;
+  border-radius: 4px;
+}
+
+.ngo-skel-cta {
+  margin-left: auto;
+  width: 96px;
+  height: 26px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ngo-skel::after {
+    animation: none;
+    display: none;
+  }
+}
 
 /* Footer */
 .bbdrts-ngo-dir-footer {

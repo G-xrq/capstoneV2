@@ -50,24 +50,66 @@ import './DashboardOverview.css';
 import CampaignSkeletonCard from '../components/CampaignSkeletonCard';
 import DonationAnalyticsChart from '../components/DonationAnalyticsChart';
 
-/* ── Skeleton loading placeholders (shimmer; mirrors CampaignCard & db-camp-row geometry) ── */
+/* ── Skeleton loading placeholders (1:1 geometry with CampaignCard & dbo-bento-appeals) ── */
 const DbSkeletonCard = () => <CampaignSkeletonCard />;
 
-const DbSkeletonCampRow = ({ id }) => (
-  <div className="db-skel-camprow" id={id} role="status" aria-busy="true" aria-label="Loading campaign">
-    <div className="db-skel-thumb db-skel" />
-    <div className="db-skel-rowbody">
-      <div className="db-skel-pair" style={{ justifyContent: 'space-between' }}>
-        <span className="db-skel-line db-skel db-skel-line-t" style={{ width: '46%' }} />
-        <span className="db-skel-chip db-skel" />
-      </div>
-      <div className="db-skel-bar db-skel" />
-      <div className="db-skel-pair">
-        <span className="db-skel-line db-skel" style={{ width: '30%' }} />
-        <span className="db-skel-line db-skel" style={{ width: '22%' }} />
+const DbSkeletonBentoAppeals = () => (
+  <div className="dbo-bento-appeals" role="status" aria-busy="true" aria-label="Loading active relief campaigns">
+    {/* Lead Spotlight Card Skeleton (reuses .dbo-spotlight-card exact structure) */}
+    <div className="dbo-spotlight-card" style={{ pointerEvents: 'none' }}>
+      <div className="dbo-spotlight-media db-skel" />
+      <div className="dbo-spotlight-body" style={{ '--skel-delay': '60ms' }}>
+        <div className="dbo-appeal-meta-pills">
+          <span className="db-skel" style={{ width: '92px', height: '20px', borderRadius: '6px' }} />
+          <span className="db-skel" style={{ width: '116px', height: '14px', borderRadius: '4px' }} />
+        </div>
+        <span className="db-skel" style={{ display: 'block', width: '78%', height: '22px', borderRadius: '6px' }} />
+        <div className="dbo-spotlight-progress">
+          <div className="db-skel" style={{ width: '100%', height: '6px', borderRadius: '999px' }} />
+          <div className="dbo-clean-progress-labels" style={{ marginTop: '6px' }}>
+            <span className="db-skel" style={{ width: '132px', height: '13px', borderRadius: '4px' }} />
+            <span className="db-skel" style={{ width: '38px', height: '13px', borderRadius: '4px' }} />
+          </div>
+        </div>
+        <div className="dbo-spotlight-footer">
+          <span className="db-skel" style={{ width: '118px', height: '13px', borderRadius: '4px' }} />
+          <div className="dbo-appeal-row-actions">
+            <span className="db-skel" style={{ width: '32px', height: '30px', borderRadius: '7px' }} />
+            <span className="db-skel" style={{ width: '86px', height: '30px', borderRadius: '7px' }} />
+          </div>
+        </div>
       </div>
     </div>
-    <span className="db-skel-btn db-skel" style={{ width: '94px' }} />
+
+    {/* Secondary 2-Column Mini Cards Skeleton (reuses .dbo-secondary-grid & .dbo-mini-appeal-card) */}
+    <div className="dbo-secondary-grid">
+      {[0, 1].map((idx) => (
+        <div
+          key={idx}
+          className="dbo-mini-appeal-card"
+          style={{ pointerEvents: 'none', '--skel-delay': `${120 + idx * 70}ms` }}
+        >
+          <div className="dbo-mini-media db-skel" />
+          <div className="dbo-mini-body">
+            <span className="db-skel" style={{ display: 'block', width: idx === 0 ? '82%' : '72%', height: '16px', borderRadius: '5px' }} />
+            <div className="dbo-mini-progress">
+              <div className="db-skel" style={{ width: '100%', height: '5px', borderRadius: '999px' }} />
+              <div className="dbo-clean-progress-labels" style={{ marginTop: '6px' }}>
+                <span className="db-skel" style={{ width: '104px', height: '12px', borderRadius: '4px' }} />
+                <span className="db-skel" style={{ width: '32px', height: '12px', borderRadius: '4px' }} />
+              </div>
+            </div>
+            <div className="dbo-mini-footer">
+              <span className="db-skel" style={{ width: '96px', height: '12px', borderRadius: '4px' }} />
+              <div className="dbo-appeal-row-actions">
+                <span className="db-skel" style={{ width: '28px', height: '28px', borderRadius: '7px' }} />
+                <span className="db-skel" style={{ width: '74px', height: '28px', borderRadius: '7px' }} />
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
   </div>
 );
 
@@ -1484,10 +1526,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                   </div>
 
                   {fetchingCampaigns && campaigns.length === 0 ? (
-                    <div className="dbo-appeals-stack">
-                      <DbSkeletonCampRow />
-                      <DbSkeletonCampRow />
-                    </div>
+                    <DbSkeletonBentoAppeals />
                   ) : (!campaigns || campaigns.length === 0) ? (
                     <div className="db-empty-state">
                       <div className="db-empty-icon"><span className="material-symbols-outlined">inbox</span></div>
@@ -2452,16 +2491,16 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
 
                     {/* Ledger Rows: Skeleton | Empty | Paginated 10 Rows */}
                     {loadingMyDonations ? (
-                      <div>
-                        {[1, 2, 3, 4].map((i) => (
-                          <div key={i} className="rcp-row rcp-row-skel">
+                      <div role="status" aria-live="polite" aria-label="Loading donation receipts">
+                        {[0, 1, 2, 3].map((idx) => (
+                          <div key={idx} className="rcp-row rcp-row-skel" style={{ '--skel-delay': `${idx * 65}ms` }}>
                             <div className="rcp-skel-thumb db-skel" />
-                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                              <span className="db-skel" style={{ width: '48%', height: '15px', borderRadius: '4px' }} />
-                              <span className="db-skel" style={{ width: '68%', height: '11px', borderRadius: '4px' }} />
-                              <span className="db-skel" style={{ width: '36%', height: '11px', borderRadius: '4px' }} />
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                              <span className="db-skel" style={{ width: idx % 2 === 0 ? '48%' : '56%', height: '15px', borderRadius: '4px' }} />
+                              <span className="db-skel" style={{ width: idx % 2 === 0 ? '68%' : '60%', height: '11px', borderRadius: '4px' }} />
+                              <span className="db-skel" style={{ width: '38%', height: '11px', borderRadius: '4px' }} />
                             </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', flexShrink: 0 }}>
                               <span className="db-skel" style={{ width: '82px', height: '18px', borderRadius: '4px' }} />
                               <span className="db-skel" style={{ width: '130px', height: '26px', borderRadius: '6px' }} />
                             </div>

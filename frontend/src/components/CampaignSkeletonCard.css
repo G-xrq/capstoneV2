@@ -5,10 +5,10 @@
 
 @keyframes campaignSkeletonSweep {
   0% {
-    background-position: 200% 0;
+    transform: translateX(-120%);
   }
   100% {
-    background-position: -200% 0;
+    transform: translateX(120%);
   }
 }
 
@@ -26,30 +26,47 @@
 .campaign-skeleton-shimmer {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.03) 20%,
-    rgba(16, 185, 129, 0.08) 50%,
-    rgba(255, 255, 255, 0.03) 80%
-  );
-  background-size: 200% 100%;
-  animation: campaignSkeletonSweep 1.5s ease-in-out infinite;
+  background: #1a1a1f;
   display: block;
 }
 
-[data-theme="light"] .campaign-skeleton-shimmer {
+.campaign-skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
   background: linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.04) 20%,
-    rgba(0, 0, 0, 0.09) 50%,
-    rgba(0, 0, 0, 0.04) 80%
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.055) 38%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.055) 62%,
+    transparent 80%
   );
-  background-size: 200% 100%;
+  animation: campaignSkeletonSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: var(--skel-delay, 0ms);
+  pointer-events: none;
+}
+
+[data-theme="light"] .campaign-skeleton-shimmer {
+  background: #e4e4e7;
+}
+
+[data-theme="light"] .campaign-skeleton-shimmer::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.45) 38%,
+    rgba(255, 255, 255, 0.88) 50%,
+    rgba(255, 255, 255, 0.45) 62%,
+    transparent 80%
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .campaign-skeleton-shimmer {
+  .campaign-skeleton-shimmer::after {
     animation: none;
+    display: none;
   }
 }
 

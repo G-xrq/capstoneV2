@@ -339,21 +339,57 @@
 }
 
 .metric-val-skeleton {
+  position: relative;
+  overflow: hidden;
   display: inline-block;
   width: 34px;
   height: 1.375rem;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.08);
-  animation: metricValPulse 1.3s ease-in-out infinite;
+  background: #1a1a1f;
+}
+
+.metric-val-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.06) 38%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(255, 255, 255, 0.06) 62%,
+    transparent 80%
+  );
+  animation: metricValShimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
 }
 
 [data-theme="light"] .metric-val-skeleton {
-  background: rgba(9, 9, 11, 0.08);
+  background: #e4e4e7;
 }
 
-@keyframes metricValPulse {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 0.9; }
+[data-theme="light"] .metric-val-skeleton::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.45) 38%,
+    rgba(255, 255, 255, 0.9) 50%,
+    rgba(255, 255, 255, 0.45) 62%,
+    transparent 80%
+  );
+}
+
+@keyframes metricValShimmer {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metric-val-skeleton::after {
+    animation: none;
+    display: none;
+  }
 }
 
 .metric-lbl {
