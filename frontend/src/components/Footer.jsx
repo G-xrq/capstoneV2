@@ -383,6 +383,7 @@ export default function Footer({ onNavigate, onOpenAdminPortal, theme, toggleThe
         isOpen={policyModal.open}
         onClose={() => setPolicyModal((prev) => ({ ...prev, open: false }))}
         initialTab={policyModal.tab}
+        theme={resolvedTheme}
       />
 
       {/* Statutory Legal Framework, User Agreement, Terms & Privacy (RA 10173) Modal */}
