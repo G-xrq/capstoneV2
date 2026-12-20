@@ -1623,7 +1623,7 @@
   width: auto;
 }
 
-/* ── Animated Shimmer Skeletons (Geist V4 Parity) ── */
+/* ── Animated Shimmer Skeletons (Exact 1:1 Geometry with Loaded NGO View) ── */
 @keyframes ngpShimmerSweep {
   0% {
     transform: translateX(-110%);
@@ -1674,154 +1674,116 @@
 }
 
 .ngp-skel-chip {
-  width: 112px;
-  height: 22px;
-  border-radius: 999px;
+  height: 21px;
+  border-radius: 9999px;
   flex-shrink: 0;
 }
 
+.ngp-skel-report-btn {
+  width: 72px;
+  height: 28px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+/* Matches .ngp-banner-wrap / .ngp-banner-img exact 152px height */
 .ngp-skel-banner {
-  height: 144px;
+  width: 100%;
+  height: 152px;
   border-radius: 12px;
-  border: 1px solid #1e1e22;
+  border: 1px solid #232326;
 }
 
 [data-theme="light"] .ngp-skel-banner {
   border-color: #e4e4e7;
 }
 
-.ngp-skel-banner-pill {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 84px;
-  height: 22px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-[data-theme="light"] .ngp-skel-banner-pill {
-  background: rgba(255, 255, 255, 0.65);
-}
-
-.ngp-skel-section {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.ngp-skel-id-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
+/* Matches .ngp-avatar exact 54x54px size & 12px radius */
 .ngp-skel-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
   flex-shrink: 0;
-  border: 1px solid #242429;
+  border: 1px solid #27272a;
 }
 
 [data-theme="light"] .ngp-skel-avatar {
-  border-color: #d4d4d8;
-}
-
-.ngp-skel-lines {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.ngp-skel-title {
-  width: 46%;
-  height: 22px;
-  border-radius: 6px;
-}
-
-.ngp-skel-subline-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.ngp-skel-meta {
-  display: inline-block;
-  height: 11px;
-  border-radius: 4px;
-}
-
-.ngp-skel-bio {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.ngp-skel-line {
-  height: 12px;
-  border-radius: 5px;
-}
-
-.ngp-skel-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.ngp-skel-tag {
-  height: 24px;
-  border-radius: 999px;
-}
-
-.ngp-skel-kpi-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  padding: 18px 0;
-  border-top: 1px solid #1e1e21;
-  border-bottom: 1px solid #1e1e21;
-}
-
-[data-theme="light"] .ngp-skel-kpi-row {
   border-color: #e4e4e7;
 }
 
-.ngp-skel-kpi-cell {
+.ngp-skel-meta-col {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
+.ngp-skel-title {
+  width: 44%;
+  height: 24px;
+  border-radius: 6px;
+  margin-bottom: 2px;
+}
+
+.ngp-skel-subline-1 {
+  width: 60%;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.ngp-skel-subline-2 {
+  width: 48%;
+  height: 12px;
+  border-radius: 4px;
+}
+
+/* Matches 3-line .ngp-bio (0.85rem * 1.58 = ~21.5px line rhythm) */
+.ngp-skel-bio {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 2px 0;
+}
+
+.ngp-skel-bio-line {
+  height: 12px;
+  border-radius: 4px;
+}
+
+/* Matches .ngp-tag exact 6px radius & ~22px height */
+.ngp-skel-tag {
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid #232326;
+}
+
+[data-theme="light"] .ngp-skel-tag {
+  border-color: #e4e4e7;
+}
+
+/* Matches .ngp-kpi-item typography heights */
 .ngp-skel-kpi-lbl {
-  width: 66%;
+  display: block;
   height: 10px;
+  margin: 2px 0;
+  border-radius: 4px;
 }
 
 .ngp-skel-kpi-val {
-  width: 82%;
-  height: 22px;
-  border-radius: 6px;
+  display: block;
+  height: 21px;
+  margin: 2px 0;
+  border-radius: 5px;
 }
 
 .ngp-skel-kpi-sub {
-  width: 58%;
-  height: 9px;
+  display: block;
+  height: 10px;
+  margin: 2px 0;
+  border-radius: 4px;
 }
 
 .ngp-skel-tabs {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  border-bottom: 1px solid #1e1e21;
   padding-bottom: 11px;
-}
-
-[data-theme="light"] .ngp-skel-tabs {
-  border-bottom-color: #e4e4e7;
 }
 
 .ngp-skel-tab {
@@ -1829,6 +1791,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding-top: 4px;
 }
 
 .ngp-skel-tab.is-active::after {
@@ -1856,6 +1819,17 @@
   width: 22px;
   height: 16px;
   border-radius: 999px;
+}
+
+.ngp-skel-line {
+  height: 12px;
+  border-radius: 5px;
+}
+
+.ngp-skel-meta {
+  display: inline-block;
+  height: 11px;
+  border-radius: 4px;
 }
 
 .ngp-skel-ops-list {
@@ -1926,101 +1900,97 @@
   gap: 10px;
 }
 
-/* Right Rail Skeletons */
-.ngp-skel-rail-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
+/* Right Rail Skeletons (Exact 1:1 with .ngp-btn-primary, .ngp-btn-secondary, .ngp-rail-kv, .ngp-rail-link-btn, .ngp-contact-row) */
 .ngp-skel-btn-pri {
   height: 40px;
-  border-radius: 9px;
+  border-radius: 8px;
 }
 
 .ngp-skel-btn-sec {
   height: 36px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: #131316;
-  border: 1px solid #222226;
+  border: 1px solid #27272a;
 }
 
 [data-theme="light"] .ngp-skel-btn-sec {
   background: #f4f4f5;
-  border-color: #e4e4e7;
-}
-
-.ngp-skel-rail-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 16px;
-  border-top: 1px solid #1e1e21;
-}
-
-[data-theme="light"] .ngp-skel-rail-section {
-  border-top-color: #e4e4e7;
+  border-color: #d4d4d8;
 }
 
 .ngp-skel-kicker {
   height: 10px;
   border-radius: 4px;
+  margin: 2px 0;
 }
 
-.ngp-skel-kv-list {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
+.ngp-skel-kv-lbl {
+  display: inline-block;
+  height: 12px;
+  margin: 2px 0;
+  border-radius: 4px;
 }
 
-.ngp-skel-kv-row {
-  display: flex;
+.ngp-skel-kv-val {
+  display: inline-block;
+  height: 12px;
+  margin: 2px 0;
+  border-radius: 4px;
+}
+
+/* Inline "View SEC Certificate" text+icon link skeleton */
+.ngp-skel-link-row {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 7px;
+  padding-top: 6px;
 }
 
-.ngp-skel-cert-btn {
-  height: 34px;
-  border-radius: 8px;
+.ngp-skel-link-ico {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.ngp-skel-link-txt {
+  width: 126px;
+  height: 12px;
+  border-radius: 4px;
+}
+
+/* Matches .ngp-contact-ico (17px, margin-top: 2px) + .ngp-contact-text + copy icon */
+.ngp-skel-contact-ico {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
   margin-top: 2px;
-}
-
-.ngp-skel-contact-list {
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-}
-
-.ngp-skel-contact-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.ngp-skel-ico-dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
   flex-shrink: 0;
 }
 
 .ngp-skel-contact-lines {
-  display: flex;
-  flex-direction: column;
   gap: 5px;
-  flex: 1;
 }
 
-.w-24 { width: 24%; }
-.w-28 { width: 28%; }
-.w-32 { width: 32%; }
-.w-45 { width: 45%; }
-.w-70 { width: 70%; }
-.w-74 { width: 74%; }
-.w-80 { width: 80%; }
-.w-85 { width: 85%; }
-.w-92 { width: 92%; }
+.ngp-skel-contact-lbl {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+}
+
+.ngp-skel-contact-val {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.ngp-skel-copy-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .ngp-skel::after {
@@ -2054,8 +2024,7 @@
     position: static;
     padding: 18px;
   }
-  .ngp-kpi-ledger,
-  .ngp-skel-kpi-row {
+  .ngp-kpi-ledger {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
