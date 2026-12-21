@@ -405,25 +405,38 @@
   border-color: rgba(255, 255, 255, 0.36);
 }
 
-/* ── Open 2-Column Editorial Body (Swapped: Funding/Map Left, Story/Evidence/Allocations Right) ── */
+/* ── Open 2-Column Editorial Body (Geist V4 Parity with NGO & Donor Modals: Editorial Left, Sticky Funding Rail Right) ── */
 .bbdrts-details-modal .cdm-body {
   display: grid;
-  grid-template-columns: minmax(310px, 0.92fr) minmax(0, 1.42fr);
-  gap: 36px;
-  padding: 26px 28px 32px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1.48fr) minmax(320px, 1fr);
+  gap: 0;
+  padding: 0;
+  align-items: stretch;
+  min-height: 100%;
   flex: none;
   overflow-y: visible;
-  background: transparent;
+  background: #fafafa;
 }
 
-/* Right Column: Narrative, Field Evidence, Allocations */
+[data-theme="dark"] .bbdrts-details-modal .cdm-body {
+  background: #0c0c0e;
+}
+
+/* Left Column: Title, Cover Photo, Story, Field Evidence, Allocations */
 .bbdrts-details-modal .cdm-main {
-  order: 2;
+  order: 1;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 22px;
   min-width: 0;
+  padding: 24px 28px 32px;
+  background: var(--bg-card, #ffffff);
+  border-right: 1px solid var(--border, #e4e4e7);
+}
+
+[data-theme="dark"] .bbdrts-details-modal .cdm-main {
+  background: #0a0a0c;
+  border-right-color: #1e1e21;
 }
 
 .cdm-block {
@@ -623,15 +636,17 @@
   color: #c4c4cc;
 }
 
-/* ── Left Column: Sticky Funding Rail, Clean CTAs, Borderless Ground Map ── */
+/* ── Right Column: Sticky Recessed Funding Rail, Clean CTAs, Borderless Ground Map ── */
 .bbdrts-details-modal .cdm-side {
-  order: 1;
+  order: 2;
   position: sticky;
-  top: 24px;
+  top: 0;
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 20px;
   min-width: 0;
+  padding: 24px 22px 28px;
 }
 
 .cdm-funding {
@@ -1420,20 +1435,23 @@
   }
   .bbdrts-details-modal .cdm-body {
     grid-template-columns: 1fr;
-    gap: 24px;
-    padding: 20px 18px 26px;
+    gap: 0;
+    padding: 0;
   }
   .bbdrts-details-modal .cdm-main {
     order: 1;
+    padding: 20px 18px 24px;
+    border-right: none;
+    border-bottom: 1px solid var(--border, #e4e4e7);
+  }
+  [data-theme="dark"] .bbdrts-details-modal .cdm-main {
+    border-bottom-color: #1e1e21;
   }
   .bbdrts-details-modal .cdm-side {
     order: 2;
     position: static;
-    padding-top: 22px;
-    border-top: 1px solid var(--border, #e4e4e7);
-  }
-  [data-theme="dark"] .bbdrts-details-modal .cdm-side {
-    border-top-color: #1c1c20;
+    padding: 20px 18px 26px;
+    border-top: none;
   }
   .bbdrts-details-evidence-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

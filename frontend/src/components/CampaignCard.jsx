@@ -8220,10 +8220,10 @@ export default function CampaignCard(props) {
                 </div>
               </header>
 
-              {/* ── 2. Smooth 2-Column Canvas: Sticky Funding/Map Left + Single-Column Editorial & Cover Right ── */}
+              {/* ── 2. Smooth 2-Column Canvas: Editorial & Cover Left + Sticky Funding/Map Rail Right ── */}
               <div className="cdm-scroll">
                 <div className="cdm-body">
-                  {/* RIGHT: Title, Single-Column Cover Photo, Story, Tags, Field Evidence & Fund Allocation */}
+                  {/* LEFT: Title, Single-Column Cover Photo, Story, Tags, Field Evidence & Fund Allocation */}
                   <div className="cdm-main">
                     <div className="cdm-editorial-header">
                       <h2 className="cdm-editorial-title">{displayTitle}</h2>
