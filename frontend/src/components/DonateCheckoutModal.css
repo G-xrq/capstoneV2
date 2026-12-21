@@ -125,6 +125,13 @@
   color: #3f3f46;
 }
 
+.vc-donate-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .vc-donate-close-btn {
   width: 30px;
   height: 30px;
@@ -155,7 +162,7 @@
 /* ── Split 2-Column Checkout Body ── */
 .vc-donate-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1.24fr) minmax(290px, 0.88fr);
   align-items: stretch;
   width: 100%;
   max-width: 100%;
@@ -256,10 +263,10 @@
 
 /* ── Amount Input & Connected Presets ── */
 .vc-amount-field {
-  height: 46px;
-  padding: 0 12px;
-  border-radius: 8px;
-  background: #000000;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #060608;
   border: 1px solid #27272a;
   display: flex;
   align-items: center;
@@ -309,9 +316,9 @@
   border: none;
   outline: none;
   color: #ffffff;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
   padding: 0;
 }
@@ -572,7 +579,270 @@
   color: #b45309;
 }
 
-/* ── Grouped Hairline Payment Channels ── */
+/* ── 2x2 Selectable Payment Channel Cards (Geist V4) ── */
+.vc-channel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.vc-channel-grid.is-three .vc-channel-card:last-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 480px) {
+  .vc-channel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vc-channel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 13px;
+  border-radius: 10px;
+  border: 1px solid #222226;
+  background: #0d0d10;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.vc-channel-card:hover {
+  border-color: #3f3f46;
+  background: #121216;
+}
+
+.vc-channel-card.active {
+  border-color: #ffffff;
+  background: #141418;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+[data-theme="light"] .vc-channel-card {
+  background: #ffffff;
+  border-color: #e4e4e7;
+}
+
+[data-theme="light"] .vc-channel-card:hover {
+  border-color: #a1a1aa;
+  background: #fafafa;
+}
+
+[data-theme="light"] .vc-channel-card.active {
+  border-color: #09090b;
+  background: #f8fafc;
+  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.14);
+}
+
+.vc-channel-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vc-channel-card.active .vc-channel-name {
+  color: #ffffff;
+}
+
+[data-theme="light"] .vc-channel-card.active .vc-channel-name {
+  color: #09090b;
+}
+
+.vc-channel-card.active .vc-channel-radio {
+  border-color: #ffffff;
+  background: #ffffff;
+}
+
+.vc-channel-card.active .vc-channel-radio::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #000000;
+}
+
+[data-theme="light"] .vc-channel-card.active .vc-channel-radio {
+  border-color: #09090b;
+  background: #09090b;
+}
+
+[data-theme="light"] .vc-channel-card.active .vc-channel-radio::after {
+  background: #ffffff;
+}
+
+/* Compact 1-Line Fee Transparency Strip */
+.vc-fee-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.71rem;
+  line-height: 1.4;
+  border: 1px solid #222226;
+  background: #0b0b0e;
+  color: #a1a1aa;
+}
+
+.vc-fee-strip.is-direct {
+  border-color: rgba(16, 185, 129, 0.24);
+  background: rgba(16, 185, 129, 0.06);
+  color: #d4d4d8;
+}
+
+.vc-fee-strip.is-instant {
+  border-color: rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.06);
+  color: #e4e4e7;
+}
+
+.vc-fee-strip-ico {
+  font-size: 14px !important;
+  flex-shrink: 0;
+}
+
+.vc-fee-strip.is-direct .vc-fee-strip-ico {
+  color: #10b981;
+}
+
+.vc-fee-strip.is-instant .vc-fee-strip-ico {
+  color: #f59e0b;
+}
+
+.vc-fee-strip-copy strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+[data-theme="light"] .vc-fee-strip.is-direct {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.24);
+  color: #065f46;
+}
+
+[data-theme="light"] .vc-fee-strip.is-instant {
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.28);
+  color: #78350f;
+}
+
+[data-theme="light"] .vc-fee-strip-copy strong {
+  color: inherit;
+}
+
+/* ── Right Summary Panel Hero & Balanced Card ── */
+.vc-summary-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.vc-summary-head-row .vc-summary-eyebrow {
+  margin-bottom: 0;
+}
+
+.vc-summary-zero-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 0.65rem;
+  font-weight: 650;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+[data-theme="light"] .vc-summary-zero-pill {
+  color: #059669;
+  background: rgba(16, 185, 129, 0.09);
+  border-color: rgba(16, 185, 129, 0.24);
+}
+
+.vc-summary-hero {
+  padding: 14px 15px;
+  border-radius: 10px;
+  border: 1px solid #1f1f24;
+  background: #0d0d10;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+[data-theme="light"] .vc-summary-hero {
+  background: #ffffff;
+  border-color: #e4e4e7;
+}
+
+.vc-summary-hero-label {
+  font-size: 0.71rem;
+  font-weight: 500;
+  color: #71717a;
+}
+
+.vc-summary-hero-val {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 1.72rem;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.vc-summary-hero-val.empty {
+  color: #52525b;
+}
+
+[data-theme="light"] .vc-summary-hero-val {
+  color: #09090b;
+}
+
+[data-theme="light"] .vc-summary-hero-val.empty {
+  color: #a1a1aa;
+}
+
+.vc-summary-hero-sub {
+  font-size: 0.71rem;
+  color: #a1a1aa;
+  margin-top: 2px;
+}
+
+[data-theme="light"] .vc-summary-hero-sub {
+  color: #52525b;
+}
+
+.vc-summary-hint-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 11px;
+  border-radius: 8px;
+  border: 1px solid #1e1e22;
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 0.71rem;
+  line-height: 1.48;
+  color: #8b8b94;
+}
+
+[data-theme="light"] .vc-summary-hint-card {
+  background: #ffffff;
+  border-color: #e4e4e7;
+  color: #52525b;
+}
+
+/* ── Grouped Hairline Payment Channels (Legacy fallback) ── */
 .vc-channel-list {
   border: 1px solid #27272a;
   border-radius: 8px;
@@ -2396,17 +2666,19 @@
    STEP 0 REFINEMENTS — LIVE IMPACT BAR, ANON TOGGLE & SUMMARY
    ============================================================ */
 .vc-donate-shell {
-  background: #0a0a0a !important;
-  border-color: #262626 !important;
+  background: #0a0a0c !important;
+  border-color: #222226 !important;
 }
 
 .vc-donate-main {
-  background: #0a0a0a;
-  gap: 18px;
+  background: #0a0a0c;
+  padding: 20px 22px;
+  gap: 16px;
 }
 
 .vc-donate-summary {
-  background: #060606;
+  background: #0c0c0e;
+  padding: 20px 22px;
 }
 
 [data-theme="light"] .vc-donate-main {
@@ -2625,8 +2897,9 @@
 }
 
 .vc-donate-cta {
-  height: 42px;
+  height: 44px;
   border-radius: 9px;
+  font-weight: 700;
 }
 
 .vc-donate-micro {

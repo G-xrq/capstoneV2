@@ -5220,7 +5220,7 @@ export default function CampaignCard(props) {
               className={`card bounce-in${!isPaymentProcessing && donateStep === 0 ? ' vc-donate-shell' : ''}${!isPaymentProcessing && (donateStep === 8 || donateStep === 7 || donateStep === 4) ? ' vc-donate-shell vc-donate-shell--qr' : ''}${isPaymentProcessing ? ' vc-donate-shell vc-donate-shell--processing' : ''}`}
               style={{
                 position: 'relative',
-                width: isPaymentProcessing ? '464px' : (donateStep === 6 ? '880px' : (donateStep === 7 ? '788px' : ((donateStep === 0 || (donateStep === 8 && !instantReceipt && !instantSettlingOnChain)) ? '748px' : '464px'))),
+                width: isPaymentProcessing ? '464px' : (donateStep === 6 ? '880px' : (donateStep === 7 ? '788px' : (donateStep === 0 ? '824px' : ((donateStep === 8 && !instantReceipt && !instantSettlingOnChain) ? '748px' : '464px')))),
                 maxWidth: '94vw',
                 maxHeight: '92dvh',
                 overflowX: 'hidden',
@@ -5467,14 +5467,14 @@ export default function CampaignCard(props) {
                   {
                     id: 'GCash',
                     name: 'GCash',
-                    desc: isInstant ? 'Dynamic QR Ph · Instant e-wallet transfer' : 'Direct NGO GCash QR · AI slip scan',
+                    desc: isInstant ? 'Dynamic QR Ph · Instant' : 'Direct QR · AI scan',
                     badgeClass: 'gcash',
                     icon: 'G'
                   },
                   {
                     id: 'Maya',
                     name: 'Maya',
-                    desc: isInstant ? 'Dynamic QR Ph · Maya wallet checkout' : 'Direct NGO Maya QR · AI slip scan',
+                    desc: isInstant ? 'Dynamic QR Ph · Instant' : 'Direct QR · AI scan',
                     badgeClass: 'maya',
                     icon: 'maya'
                   },
@@ -5482,17 +5482,17 @@ export default function CampaignCard(props) {
                     id: 'Bank Transfer',
                     name: 'Bank / InstaPay',
                     desc: isInstant
-                      ? 'Dynamic QR Ph · InstaPay bank transfer'
+                      ? 'Dynamic QR Ph · Bank'
                       : hasBankQr
-                        ? 'Direct NGO Bank / InstaPay QR · AI slip scan'
-                        : 'Direct bank deposit · Account number & slip scan',
+                        ? 'InstaPay QR · AI scan'
+                        : 'Direct deposit · Slip scan',
                     badgeClass: 'instapay',
                     icon: <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>account_balance</span>
                   },
                   ...(!isInstant ? [{
                     id: 'Card',
                     name: 'Credit / Debit Card',
-                    desc: 'Visa, Mastercard, or Amex card checkout',
+                    desc: 'Visa, Mastercard, Amex',
                     badgeClass: 'bank',
                     icon: <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>credit_card</span>
                   }] : [])
@@ -5520,10 +5520,16 @@ export default function CampaignCard(props) {
                   : currentPctNum;
                 const deltaPctWidth = Math.max(0, projectedPctNum - currentPctNum);
                 const projectedPctLabel = projectedPctNum >= 100 ? '100' : projectedPctNum.toFixed(1).replace(/\.0$/, '');
+                const formattedPayAmount = hasAmount
+                  ? (isInstant ? totalToPayPhp : parsedAmount).toLocaleString('en-US', {
+                      minimumFractionDigits: !isInstant && (parsedAmount % 1) ? 2 : 0,
+                      maximumFractionDigits: 2
+                    })
+                  : null;
 
                 return (
                   <div className="fade-in vc-checkout-root">
-                    {/* Edge-to-edge Recessed Header */}
+                    {/* Slim Geist V4 Header (Parity with CampaignDetails, NGO & Donor Modals) */}
                     <div className="vc-donate-header">
                       <div className="vc-donate-header-left">
                         <img
@@ -5555,21 +5561,34 @@ export default function CampaignCard(props) {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        className="vc-donate-close-btn"
-                        onClick={() => {
-                          setMagnifierActive(false);
-                          setModalOpen(false);
-                        }}
-                        title="Close"
-                        aria-label="Close"
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-                      </button>
+                      <div className="vc-donate-header-right">
+                        <button
+                          type="button"
+                          className="bbdrts-kbd-btn"
+                          onClick={() => {
+                            setMagnifierActive(false);
+                            setModalOpen(false);
+                          }}
+                          title="Press Esc to close"
+                        >
+                          ESC
+                        </button>
+                        <button
+                          type="button"
+                          className="vc-donate-close-btn"
+                          onClick={() => {
+                            setMagnifierActive(false);
+                            setModalOpen(false);
+                          }}
+                          title="Close (Esc)"
+                          aria-label="Close"
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                        </button>
+                      </div>
                     </div>
 
-                    {/* Live 2px Funding Progress Bar (Shows Real-Time Boost From Your Contribution) */}
+                    {/* Live 2px Funding Progress Bar */}
                     {targetPhp > 0 && (
                       <div className="vc-head-progress" aria-hidden="true">
                         <div className="vc-head-progress-base" style={{ width: `${currentPctNum}%` }} />
@@ -5584,7 +5603,7 @@ export default function CampaignCard(props) {
 
                     {/* Two-Column Split Checkout Grid */}
                     <div className="vc-donate-grid">
-                      {/* Left Column: Amount + Payment Channel + Privacy */}
+                      {/* Left Column: Amount + 2x2 Payment Grid + Privacy (Fits Cleanly Above Fold) */}
                       <div className="vc-donate-main">
                         {/* Amount Field & Connected Presets */}
                         <div>
@@ -5623,7 +5642,7 @@ export default function CampaignCard(props) {
 
                           <div className="vc-preset-bar" role="group" aria-label="Quick amount presets">
                             {presets.map((p) => {
-                              const isSel = String(amount) === p.val;
+                              const isSel = hasAmount && Number(amount) === Number(p.val);
                               return (
                                 <button
                                   key={p.val}
@@ -5638,7 +5657,7 @@ export default function CampaignCard(props) {
                           </div>
                         </div>
 
-                        {/* Payment Channel + High-Contrast Verification Switcher */}
+                        {/* Payment Channel 2x2 Grid + Mode Switcher */}
                         <div>
                           <div className="vc-field-header">
                             <span className="vc-field-label">Payment method</span>
@@ -5667,38 +5686,11 @@ export default function CampaignCard(props) {
                             )}
                           </div>
 
-                          {xenditEnabled && (
-                            <div className={`vc-fee-notice ${isInstant ? 'is-instant' : 'is-direct'}`} role="note">
-                              <span className="material-symbols-outlined vc-fee-notice-ico">
-                                {isInstant ? 'info' : 'verified'}
-                              </span>
-                              <div className="vc-fee-notice-copy">
-                                {isInstant ? (
-                                  <>
-                                    <strong>Instant QR Ph · Gateway Fee Notice:</strong> BBDRTS charges <strong>0%</strong>,
-                                    while Xendit deducts its standard QR Ph processing fee (~1.5%, min ₱15) for automated
-                                    instant verification. Want <strong>₱0 gateway fee</strong>?{' '}
-                                    <button
-                                      type="button"
-                                      className="vc-fee-switch-link"
-                                      onClick={() => setCheckoutMode('manual')}
-                                    >
-                                      Switch to Direct QR &amp; Slip
-                                    </button>
-                                    .
-                                  </>
-                                ) : (
-                                  <>
-                                    <strong>Direct QR &amp; Slip · ₱0 Fees:</strong> 100% goes straight to the NGO&apos;s
-                                    official receiving account with zero BBDRTS or gateway fees. Simply upload your transfer
-                                    receipt after paying.
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                          <div className="vc-channel-list" role="radiogroup" aria-label="Payment channel">
+                          <div
+                            className={`vc-channel-grid${channels.length === 3 ? ' is-three' : ''}`}
+                            role="radiogroup"
+                            aria-label="Payment channel"
+                          >
                             {channels.map((ch) => {
                               const isSel = selectedChannel === ch.id;
                               return (
@@ -5708,24 +5700,52 @@ export default function CampaignCard(props) {
                                   role="radio"
                                   aria-checked={isSel}
                                   disabled={instantLoading}
-                                  className={`vc-channel-row${isSel ? ' active' : ''}`}
+                                  className={`vc-channel-card${isSel ? ' active' : ''}`}
                                   onClick={() => setGatewayMethod(ch.id)}
                                 >
-                                  <div className={`vc-channel-icon ${ch.badgeClass}`}>
-                                    {ch.icon}
+                                  <div className="vc-channel-card-top">
+                                    <div className={`vc-channel-icon ${ch.badgeClass}`}>
+                                      {ch.icon}
+                                    </div>
+                                    <span className="vc-channel-radio" aria-hidden="true" />
                                   </div>
                                   <div className="vc-channel-meta">
                                     <div className="vc-channel-name">{ch.name}</div>
                                     <div className="vc-channel-desc">{ch.desc}</div>
                                   </div>
-                                  <span className="vc-channel-radio" aria-hidden="true" />
                                 </button>
                               );
                             })}
                           </div>
+
+                          {xenditEnabled && (
+                            <div className={`vc-fee-strip ${isInstant ? 'is-instant' : 'is-direct'}`} role="note">
+                              <span className="material-symbols-outlined vc-fee-strip-ico">
+                                {isInstant ? 'info' : 'verified'}
+                              </span>
+                              <span className="vc-fee-strip-copy">
+                                {isInstant ? (
+                                  <>
+                                    <strong>0% BBDRTS fee</strong> · Xendit QR Ph fee (~1.5%, min ₱15).{' '}
+                                    <button
+                                      type="button"
+                                      className="vc-fee-switch-link"
+                                      onClick={() => setCheckoutMode('manual')}
+                                    >
+                                      Switch to ₱0 Direct QR
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <strong>₱0 fees</strong> · 100% reaches the NGO directly. Upload your transfer slip after paying.
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
-                        {/* Inline Donor Visibility Toggle (Balances Left Column Cleanly) */}
+                        {/* Inline Donor Visibility Toggle (Always Visible Above Fold) */}
                         <label className="vc-anon-row">
                           <span className="vc-anon-copy">
                             <span className="vc-anon-title">Donate anonymously</span>
@@ -5742,11 +5762,46 @@ export default function CampaignCard(props) {
                         </label>
                       </div>
 
-                      {/* Right Column: Recessed Contribution Summary & CTA */}
+                      {/* Right Column: Recessed Summary Rail with Live Total Hero & Anchored CTA */}
                       <div className="vc-donate-summary">
                         <div className="vc-summary-top">
-                          <div className="vc-summary-eyebrow">Contribution Summary</div>
+                          <div className="vc-summary-head-row">
+                            <span className="vc-summary-eyebrow">Contribution Summary</span>
+                            <span className="vc-summary-zero-pill">0% BBDRTS Fee</span>
+                          </div>
 
+                          {/* Live Amount Hero Block */}
+                          <div className="vc-summary-hero">
+                            <div className="vc-summary-hero-label">
+                              {isInstant ? 'Total to pay' : 'Your donation'}
+                            </div>
+                            <div className={`vc-summary-hero-val${hasAmount ? '' : ' empty'}`}>
+                              {formattedPayAmount ? (
+                                <>
+                                  <span>₱{formattedPayAmount}</span>
+                                  <span className="vc-summary-total-unit">PHP</span>
+                                </>
+                              ) : (
+                                <>
+                                  <span>₱0</span>
+                                  <span className="vc-summary-total-unit">PHP</span>
+                                </>
+                              )}
+                            </div>
+                            <div className="vc-summary-hero-sub">
+                              {hasAmount ? (
+                                isInstant ? (
+                                  <>₱{donationPhpRounded.toLocaleString('en-US')} to NGO + ₱{xenditFeePhp.toLocaleString('en-US')} Xendit fee</>
+                                ) : (
+                                  <>100% goes straight to {orgDisplay}</>
+                                )
+                              ) : (
+                                <>Select a preset or enter an amount</>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Compact Receipt Breakdown */}
                           <div className="vc-summary-rows">
                             <div className="vc-summary-row">
                               <span className="vc-summary-k">Method</span>
@@ -5766,23 +5821,13 @@ export default function CampaignCard(props) {
                               <span className="vc-summary-k">Visibility</span>
                               <span className="vc-summary-v">{isAnonymous ? 'Anonymous' : 'Public Ledger'}</span>
                             </div>
-                            {isInstant && hasAmount && (
-                              <div className="vc-summary-row">
-                                <span className="vc-summary-k">Donation to NGO</span>
-                                <span className="vc-summary-v">₱{donationPhpRounded.toLocaleString('en-US')}</span>
-                              </div>
-                            )}
-                            <div className="vc-summary-row">
-                              <span className="vc-summary-k">BBDRTS fee</span>
-                              <span className="vc-summary-v free">₱0.00</span>
-                            </div>
                             <div className="vc-summary-row">
                               <span className="vc-summary-k">Gateway fee</span>
                               <span className={`vc-summary-v ${isInstant ? 'fee-warn' : 'free'}`}>
                                 {isInstant
                                   ? (hasAmount
-                                      ? `+₱${xenditFeePhp.toLocaleString('en-US')} (1.5% · min ₱15)`
-                                      : 'Xendit (1.5% · min ₱15)')
+                                      ? `+₱${xenditFeePhp.toLocaleString('en-US')}`
+                                      : '1.5% (min ₱15)')
                                   : '₱0.00 (Direct)'}
                               </span>
                             </div>
@@ -5792,33 +5837,14 @@ export default function CampaignCard(props) {
                             </div>
                           </div>
 
-                          <div className="vc-summary-total">
-                            <span className="vc-summary-total-label">
-                              {isInstant ? 'Total to pay' : 'Your donation'}
-                            </span>
-                            <span className={`vc-summary-total-val${hasAmount ? '' : ' empty'}`}>
-                              {hasAmount ? (
-                                <>
-                                  ₱{(isInstant ? totalToPayPhp : parsedAmount).toLocaleString('en-US', {
-                                    minimumFractionDigits: !isInstant && (parsedAmount % 1) ? 2 : 0,
-                                    maximumFractionDigits: 2
-                                  })}
-                                  <span className="vc-summary-total-unit">PHP</span>
-                                </>
-                              ) : (
-                                <span className="vc-summary-placeholder">Enter amount</span>
-                              )}
-                            </span>
-                          </div>
-
-                          <div className="vc-summary-hint">
+                          <div className="vc-summary-hint-card">
                             <span className="material-symbols-outlined vc-summary-hint-ico">
                               {isInstant ? 'bolt' : 'document_scanner'}
                             </span>
                             <span>
                               {isInstant
-                                ? 'Generates a single-use QR Ph code. Verified automatically via webhook — no receipt upload needed.'
-                                : 'Shows the NGO QR code with an alphanumeric transfer note code (e.g. BB48D62A) for fast AI receipt verification.'}
+                                ? 'Generates a single-use QR Ph code verified automatically via webhook — no receipt upload needed.'
+                                : 'Shows the NGO QR with a unique transfer code for fast AI receipt verification.'}
                             </span>
                           </div>
                         </div>
@@ -5838,8 +5864,8 @@ export default function CampaignCard(props) {
                             ) : (
                               <>
                                 <span>
-                                  {hasAmount
-                                    ? `Continue to ${channelLabel}`
+                                  {formattedPayAmount
+                                    ? `Continue · ₱${formattedPayAmount}`
                                     : `Continue with ${channelLabel}`}
                                 </span>
                                 <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>arrow_forward</span>

@@ -684,5 +684,10 @@ export const MODAL_COMPLIANCE_PHRASE_PAIRS = [
     'Itala ang mga natuklasan sa pagsusuri (kasama sa audit log at abiso sa nag-report)...',
     'Itala ang mga nakita sa pagsusi (apil sa audit log ug pahibalo sa nag-report)...'
   ],
-  ['Save Decision', 'I-save ang Desisyon', 'I-save ang Desisyon']
+  ['Save Decision', 'I-save ang Desisyon', 'I-save ang Desisyon'],
+  ['0% BBDRTS Fee', '0% Bayad sa BBDRTS', '0% Bayad sa BBDRTS'],
+  ['Select a preset or enter an amount', 'Pumili ng halaga o mag-type ng donasyon', 'Pagpili og kantidad o pag-type og donasyon'],
+  ['Switch to ₱0 Direct QR', 'Lumipat sa ₱0 Direct QR', 'Balhin sa ₱0 Direct QR'],
+  ['Direct QR · AI scan', 'Direktang QR · AI scan', 'Direktang QR · AI scan'],
+  ['Dynamic QR Ph · Instant', 'Dynamic QR Ph · Agaran', 'Dynamic QR Ph · Diha-diha']
 ];
