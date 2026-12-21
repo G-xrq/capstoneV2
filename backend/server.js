@@ -9994,9 +9994,10 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
     }
     const intentId = Number(req.params.intentId);
     const [rows] = await db.query(
-      `SELECT pi.*, c.Campaign_Title as campaignTitle
+      `SELECT pi.*, c.Campaign_Title as campaignTitle, o.Org_Name as orgName
        FROM PAYMENT_INTENT pi
        LEFT JOIN CAMPAIGN c ON pi.Campaign_ID = c.Campaign_ID
+       LEFT JOIN ORGANIZATION o ON COALESCE(pi.Org_ID, c.Org_ID) = o.Org_ID
        WHERE pi.Intent_ID = ? LIMIT 1`,
       [intentId]
     );
@@ -10005,18 +10006,90 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
     const donationAmtNum = Math.round(Number(row.Amount_Php || 0));
     const feeAmtNum = Math.round(Number(row.Gateway_Fee_Php || 0));
     const rawAmt = Math.round(Number(row.Total_Charged_Php || 0)) || (donationAmtNum + feeAmtNum);
-    const amt = rawAmt.toLocaleString('en-US');
-    const donationAmtStr = donationAmtNum.toLocaleString('en-US');
-    const feeAmtStr = feeAmtNum.toLocaleString('en-US');
+    const amt = rawAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const amtShort = rawAmt.toLocaleString('en-US');
+    const donationAmtStr = donationAmtNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const feeAmtStr = feeAmtNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const alreadyPaid = row.Status === 'COMPLETED';
-    const title = String(row.campaignTitle || `Campaign #${row.Campaign_ID}`).replace(/[<>&"]/g, '');
-    const method = String(row.Payment_Method || 'GCash').replace(/[<>&"]/g, '');
-    const code = String(row.Tracking_Code || '').replace(/[<>&"]/g, '');
+    const escHtml = (v) => String(v || '').replace(/[<>&"']/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const title = escHtml(row.campaignTitle || `Campaign #${row.Campaign_ID}`);
+    const safeJsTitle = String(row.campaignTitle || `Campaign #${row.Campaign_ID}`).replace(/[\\'"<>]/g, '');
+    const orgName = escHtml(row.orgName || 'Verified BBDRTS Partner NGO');
+    const method = escHtml(row.Payment_Method || 'GCash');
+    const code = escHtml(row.Tracking_Code || '');
 
     const isGcash = /gcash/i.test(method);
     const isMaya = /maya/i.test(method);
-    const accent = isGcash ? '#007DFE' : isMaya ? '#00D68F' : '#a855f7';
-    const walletBrand = isGcash ? 'GCash Test Wallet' : isMaya ? 'Maya Test Wallet' : 'QR Ph Test Wallet';
+    const railKey = isGcash ? 'gcash' : isMaya ? 'maya' : 'bank';
+
+    const themeCfg = isGcash
+      ? {
+          pageBg: '#EFF5FC',
+          headerBg: 'linear-gradient(155deg, #007DFE 0%, #0056D6 100%)',
+          headerText: '#FFFFFF',
+          brandName: 'GCash',
+          brandSub: 'Express Pay · QR Ph',
+          walletName: 'GCash Wallet',
+          cashInLabel: '+ Cash In ₱50k',
+          accent: '#007DFE',
+          accentHover: '#0066D6',
+          accentSoft: '#EDF5FF',
+          accentBorder: '#BFDBFE',
+          ctaBg: '#007DFE',
+          ctaText: '#FFFFFF',
+          ctaLabel: `PAY PHP ${amt}`,
+          cardBg: '#FFFFFF',
+          cardBorder: '#E2E8F0',
+          textPrimary: '#0A2540',
+          textMuted: '#64748B',
+          rowBorder: '#F1F5F9',
+          logoBadge: `<span style="width:28px;height:28px;border-radius:8px;background:#fff;color:#007DFE;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;letter-spacing:-0.04em;box-shadow:0 2px 8px rgba(0,0,0,.12);">G</span>`
+        }
+      : isMaya
+        ? {
+            pageBg: '#090D0E',
+            headerBg: 'linear-gradient(155deg, #0F171A 0%, #071A14 100%)',
+            headerText: '#FFFFFF',
+            brandName: 'maya',
+            brandSub: 'Pay with QR Ph',
+            walletName: 'Maya Wallet',
+            cashInLabel: '+ Cash In ₱50k',
+            accent: '#00D68F',
+            accentHover: '#00BE7E',
+            accentSoft: 'rgba(0,214,143,0.10)',
+            accentBorder: 'rgba(0,214,143,0.32)',
+            ctaBg: '#00D68F',
+            ctaText: '#05150F',
+            ctaLabel: `Pay ₱${amt}`,
+            cardBg: '#111618',
+            cardBorder: '#1E2A2E',
+            textPrimary: '#F8FAFC',
+            textMuted: '#94A3B8',
+            rowBorder: '#1A2428',
+            logoBadge: `<span style="padding:4px 9px;border-radius:7px;background:#00D68F;color:#05150F;font-weight:900;font-size:12px;letter-spacing:-0.02em;">maya</span>`
+          }
+        : {
+            pageBg: '#F1F5F9',
+            headerBg: 'linear-gradient(155deg, #1E1B4B 0%, #312E81 100%)',
+            headerText: '#FFFFFF',
+            brandName: 'InstaPay',
+            brandSub: 'PH Bank · QR Ph',
+            walletName: 'Savings Account',
+            cashInLabel: '+ Deposit ₱50k',
+            accent: '#4F46E5',
+            accentHover: '#4338CA',
+            accentSoft: '#EEF2FF',
+            accentBorder: '#C7D2FE',
+            ctaBg: '#1E1B4B',
+            ctaText: '#FFFFFF',
+            ctaLabel: `Confirm Transfer · ₱${amt}`,
+            cardBg: '#FFFFFF',
+            cardBorder: '#E2E8F0',
+            textPrimary: '#0F172A',
+            textMuted: '#64748B',
+            rowBorder: '#F1F5F9',
+            logoBadge: `<span style="width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.16);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;">PH</span>`
+          };
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(`<!doctype html>
@@ -10024,84 +10097,266 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
-  <title>${walletBrand} · BBDRTS</title>
+  <title>${themeCfg.brandName} Sandbox · BBDRTS</title>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; min-height: 100vh; background: #000; color: #ededed; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .card { width: 100%; max-width: 410px; background: #0a0a0a; border: 1px solid #222; border-radius: 14px; padding: 20px; }
-    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .brand { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #a1a1aa; }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: ${accent}; }
-    .bal-card { background: #111; border: 1px solid #222; border-radius: 10px; padding: 14px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .bal-lbl { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .05em; }
-    .bal-val { font-size: 22px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: #ededed; margin-top: 2px; }
-    .topup-btn { height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #2a2a2a; background: #18181b; color: #ededed; font-size: 11px; font-weight: 500; cursor: pointer; white-space: nowrap; }
-    .amt-sec { text-align: center; padding: 8px 0 14px; }
-    .amt-lbl { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .06em; }
-    .amt { font-size: 34px; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: #ededed; margin-top: 4px; }
-    .table { border: 1px solid #222; border-radius: 8px; background: #0f0f0f; overflow: hidden; margin-bottom: 14px; }
-    .row { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding: 9px 12px; border-bottom: 1px solid #1e1e1e; }
-    .row:last-child { border-bottom: none; }
-    .k { color: #888; }
-    .v { font-weight: 500; text-align: right; color: #ededed; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-    .btn { width: 100%; height: 42px; border: none; border-radius: 8px; background: #ededed; color: #0a0a0a; font-size: 14px; font-weight: 600; cursor: pointer; }
-    .btn:disabled { opacity: .45; cursor: not-allowed; }
-    .warn { padding: 10px 12px; border-radius: 8px; background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3); color: #fca5a5; font-size: 12px; margin-bottom: 12px; display: none; }
-    .done { padding: 14px; border-radius: 8px; background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.3); color: #d1fae5; font-size: 13px; text-align: center; }
-    .hist { margin-top: 16px; border-top: 1px solid #1f1f1f; padding-top: 12px; }
-    .hist-hdr { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
-    .hist-item { display: flex; justify-content: space-between; font-size: 12px; padding: 6px 0; border-bottom: 1px solid #161616; color: #a1a1aa; }
-    .hist-item:last-child { border-bottom: none; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; min-height: 100vh; background: ${themeCfg.pageBg}; color: ${themeCfg.textPrimary}; display: flex; flex-direction: column; align-items: center; }
+    .app-shell { width: 100%; max-width: 440px; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Branded Curved Mobile Header */
+    .hero-bar {
+      background: ${themeCfg.headerBg};
+      color: ${themeCfg.headerText};
+      padding: 18px 20px 58px;
+      border-bottom-left-radius: 26px;
+      border-bottom-right-radius: 26px;
+      position: relative;
+    }
+    .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand-lockup { display: inline-flex; align-items: center; gap: 9px; }
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.1; }
+    .brand-sub { font-size: 11px; opacity: 0.82; font-weight: 500; margin-top: 1px; }
+    .sandbox-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 999px;
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.24);
+      font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      color: #fff;
+    }
+    .qrph-bar {
+      margin-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; opacity: 0.92;
+    }
+    .qrph-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,0.18);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+    }
+
+    /* Main Floating Payment Sheet */
+    .sheet-wrap { padding: 0 16px 28px; margin-top: -40px; position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .sheet {
+      background: ${themeCfg.cardBg};
+      border: 1px solid ${themeCfg.cardBorder};
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, ${isMaya ? '0.45' : '0.09'});
+    }
+
+    /* Merchant Header */
+    .merchant-box { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid ${themeCfg.rowBorder}; }
+    .merchant-avatar {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: ${themeCfg.accentSoft}; border: 1px solid ${themeCfg.accentBorder};
+      color: ${themeCfg.accent}; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 15px; flex-shrink: 0;
+    }
+    .merchant-meta { min-width: 0; flex: 1; }
+    .merchant-kicker { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: ${themeCfg.textMuted}; }
+    .merchant-name { font-size: 15px; font-weight: 700; color: ${themeCfg.textPrimary}; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .merchant-camp { font-size: 12px; color: ${themeCfg.textMuted}; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Dedicated Rail Wallet Balance Card */
+    .wallet-box {
+      margin-top: 14px;
+      background: ${themeCfg.accentSoft};
+      border: 1.5px solid ${themeCfg.accentBorder};
+      border-radius: 13px;
+      padding: 12px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .wallet-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .wallet-radio {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 5px solid ${themeCfg.accent}; background: ${themeCfg.cardBg}; flex-shrink: 0;
+    }
+    .wallet-lbl { font-size: 11px; font-weight: 600; color: ${themeCfg.textMuted}; }
+    .wallet-bal { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: ${themeCfg.textPrimary}; margin-top: 1px; }
+    .cashin-btn {
+      height: 32px; padding: 0 11px; border-radius: 999px;
+      border: 1px solid ${themeCfg.accentBorder}; background: ${themeCfg.cardBg};
+      color: ${themeCfg.accent}; font-size: 11.5px; font-weight: 700; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .cashin-btn:active { transform: scale(0.96); }
+
+    /* Hero Amount Display */
+    .amt-block { text-align: center; padding: 18px 0 14px; }
+    .amt-kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: ${themeCfg.textMuted}; }
+    .amt-hero { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: ${themeCfg.textPrimary}; margin-top: 4px; }
+    .amt-hero span { font-size: 16px; font-weight: 700; opacity: 0.65; margin-right: 4px; }
+
+    /* Details Breakdown */
+    .details { border-top: 1px dashed ${themeCfg.cardBorder}; padding-top: 10px; margin-bottom: 14px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12.5px; padding: 7px 0; }
+    .k { color: ${themeCfg.textMuted}; }
+    .v { font-weight: 600; text-align: right; color: ${themeCfg.textPrimary}; font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+
+    /* Warning & Success Banners */
+    .warn {
+      display: none;
+      padding: 11px 13px; border-radius: 12px; margin-bottom: 12px;
+      background: rgba(239, 68, 68, ${isMaya ? '0.14' : '0.08'});
+      border: 1px solid rgba(239, 68, 68, 0.34);
+      color: ${isMaya ? '#FCA5A5' : '#B91C1C'};
+      font-size: 12px; line-height: 1.45;
+    }
+
+    /* Native Pill Pay CTA */
+    .pay-btn {
+      width: 100%; height: 48px; border: none; border-radius: 999px;
+      background: ${themeCfg.ctaBg}; color: ${themeCfg.ctaText};
+      font-size: 14.5px; font-weight: 800; letter-spacing: 0.01em;
+      cursor: pointer; box-shadow: 0 8px 20px ${isGcash ? 'rgba(0,125,254,0.28)' : isMaya ? 'rgba(0,214,143,0.22)' : 'rgba(30,27,75,0.22)'};
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    .pay-btn:hover:not(:disabled) { background: ${themeCfg.accentHover}; }
+    .pay-btn:active:not(:disabled) { transform: scale(0.985); }
+    .pay-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    /* Official Sandbox E-Receipt State */
+    .receipt-box {
+      text-align: center; padding: 8px 4px 4px;
+    }
+    .receipt-check {
+      width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 10px;
+      background: rgba(16, 185, 129, 0.14); color: #10B981;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; font-weight: 800;
+      border: 2px solid rgba(16, 185, 129, 0.35);
+    }
+    .receipt-title { font-size: 17px; font-weight: 800; color: ${themeCfg.textPrimary}; margin: 0; }
+    .receipt-sub { font-size: 12px; color: ${themeCfg.textMuted}; margin: 4px 0 12px; line-height: 1.45; }
+    .receipt-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.28);
+      color: #10B981; font-size: 11.5px; font-weight: 700;
+    }
+
+    /* Separate Rail Activity Card */
+    .hist-card {
+      background: ${themeCfg.cardBg};
+      border: 1px solid ${themeCfg.cardBorder};
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .hist-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+      color: ${themeCfg.textMuted}; margin-bottom: 8px;
+    }
+    .hist-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-size: 12.5px; padding: 8px 0; border-bottom: 1px solid ${themeCfg.rowBorder};
+    }
+    .hist-item:last-child { border-bottom: none; padding-bottom: 2px; }
+    .hist-title { color: ${themeCfg.textPrimary}; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hist-ref { font-size: 10.5px; color: ${themeCfg.textMuted}; margin-top: 1px; }
+    .hist-amt { font-weight: 700; color: ${themeCfg.textPrimary}; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    .foot-note { text-align: center; font-size: 11px; color: ${themeCfg.textMuted}; padding: 4px 12px 0; line-height: 1.45; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="top">
-      <div class="brand"><span class="dot"></span><span>${walletBrand}</span></div>
-      <span class="mono" style="color:#666;">Xendit Sandbox</span>
-    </div>
-
-    <div class="bal-card">
-      <div>
-        <div class="bal-lbl">Available Balance</div>
-        <div id="balVal" class="bal-val">₱100,000</div>
+  <div class="app-shell">
+    <header class="hero-bar">
+      <div class="hero-top">
+        <div class="brand-lockup">
+          ${themeCfg.logoBadge}
+          <div>
+            <div class="brand-title">${themeCfg.brandName}</div>
+            <div class="brand-sub">${themeCfg.brandSub}</div>
+          </div>
+        </div>
+        <span class="sandbox-pill">Xendit Sandbox</span>
       </div>
-      <button type="button" class="topup-btn" onclick="topUp()">+ Top Up ₱50k</button>
-    </div>
+      <div class="qrph-bar">
+        <span>Pay Merchant via QR Ph</span>
+        <span class="qrph-badge">QR Ph</span>
+      </div>
+    </header>
 
-    <div class="amt-sec">
-      <div class="amt-lbl">Amount to Pay</div>
-      <div class="amt">₱${amt}</div>
-    </div>
+    <main class="sheet-wrap">
+      <section class="sheet">
+        <div class="merchant-box">
+          <div class="merchant-avatar">PH</div>
+          <div class="merchant-meta">
+            <div class="merchant-kicker">Accredited Humanitarian Recipient</div>
+            <div class="merchant-name">${orgName}</div>
+            <div class="merchant-camp">${title}</div>
+          </div>
+        </div>
 
-    <div class="table">
-      <div class="row"><span class="k">Campaign</span><span class="v">${title}</span></div>
-      <div class="row"><span class="k">Donation to NGO</span><span class="v">₱${donationAmtStr}</span></div>
-      ${feeAmtNum > 0 ? `<div class="row"><span class="k">Xendit Gateway Fee</span><span class="v" style="color:#fbbf24;">+₱${feeAmtStr}</span></div>` : ''}
-      <div class="row"><span class="k">BBDRTS Fee</span><span class="v" style="color:#34d399;">₱0.00</span></div>
-      <div class="row"><span class="k">Channel</span><span class="v">${method} · QR Ph</span></div>
-      <div class="row"><span class="k">Reference</span><span class="v mono">${code}</span></div>
-    </div>
+        <div class="wallet-box">
+          <div class="wallet-left">
+            <span class="wallet-radio" aria-hidden="true"></span>
+            <div>
+              <div class="wallet-lbl">${themeCfg.walletName} Balance</div>
+              <div id="balVal" class="wallet-bal">₱100,000.00</div>
+            </div>
+          </div>
+          <button type="button" class="cashin-btn" onclick="topUp()">${themeCfg.cashInLabel}</button>
+        </div>
 
-    <div id="warnBox" class="warn">Insufficient test wallet balance. Tap <strong>+ Top Up ₱50k</strong> above to add test funds.</div>
+        <div class="amt-block">
+          <div class="amt-kicker" id="amtKicker">${alreadyPaid ? 'Amount Paid' : 'You are about to pay'}</div>
+          <div class="amt-hero"><span>PHP</span>${amt}</div>
+        </div>
 
-    ${alreadyPaid
-      ? `<div class="done"><strong>Already Paid &amp; Verified</strong><br/><span style="font-size:12px;color:#86efac;">Sealed on Ethereum Sepolia.</span></div>`
-      : `<button id="payBtn" class="btn" onclick="payNow()">Pay ₱${amt} Now</button>
-         <div id="statusBox" style="margin-top:10px;"></div>`
-    }
+        <div class="details">
+          <div class="row"><span class="k">Donation to NGO</span><span class="v">₱${donationAmtStr}</span></div>
+          ${feeAmtNum > 0 ? `<div class="row"><span class="k">Xendit QR Ph Fee</span><span class="v" style="color:${isMaya ? '#fbbf24' : '#d97706'};">₱${feeAmtStr}</span></div>` : ''}
+          <div class="row"><span class="k">BBDRTS Markup</span><span class="v" style="color:#10b981;">₱0.00</span></div>
+          <div class="row"><span class="k">Payment Rail</span><span class="v">${themeCfg.brandName} · QR Ph</span></div>
+          <div class="row"><span class="k">Reference No.</span><span class="v mono">${code}</span></div>
+        </div>
 
-    <div id="histWrap" class="hist" style="display:none;">
-      <div class="hist-hdr">Recent Test Wallet Activity</div>
-      <div id="histList"></div>
-    </div>
+        <div id="warnBox" class="warn">
+          Insufficient ${themeCfg.walletName} balance for ₱${amtShort}. Tap <strong>${themeCfg.cashInLabel}</strong> above to add sandbox funds.
+        </div>
+
+        <div id="actionArea">
+          ${alreadyPaid
+            ? `<div class="receipt-box">
+                 <div class="receipt-check">✓</div>
+                 <h2 class="receipt-title">Payment Confirmed</h2>
+                 <p class="receipt-sub">This ${themeCfg.brandName} sandbox QR Ph transfer has already been verified and recorded.</p>
+                 <span class="receipt-chip">Sealed on Ethereum Sepolia</span>
+               </div>`
+            : `<button id="payBtn" class="pay-btn" onclick="payNow()">${themeCfg.ctaLabel}</button>
+               <div id="statusBox" style="margin-top:10px;"></div>`
+          }
+        </div>
+      </section>
+
+      <section id="histWrap" class="hist-card" style="display:none;">
+        <div class="hist-hdr">
+          <span>Recent ${themeCfg.walletName} Activity</span>
+          <span>Separate Rail Wallet</span>
+        </div>
+        <div id="histList"></div>
+      </section>
+
+      <div class="foot-note">
+        Simulated ${themeCfg.brandName} checkout powered by Xendit Test-Mode QR Ph API.<br/>
+        No real money is charged. Balance is stored separately per payment rail.
+      </div>
+    </main>
   </div>
 
   <script>
     const PAY_AMT = ${rawAmt};
-    const BAL_KEY = 'bbdrts_test_wallet_balance_php';
-    const HIST_KEY = 'bbdrts_test_wallet_history';
+    const RAIL_KEY = '${railKey}';
+    const BAL_KEY = 'bbdrts_sandbox_wallet_bal_' + RAIL_KEY;
+    const HIST_KEY = 'bbdrts_sandbox_wallet_hist_' + RAIL_KEY;
+    let isPaid = ${alreadyPaid ? 'true' : 'false'};
+
+    function fmtPeso(n) {
+      return '₱' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
 
     function getBalance() {
       const saved = localStorage.getItem(BAL_KEY);
@@ -10114,10 +10369,13 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
 
     function renderWallet() {
       const bal = getBalance();
-      document.getElementById('balVal').textContent = '₱' + bal.toLocaleString('en-US');
+      document.getElementById('balVal').textContent = fmtPeso(bal);
       const btn = document.getElementById('payBtn');
       const warn = document.getElementById('warnBox');
-      if (btn) {
+      if (isPaid) {
+        if (warn) warn.style.display = 'none';
+        if (btn) btn.style.display = 'none';
+      } else if (btn && warn) {
         if (bal < PAY_AMT) {
           btn.disabled = true;
           warn.style.display = 'block';
@@ -10131,7 +10389,7 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
         if (hist.length > 0) {
           document.getElementById('histWrap').style.display = 'block';
           document.getElementById('histList').innerHTML = hist.slice(0, 4).map(h =>
-            '<div class="hist-item"><span>' + h.title.slice(0, 26) + '</span><strong style="color:#ededed;">-₱' + Number(h.amt).toLocaleString('en-US') + '</strong></div>'
+            '<div class="hist-item"><div style="min-width:0;flex:1;"><div class="hist-title">' + h.title + '</div><div class="hist-ref">' + (h.ref || 'QR Ph') + '</div></div><strong class="hist-amt">-₱' + Number(h.amt).toLocaleString('en-US') + '</strong></div>'
           ).join('');
         }
       } catch (_) {}
@@ -10144,6 +10402,7 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
     }
 
     async function payNow() {
+      if (isPaid) return;
       const bal = getBalance();
       if (bal < PAY_AMT) { renderWallet(); return; }
       const btn = document.getElementById('payBtn');
@@ -10154,20 +10413,27 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
         const res = await fetch('/api/payments/xendit-qrph/simulate/${intentId}', { method: 'POST' });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Payment failed');
+        isPaid = true;
         const newBal = Math.max(0, bal - PAY_AMT);
         localStorage.setItem(BAL_KEY, String(newBal));
         try {
           const hist = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
-          hist.unshift({ title: '${title}', amt: PAY_AMT, ref: '${code}', ts: Date.now() });
+          hist.unshift({ title: '${safeJsTitle}', amt: PAY_AMT, ref: '${code}', ts: Date.now() });
           localStorage.setItem(HIST_KEY, JSON.stringify(hist.slice(0, 10)));
         } catch (_) {}
+        document.getElementById('amtKicker').textContent = 'Amount Paid';
         renderWallet();
-        btn.style.display = 'none';
-        box.innerHTML = '<div class="done"><strong>✓ Payment Confirmed</strong><br/><span style="font-size:12px;color:#86efac;">New Balance: ₱' + newBal.toLocaleString('en-US') + ' · Sealed on Ethereum Sepolia</span></div>';
+        document.getElementById('actionArea').innerHTML =
+          '<div class="receipt-box">' +
+            '<div class="receipt-check">✓</div>' +
+            '<h2 class="receipt-title">Successfully Paid!</h2>' +
+            '<p class="receipt-sub">New ${themeCfg.walletName} Balance: <strong>' + fmtPeso(newBal) + '</strong></p>' +
+            '<span class="receipt-chip">Sealed on Ethereum Sepolia</span>' +
+          '</div>';
       } catch (e) {
         btn.disabled = false;
-        btn.textContent = 'Pay ₱${amt} Now';
-        box.innerHTML = '<div class="warn" style="display:block;">' + (e.message || 'Error') + '</div>';
+        btn.textContent = '${themeCfg.ctaLabel}';
+        if (box) box.innerHTML = '<div class="warn" style="display:block;margin-bottom:0;">' + (e.message || 'Error') + '</div>';
       }
     }
 
