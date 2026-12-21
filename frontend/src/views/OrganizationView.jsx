@@ -8942,7 +8942,7 @@ export default function OrganizationView({
         onClose={() => setNgoLedgerExportOpen(false)}
         role="ngo"
         title="Export NGO Donation Ledger"
-        subtitle="Filter by date range, payment channel, cause, campaign, or keyword before exporting"
+        subtitle="Filter by date range, payment channel, category, campaign, or keyword before exporting"
         records={orgDonations || []}
         campaigns={myCampaigns || campaigns || []}
         meta={{ orgName: orgDisplayName || currentUser?.name || 'Verified NGO' }}

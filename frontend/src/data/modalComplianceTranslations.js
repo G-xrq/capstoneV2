@@ -696,5 +696,24 @@ export const MODAL_COMPLIANCE_PHRASE_PAIRS = [
   ['Deduct fee from your total so you pay the exact amount', 'Ibawas ang fee sa kabuuan para eksaktong halaga lang ang bayaran', 'Ibuhin ang fee sa kinatibuk-an aron eksaktong kantidad lang ang bayran'],
   ['Max ₱50,000 · QR Ph', 'Max ₱50,000 · QR Ph', 'Max ₱50,000 · QR Ph'],
   ['QR Ph max is ₱50,000 per transfer — lower amount or switch to Direct QR', 'Hanggang ₱50,000 bawat transfer sa QR Ph — bawasan o lumipat sa Direct QR', 'Hangtod ₱50,000 matag transfer sa QR Ph — pakunhori o balhin sa Direct QR'],
-  ['Exceeds ₱50,000 QR Ph cap — turn off Cover fee or lower amount', 'Lagpas sa ₱50,000 limit ng QR Ph — i-off ang Cover fee o bawasan ang halaga', 'Milapas sa ₱50,000 limit sa QR Ph — i-off ang Cover fee o pakunhori ang kantidad']
+  ['Exceeds ₱50,000 QR Ph cap — turn off Cover fee or lower amount', 'Lagpas sa ₱50,000 limit ng QR Ph — i-off ang Cover fee o bawasan ang halaga', 'Milapas sa ₱50,000 limit sa QR Ph — i-off ang Cover fee o pakunhori ang kantidad'],
+  // ── FilterableExportModal (Geist V4) ──
+  ['Filter your verified donations by date, payment channel, category, or campaign', 'I-filter ang iyong mga beripikadong donasyon ayon sa petsa, paraan ng bayad, kategorya, o kampanya', 'I-filter ang imong mga beripikadong donasyon pinaagi sa petsa, paagi sa bayad, kategorya, o kampanya'],
+  ['Filter by date range, payment channel, category, campaign, or keyword before exporting', 'I-filter ayon sa petsa, paraan ng bayad, kategorya, kampanya, o keyword bago i-export', 'I-filter pinaagi sa petsa, paagi sa bayad, kategorya, kampanya, o keyword sa dili pa i-export'],
+  ['Filter platform-wide transactions by date, channel, category, campaign, or status', 'I-filter ang mga transaksyon sa plataporma ayon sa petsa, channel, kategorya, kampanya, o status', 'I-filter ang mga transaksyon sa plataporma pinaagi sa petsa, channel, kategorya, kampanya, o status'],
+  ['Reporting period', 'Saklaw ng petsa', 'Sakop sa petsa'],
+  ['Payment channel', 'Paraan ng pagbabayad', 'Paagi sa pagbayad'],
+  ['Campaign category', 'Kategorya ng kampanya', 'Kategorya sa kampanya'],
+  ['Search filter', 'Filter sa paghahanap', 'Filter sa pagpangita'],
+  ['Keyword filter', 'Filter ng keyword', 'Filter sa keyword'],
+  ['Optional', 'Opsyonal', 'Opsyonal'],
+  ['EXPORT PREVIEW', 'PREVIEW NG EXPORT', 'PREVIEW SA EXPORT'],
+  ['OUTPUT FORMAT', 'FORMAT NG FILE', 'FORMAT SA FILE'],
+  ['Filtered total volume', 'Kabuuang halagang na-filter', 'Kinatibuk-ang kantidad nga gi-filter'],
+  ['Matched audit events', 'Mga tumugmang audit event', 'Mga mitakdong audit event'],
+  ['Reset filters', 'I-reset ang mga filter', 'I-reset ang mga filter'],
+  ['Export Excel (.xlsx)', 'I-export ang Excel (.xlsx)', 'I-export ang Excel (.xlsx)'],
+  ['Export CSV (.csv)', 'I-export ang CSV (.csv)', 'I-export ang CSV (.csv)'],
+  ['Open Printable PDF', 'Buksan ang Napi-print na PDF', 'Ablihi ang Ma-print nga PDF'],
+  ['No matching records', 'Walang katugmang tala', 'Walay mitakdong rekord']
 ];

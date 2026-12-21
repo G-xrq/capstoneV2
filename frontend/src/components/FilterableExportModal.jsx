@@ -30,14 +30,14 @@ const DATE_RANGES = [
 ];
 
 const CHANNELS = [
-  { id: 'ALL', label: 'All Channels' },
-  { id: 'GCASH', label: 'GCash' },
-  { id: 'MAYA', label: 'Maya' },
-  { id: 'BANK_CARD', label: 'Bank / Card' }
+  { id: 'ALL', label: 'All Channels', dot: null },
+  { id: 'GCASH', label: 'GCash', dot: '#007dfe' },
+  { id: 'MAYA', label: 'Maya', dot: '#00c896' },
+  { id: 'BANK_CARD', label: 'Bank / Card', dot: '#818cf8' }
 ];
 
 const CATEGORIES = [
-  { id: 'ALL', label: 'All Causes', sub: 'Disaster relief & charitable drives', icon: 'apps' },
+  { id: 'ALL', label: 'All Categories', sub: 'Disaster relief & charitable drives', icon: 'apps' },
   { id: 'DR', label: 'Disaster Relief', sub: 'Typhoon, flood, fire & emergency aid', icon: 'flood' },
   { id: 'CD', label: 'Charitable Aid', sub: 'Community outreach, medical & welfare', icon: 'volunteer_activism' }
 ];
@@ -83,8 +83,12 @@ function inferCampaignCategory(item, campaigns = []) {
     : 'DR';
 }
 
-export default function FilterableExportModal({
-  isOpen,
+export default function FilterableExportModal(props) {
+  if (!props.isOpen) return null;
+  return <FilterableExportModalInner {...props} />;
+}
+
+function FilterableExportModalInner({
   onClose,
   role = 'donor', // 'donor' | 'ngo' | 'admin_ledger' | 'admin_logs'
   title = 'Export Report',
@@ -95,44 +99,37 @@ export default function FilterableExportModal({
   initialFilters = {},
   onExported
 }) {
-  const [dateRange, setDateRange] = useState('all');
+  const [openedAt] = useState(() => Date.now());
+  const [dateRange, setDateRange] = useState(initialFilters.dateRange || 'all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [channel, setChannel] = useState('ALL');
-  const [category, setCategory] = useState('ALL');
-  const [campaignId, setCampaignId] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [logCategory, setLogCategory] = useState('ALL');
-  const [logRole, setLogRole] = useState('ALL');
-  const [search, setSearch] = useState('');
+  const [channel, setChannel] = useState(initialFilters.channel || 'ALL');
+  const [category, setCategory] = useState(initialFilters.category || 'ALL');
+  const [campaignId, setCampaignId] = useState(initialFilters.campaignId || 'ALL');
+  const [statusFilter, setStatusFilter] = useState(initialFilters.status || 'ALL');
+  const [logCategory, setLogCategory] = useState(initialFilters.logCategory || 'ALL');
+  const [logRole, setLogRole] = useState(initialFilters.logRole || 'ALL');
+  const [search, setSearch] = useState(initialFilters.search || '');
+  const [selectedFormat, setSelectedFormat] = useState('xlsx');
 
-  // Seed initial filters whenever modal opens
+  // Escape key & scroll lock
   useEffect(() => {
-    if (!isOpen) return;
-    setDateRange(initialFilters.dateRange || 'all');
-    setDateFrom('');
-    setDateTo('');
-    setChannel(initialFilters.channel || 'ALL');
-    setCategory(initialFilters.category || 'ALL');
-    setCampaignId(initialFilters.campaignId || 'ALL');
-    setStatusFilter(initialFilters.status || 'ALL');
-    setLogCategory(initialFilters.logCategory || 'ALL');
-    setLogRole(initialFilters.logRole || 'ALL');
-    setSearch(initialFilters.search || '');
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
 
   const isLogs = role === 'admin_logs';
+  const totalCount = (records || []).length;
 
-  // Unique campaign options present in the dataset (with helpful sub-metadata so duplicate titles are distinguishable)
+  // Unique campaign options present in the dataset
   const campaignOptions = useMemo(() => {
     if (isLogs) return [];
     const map = new Map();
@@ -184,16 +181,15 @@ export default function FilterableExportModal({
 
   // Live filtered dataset
   const filteredRecords = useMemo(() => {
-    const now = Date.now();
-    const startOfToday = new Date();
+    const now = openedAt;
+    const startOfToday = new Date(openedAt);
     startOfToday.setHours(0, 0, 0, 0);
-    const startOfYear = new Date(new Date().getFullYear(), 0, 1).getTime();
+    const startOfYear = new Date(new Date(openedAt).getFullYear(), 0, 1).getTime();
     const fromMs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
     const toMs = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : null;
     const q = search.trim().toLowerCase();
 
     return (records || []).filter((item) => {
-      // Date range filter
       if (dateRange !== 'all') {
         const dt = resolveRecordDate(item);
         if (!dt) return false;
@@ -230,7 +226,6 @@ export default function FilterableExportModal({
         return true;
       }
 
-      // Financial record filters (Donor / NGO / Admin Ledger)
       if (channel !== 'ALL') {
         const rail = normalizePaymentRail(item.rail || item.paymentMethod || item.Payment_Method).toUpperCase();
         if (channel === 'GCASH' && !rail.includes('GCASH')) return false;
@@ -280,12 +275,28 @@ export default function FilterableExportModal({
 
       return true;
     });
-  }, [records, campaigns, isLogs, role, dateRange, dateFrom, dateTo, channel, category, campaignId, statusFilter, logCategory, logRole, search]);
+  }, [records, campaigns, isLogs, role, openedAt, dateRange, dateFrom, dateTo, channel, category, campaignId, statusFilter, logCategory, logRole, search]);
 
   const totalPhp = useMemo(() => {
     if (isLogs) return 0;
     return filteredRecords.reduce((sum, r) => sum + resolveDonationPhp(r), 0);
   }, [filteredRecords, isLogs]);
+
+  const activeFilterCount = useMemo(() => {
+    let n = 0;
+    if (dateRange !== 'all') n += 1;
+    if (isLogs) {
+      if (logCategory !== 'ALL') n += 1;
+      if (logRole !== 'ALL') n += 1;
+    } else {
+      if (channel !== 'ALL') n += 1;
+      if (category !== 'ALL') n += 1;
+      if (campaignId !== 'ALL') n += 1;
+      if (role === 'admin_ledger' && statusFilter !== 'ALL') n += 1;
+    }
+    if (search.trim()) n += 1;
+    return n;
+  }, [dateRange, isLogs, logCategory, logRole, channel, category, campaignId, role, statusFilter, search]);
 
   const filterSummary = useMemo(() => {
     const parts = [];
@@ -318,6 +329,55 @@ export default function FilterableExportModal({
     return parts.join(' · ') || 'All Records';
   }, [dateRange, dateFrom, dateTo, isLogs, logCategory, logRole, channel, category, campaignId, campaignOptions, role, statusFilter, search]);
 
+  const fileStem = useMemo(() => buildExportFileStem(
+    role === 'donor'
+      ? ['Donor', 'Receipts', meta.donorName && meta.donorName !== 'Verified Donor' ? meta.donorName : '']
+      : role === 'ngo'
+        ? ['NGO', 'Ledger', meta.orgName || 'NGO']
+        : role === 'admin_ledger'
+          ? ['Admin', 'Financial', 'Ledger']
+          : ['Activity', 'Logs'],
+    filterSummary
+  ), [role, meta.donorName, meta.orgName, filterSummary]);
+
+  const coveragePct = totalCount > 0 ? Math.round((filteredRecords.length / totalCount) * 100) : 0;
+  const isEmpty = filteredRecords.length === 0;
+
+  const formatOptions = useMemo(() => ([
+    {
+      id: 'xlsx',
+      ext: '.xlsx',
+      name: 'Excel Workbook',
+      desc: isLogs ? 'Summary + Activity Logs (2 sheets)' : 'Summary, Ledger & Campaigns (3 sheets)',
+      icon: 'table_view',
+      tone: 'xlsx',
+      cta: 'Export Excel (.xlsx)',
+      ctaIcon: 'download'
+    },
+    {
+      id: 'csv',
+      ext: '.csv',
+      name: 'CSV Spreadsheet',
+      desc: 'Clean, column-aligned UTF-8 table',
+      icon: 'description',
+      tone: 'csv',
+      cta: 'Export CSV (.csv)',
+      ctaIcon: 'download'
+    },
+    {
+      id: 'pdf',
+      ext: '.pdf',
+      name: 'Printable PDF',
+      desc: 'Formatted A4 executive statement',
+      icon: 'picture_as_pdf',
+      tone: 'pdf',
+      cta: 'Open Printable PDF',
+      ctaIcon: 'print'
+    }
+  ]), [isLogs]);
+
+  const activeFormatObj = formatOptions.find((f) => f.id === selectedFormat) || formatOptions[0];
+
   const handleReset = () => {
     setDateRange('all');
     setDateFrom('');
@@ -331,7 +391,8 @@ export default function FilterableExportModal({
     setSearch('');
   };
 
-  const runExport = (format) => {
+  const runExport = (format = selectedFormat) => {
+    if (filteredRecords.length === 0) return;
     if (role === 'donor') {
       const payload = {
         donorName: meta.donorName || 'Verified Donor',
@@ -393,23 +454,21 @@ export default function FilterableExportModal({
     onClose?.();
   };
 
-  if (!isOpen) return null;
-
   return createPortal(
     <div className="fem-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <div className="fem-dialog fade-in" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
+        {/* Fixed Slim Top Utility Header */}
         <div className="fem-head">
           <div className="fem-head-left">
-            <div className="fem-icon-badge">
+            <div className="fem-icon-badge" aria-hidden="true">
               <span className="material-symbols-outlined">tune</span>
             </div>
-            <div>
+            <div className="fem-title-group">
               <h3 className="fem-title">{title}</h3>
               <div className="fem-sub">{subtitle}</div>
             </div>
           </div>
-          <div className="bbdrts-modal-head-actions">
+          <div className="fem-head-right">
             <button
               type="button"
               className="bbdrts-kbd-btn"
@@ -418,85 +477,146 @@ export default function FilterableExportModal({
             >
               ESC
             </button>
-            <button type="button" className="fem-close" onClick={onClose} aria-label="Close export modal" title="Close (Esc)">
+            <button
+              type="button"
+              className="fem-close"
+              onClick={onClose}
+              aria-label="Close export modal"
+              title="Close (Esc)"
+            >
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
             </button>
           </div>
         </div>
 
-        {/* Filter Controls */}
-        <div className="fem-body">
-          {/* 1. Date Range */}
-          <div>
-            <span className="fem-section-lbl">1. Reporting Period</span>
-            <div className="fem-chip-row">
-              {DATE_RANGES.map((dr) => (
-                <button
-                  key={dr.id}
-                  type="button"
-                  className={`fem-chip ${dateRange === dr.id ? 'active' : ''}`}
-                  onClick={() => setDateRange(dr.id)}
-                >
-                  {dr.label}
-                </button>
-              ))}
-            </div>
-            {dateRange === 'custom' && (
-              <div className="fem-grid-2" style={{ marginTop: '8px' }}>
-                <div>
-                  <span className="fem-section-lbl" style={{ marginBottom: '3px' }}>From Date</span>
-                  <input type="date" className="fem-input" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-                </div>
-                <div>
-                  <span className="fem-section-lbl" style={{ marginBottom: '3px' }}>To Date</span>
-                  <input type="date" className="fem-input" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-                </div>
+        {/* 2-Pane Split Body */}
+        <div className="fem-split">
+          {/* Left Pane: Filters */}
+          <div className="fem-filters-pane">
+            {/* Reporting Period */}
+            <div className="fem-field-group">
+              <div className="fem-field-head">
+                <span className="fem-field-label">Reporting period</span>
+                {activeFilterCount > 0 && (
+                  <button type="button" className="fem-reset-link" onClick={handleReset}>
+                    Reset filters ({activeFilterCount})
+                  </button>
+                )}
               </div>
-            )}
-          </div>
-
-          {/* 2. Role-specific Filters */}
-          {!isLogs ? (
-            <>
-              <div>
-                <span className="fem-section-lbl">2. Payment Channel</span>
-                <div className="fem-chip-row">
-                  {CHANNELS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={`fem-chip ${channel === c.id ? 'active' : ''}`}
-                      onClick={() => setChannel(c.id)}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="fem-period-grid">
+                {DATE_RANGES.map((dr) => (
+                  <button
+                    key={dr.id}
+                    type="button"
+                    className={`fem-seg-btn ${dateRange === dr.id ? 'active' : ''}`}
+                    onClick={() => setDateRange(dr.id)}
+                  >
+                    {dr.label}
+                  </button>
+                ))}
               </div>
-
-              <div className="fem-grid-2">
-                <div>
-                  <span className="fem-section-lbl">Cause Category</span>
-                  <GeistSelect
-                    value={category}
-                    onChange={setCategory}
-                    options={CATEGORIES}
-                  />
-                </div>
-
-                {role === 'admin_ledger' ? (
+              {dateRange === 'custom' && (
+                <div className="fem-grid-2 fem-date-row">
                   <div>
-                    <span className="fem-section-lbl">Verification Status</span>
-                    <GeistSelect
-                      value={statusFilter}
-                      onChange={setStatusFilter}
-                      options={STATUSES}
-                      alignRight
+                    <span className="fem-micro-label">From Date</span>
+                    <input
+                      type="date"
+                      className="fem-input"
+                      value={dateFrom}
+                      onChange={(e) => setDateFrom(e.target.value)}
                     />
                   </div>
-                ) : (
                   <div>
-                    <span className="fem-section-lbl">Campaign</span>
+                    <span className="fem-micro-label">To Date</span>
+                    <input
+                      type="date"
+                      className="fem-input"
+                      value={dateTo}
+                      onChange={(e) => setDateTo(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Role-Specific Filters */}
+            {!isLogs ? (
+              <>
+                <div className="fem-field-group">
+                  <div className="fem-field-head">
+                    <span className="fem-field-label">Payment channel</span>
+                  </div>
+                  <div className="fem-channel-bar">
+                    {CHANNELS.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={`fem-seg-btn ${channel === c.id ? 'active' : ''}`}
+                        onClick={() => setChannel(c.id)}
+                      >
+                        {c.dot && (
+                          <span
+                            className="fem-channel-dot"
+                            style={{ backgroundColor: c.dot }}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{c.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="fem-grid-2">
+                  <div className="fem-field-group">
+                    <div className="fem-field-head">
+                      <span className="fem-field-label">Campaign category</span>
+                    </div>
+                    <GeistSelect
+                      value={category}
+                      onChange={setCategory}
+                      options={CATEGORIES}
+                      activeHighlight={category !== 'ALL'}
+                    />
+                  </div>
+
+                  {role === 'admin_ledger' ? (
+                    <div className="fem-field-group">
+                      <div className="fem-field-head">
+                        <span className="fem-field-label">Verification Status</span>
+                      </div>
+                      <GeistSelect
+                        value={statusFilter}
+                        onChange={setStatusFilter}
+                        options={STATUSES}
+                        activeHighlight={statusFilter !== 'ALL'}
+                        alignRight
+                      />
+                    </div>
+                  ) : (
+                    <div className="fem-field-group">
+                      <div className="fem-field-head">
+                        <span className="fem-field-label">Campaign</span>
+                      </div>
+                      <GeistSelect
+                        value={campaignId}
+                        onChange={setCampaignId}
+                        options={campaignSelectOptions}
+                        searchable={campaignOptions.length > 5}
+                        searchPlaceholder="Search campaigns by title, ID, or NGO..."
+                        emptyText="No campaigns match your search"
+                        activeHighlight={campaignId !== 'ALL'}
+                        alignRight
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {role === 'admin_ledger' && campaignOptions.length > 0 && (
+                  <div className="fem-field-group">
+                    <div className="fem-field-head">
+                      <span className="fem-field-label">Campaign</span>
+                    </div>
                     <GeistSelect
                       value={campaignId}
                       onChange={setCampaignId}
@@ -504,150 +624,184 @@ export default function FilterableExportModal({
                       searchable={campaignOptions.length > 5}
                       searchPlaceholder="Search campaigns by title, ID, or NGO..."
                       emptyText="No campaigns match your search"
-                      alignRight
+                      activeHighlight={campaignId !== 'ALL'}
                     />
                   </div>
                 )}
-              </div>
-
-              {role === 'admin_ledger' && campaignOptions.length > 0 && (
-                <div>
-                  <span className="fem-section-lbl">Campaign</span>
+              </>
+            ) : (
+              <div className="fem-grid-2">
+                <div className="fem-field-group">
+                  <div className="fem-field-head">
+                    <span className="fem-field-label">Event Category</span>
+                  </div>
                   <GeistSelect
-                    value={campaignId}
-                    onChange={setCampaignId}
-                    options={campaignSelectOptions}
-                    searchable={campaignOptions.length > 5}
-                    searchPlaceholder="Search campaigns by title, ID, or NGO..."
-                    emptyText="No campaigns match your search"
+                    value={logCategory}
+                    onChange={setLogCategory}
+                    options={LOG_CATEGORIES}
+                    activeHighlight={logCategory !== 'ALL'}
                   />
                 </div>
-              )}
-            </>
-          ) : (
-            <div className="fem-grid-2">
-              <div>
-                <span className="fem-section-lbl">Event Category</span>
-                <GeistSelect
-                  value={logCategory}
-                  onChange={setLogCategory}
-                  options={LOG_CATEGORIES}
-                />
-              </div>
-              <div>
-                <span className="fem-section-lbl">Actor Role</span>
-                <GeistSelect
-                  value={logRole}
-                  onChange={setLogRole}
-                  options={LOG_ROLES}
-                  alignRight
-                />
-              </div>
-            </div>
-          )}
-
-          {/* 3. Keyword Search */}
-          <div>
-            <span className="fem-section-lbl">{isLogs ? '3. Keyword Filter (Optional)' : '3. Search Filter (Optional)'}</span>
-            <input
-              type="text"
-              className="fem-input"
-              placeholder={isLogs ? 'Filter by actor, email, activity, or target...' : 'Filter by campaign, donor, NGO, or hash...'}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-
-          {/* Live Preview Count Bar */}
-          <div className={`fem-preview-bar ${filteredRecords.length === 0 ? 'is-empty' : ''}`}>
-            <div className="fem-preview-left">
-              <span className="material-symbols-outlined" style={{ fontSize: '18px', color: filteredRecords.length > 0 ? '#10b981' : '#f59e0b' }}>
-                {filteredRecords.length > 0 ? 'check_circle' : 'info'}
-              </span>
-              <span>
-                {filteredRecords.length} of {(records || []).length} record{(records || []).length === 1 ? '' : 's'} matched
-              </span>
-              <button type="button" className="fem-reset-btn" onClick={handleReset}>
-                Reset
-              </button>
-            </div>
-            {!isLogs && (
-              <div className="fem-preview-right">
-                Total: ₱{Math.round(totalPhp).toLocaleString('en-US')}
+                <div className="fem-field-group">
+                  <div className="fem-field-head">
+                    <span className="fem-field-label">Actor Role</span>
+                  </div>
+                  <GeistSelect
+                    value={logRole}
+                    onChange={setLogRole}
+                    options={LOG_ROLES}
+                    activeHighlight={logRole !== 'ALL'}
+                    alignRight
+                  />
+                </div>
               </div>
             )}
-          </div>
 
-          {/* 4. Choose Export Format */}
-          <div>
-            <span className="fem-section-lbl">4. Choose Export Format</span>
-            <div className="fem-formats-grid">
-              <button type="button" className="fem-format-card" onClick={() => runExport('xlsx')}>
-                <div className="fem-format-top">
-                  <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#10b981' }}>table_view</span>
-                  <span className="fem-format-ext">.xlsx</span>
-                </div>
-                <span className="fem-format-name">Excel Workbook</span>
-                <span className="fem-format-desc">
-                  {isLogs ? 'Summary + Activity Logs (2 sheets)' : 'Summary, Ledger & Campaigns (3 sheets)'}
-                </span>
-              </button>
+            {/* Keyword / Search Filter */}
+            <div className="fem-field-group">
+              <div className="fem-field-head">
+                <span className="fem-field-label">{isLogs ? 'Keyword filter' : 'Search filter'}</span>
+                <span className="fem-optional-tag">Optional</span>
+              </div>
+              <div className="fem-search-box">
+                <span className="material-symbols-outlined fem-search-ico" aria-hidden="true">search</span>
+                <input
+                  type="text"
+                  className="fem-search-input"
+                  placeholder={isLogs ? 'Filter by actor, email, activity, or target...' : 'Filter by campaign, donor, NGO, or hash...'}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    className="fem-search-clear"
+                    onClick={() => setSearch('')}
+                    aria-label="Clear search"
+                  >
+                    <span className="material-symbols-outlined">close</span>
+                  </button>
+                )}
+              </div>
+            </div>
 
-              <button type="button" className="fem-format-card" onClick={() => runExport('csv')}>
-                <div className="fem-format-top">
-                  <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#38bdf8' }}>description</span>
-                  <span className="fem-format-ext">.csv</span>
-                </div>
-                <span className="fem-format-name">CSV Spreadsheet</span>
-                <span className="fem-format-desc">Clean, column-aligned UTF-8 table</span>
-              </button>
-
-              <button type="button" className="fem-format-card" onClick={() => runExport('pdf')}>
-                <div className="fem-format-top">
-                  <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#f59e0b' }}>picture_as_pdf</span>
-                  <span className="fem-format-ext">.pdf</span>
-                </div>
-                <span className="fem-format-name">Printable PDF</span>
-                <span className="fem-format-desc">Formatted A4 executive statement</span>
-              </button>
+            {/* Active Scope Footer inside Left Pane */}
+            <div className="fem-scope-strip">
+              <span className="fem-scope-k">Scope</span>
+              <span className="fem-scope-v" title={filterSummary}>{filterSummary}</span>
             </div>
           </div>
-        </div>
 
-        {/* Footer with Live Accurate Filename Preview */}
-        <div className="fem-foot">
-          <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Scope: <strong>{filterSummary}</strong>
-            </span>
-            <span
-              style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '0.67rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              title={buildExportFileStem(
-                role === 'donor'
-                  ? ['Donor', 'Receipts', meta.donorName && meta.donorName !== 'Verified Donor' ? meta.donorName : '']
-                  : role === 'ngo'
-                    ? ['NGO', 'Ledger', meta.orgName || 'NGO']
-                    : role === 'admin_ledger'
-                      ? ['Admin', 'Financial', 'Ledger']
-                      : ['Activity', 'Logs'],
-                filterSummary
-              )}
-            >
-              File: {buildExportFileStem(
-                role === 'donor'
-                  ? ['Donor', 'Receipts', meta.donorName && meta.donorName !== 'Verified Donor' ? meta.donorName : '']
-                  : role === 'ngo'
-                    ? ['NGO', 'Ledger', meta.orgName || 'NGO']
-                    : role === 'admin_ledger'
-                      ? ['Admin', 'Financial', 'Ledger']
-                      : ['Activity', 'Logs'],
-                filterSummary
-              )}.xlsx / .csv / .pdf
-            </span>
+          {/* Right Pane: Recessed Export Summary & Format Rail */}
+          <div className="fem-summary-pane">
+            <div className="fem-summary-top">
+              <div className="fem-summary-head">
+                <span className="fem-eyebrow">EXPORT PREVIEW</span>
+                <span className={`fem-match-pill ${isEmpty ? 'is-empty' : ''}`}>
+                  <span className="fem-match-dot" aria-hidden="true" />
+                  {filteredRecords.length} matched
+                </span>
+              </div>
+
+              {/* Hero Live Preview Card */}
+              <div className={`fem-hero-card ${isEmpty ? 'is-empty' : ''}`}>
+                <span className="fem-hero-label">
+                  {isLogs ? 'Matched audit events' : 'Filtered total volume'}
+                </span>
+                {isLogs ? (
+                  <div className="fem-hero-val">
+                    <span>{filteredRecords.length.toLocaleString('en-US')}</span>
+                    <span className="fem-hero-unit">of {totalCount.toLocaleString('en-US')} events</span>
+                  </div>
+                ) : (
+                  <div className="fem-hero-val">
+                    <span>₱{Math.round(totalPhp).toLocaleString('en-US')}</span>
+                    <span className="fem-hero-unit">PHP</span>
+                  </div>
+                )}
+
+                <div className="fem-hero-meta">
+                  <span>
+                    {filteredRecords.length} of {totalCount} record{totalCount === 1 ? '' : 's'}
+                    {totalCount > 0 ? ` · ${coveragePct}%` : ''}
+                  </span>
+                  {isEmpty && activeFilterCount > 0 && (
+                    <button type="button" className="fem-hero-reset" onClick={handleReset}>
+                      Reset filters
+                    </button>
+                  )}
+                </div>
+
+                <div className="fem-coverage-track" aria-hidden="true">
+                  <div
+                    className="fem-coverage-fill"
+                    style={{ width: `${Math.min(100, Math.max(0, coveragePct))}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Selectable Export Format Stack */}
+              <div className="fem-format-section">
+                <span className="fem-eyebrow">OUTPUT FORMAT</span>
+                <div className="fem-format-stack" role="radiogroup" aria-label="Export format">
+                  {formatOptions.map((fmt) => {
+                    const active = selectedFormat === fmt.id;
+                    return (
+                      <button
+                        key={fmt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`fem-format-row ${active ? 'active' : ''}`}
+                        onClick={() => setSelectedFormat(fmt.id)}
+                        onDoubleClick={() => {
+                          setSelectedFormat(fmt.id);
+                          runExport(fmt.id);
+                        }}
+                      >
+                        <span className={`fem-format-ico is-${fmt.tone}`} aria-hidden="true">
+                          <span className="material-symbols-outlined">{fmt.icon}</span>
+                        </span>
+                        <span className="fem-format-info">
+                          <span className="fem-format-name-row">
+                            <span className="fem-format-name">{fmt.name}</span>
+                            <span className="fem-format-ext">{fmt.ext}</span>
+                          </span>
+                          <span className="fem-format-desc">{fmt.desc}</span>
+                        </span>
+                        <span className="fem-format-radio" aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Dock: Live Filename Preview + Unclipped Actions */}
+            <div className="fem-action-dock">
+              <div className="fem-file-preview" title={`${fileStem}${activeFormatObj.ext}`}>
+                <span className="material-symbols-outlined fem-file-ico" aria-hidden="true">draft</span>
+                <span className="fem-file-name">{fileStem}{activeFormatObj.ext}</span>
+              </div>
+
+              <div className="fem-action-row">
+                <button type="button" className="fem-btn-cancel" onClick={onClose}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="fem-btn-export"
+                  disabled={isEmpty}
+                  onClick={() => runExport(selectedFormat)}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                    {isEmpty ? 'block' : activeFormatObj.ctaIcon}
+                  </span>
+                  <span>{isEmpty ? 'No matching records' : activeFormatObj.cta}</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <button type="button" className="rcp-modal-btn" onClick={onClose}>
-            Cancel
-          </button>
         </div>
       </div>
     </div>,

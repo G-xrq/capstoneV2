@@ -3737,7 +3737,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
         onClose={() => setDonorExportOpen(false)}
         role="donor"
         title="Export Contribution Statement"
-        subtitle="Filter your verified donations by date, payment channel, cause, or campaign"
+        subtitle="Filter your verified donations by date, payment channel, category, or campaign"
         records={myDonations || []}
         campaigns={campaigns || []}
         meta={{

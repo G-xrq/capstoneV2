@@ -5884,7 +5884,7 @@ export default function AdminView({
         onClose={() => setAdminLedgerExportOpen(false)}
         role="admin_ledger"
         title="Export Platform Financial Ledger"
-        subtitle="Filter platform-wide transactions by date, channel, cause, campaign, or status"
+        subtitle="Filter platform-wide transactions by date, channel, category, campaign, or status"
         records={allUnifiedLedgerList}
         campaigns={campaigns || []}
         initialFilters={{
