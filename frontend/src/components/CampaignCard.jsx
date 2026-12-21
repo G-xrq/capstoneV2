@@ -1420,6 +1420,17 @@ export default function CampaignCard(props) {
       );
       return;
     }
+    const feePreview = Math.max(15, Math.round(parsedPhp * 0.015));
+    const totalPreview = coverGatewayFee ? parsedPhp + feePreview : parsedPhp;
+    if (totalPreview > 50000) {
+      showWarning?.(
+        coverGatewayFee && parsedPhp <= 50000
+          ? 'Instant QR Ph has a ₱50,000 per-transaction limit (total with fee is ₱' + totalPreview.toLocaleString('en-US') + '). Turn off "Cover processing fee" to pay exact ₱' + parsedPhp.toLocaleString('en-US') + ' or switch to ₱0 Direct QR.'
+          : 'Instant QR Ph is limited to ₱50,000 per transaction (BSP / InstaPay limit). Enter up to ₱50,000 or switch to ₱0 Direct QR & Bank Transfer.',
+        '₱50,000 QR Ph Limit'
+      );
+      return;
+    }
     setGatewayMethod(method);
     setInstantLoading(true);
     setInstantReceipt(null);
@@ -5449,7 +5460,9 @@ export default function CampaignCard(props) {
                   : (coverGatewayFee
                       ? enteredPhpRounded + xenditFeePhp
                       : enteredPhpRounded);
+                const QRPH_MAX_PHP = 50000;
                 const feeInclusiveTooLow = isInstant && !coverGatewayFee && hasAmount && donationPhpRounded < 1;
+                const exceedsQrPhMax = isInstant && hasAmount && totalToPayPhp > QRPH_MAX_PHP;
                 const channelLabel = selectedChannel === 'Bank Transfer'
                   ? 'Bank / InstaPay'
                   : (selectedChannel === 'Card' || selectedChannel === 'Bank / Card')
@@ -5631,18 +5644,25 @@ export default function CampaignCard(props) {
                             <label htmlFor="vc-donate-amount-input" className="vc-field-label">
                               Contribution amount
                             </label>
-                            {amount && Number(amount) > 0 && (
-                              <button
-                                type="button"
-                                className="vc-text-action"
-                                onClick={() => setAmount('')}
-                              >
-                                Clear
-                              </button>
-                            )}
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                              {isInstant && (
+                                <span style={{ fontSize: '0.70rem', color: exceedsQrPhMax ? '#ef4444' : '#71717a', fontWeight: exceedsQrPhMax ? 600 : 500 }}>
+                                  Max ₱50,000 · QR Ph
+                                </span>
+                              )}
+                              {amount && Number(amount) > 0 && (
+                                <button
+                                  type="button"
+                                  className="vc-text-action"
+                                  onClick={() => setAmount('')}
+                                >
+                                  Clear
+                                </button>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="vc-amount-field">
+                          <div className={`vc-amount-field${(exceedsQrPhMax || feeInclusiveTooLow) ? ' has-error' : ''}`}>
                             <span className="vc-currency-symbol">₱</span>
                             <input
                               id="vc-donate-amount-input"
@@ -5808,10 +5828,16 @@ export default function CampaignCard(props) {
                                 </>
                               )}
                             </div>
-                            <div className={`vc-summary-hero-sub${feeInclusiveTooLow ? ' is-warn' : ''}`}>
+                            <div className={`vc-summary-hero-sub${(feeInclusiveTooLow || exceedsQrPhMax) ? ' is-warn' : ''}`}>
                               {hasAmount ? (
                                 isInstant ? (
-                                  feeInclusiveTooLow ? (
+                                  exceedsQrPhMax ? (
+                                    coverGatewayFee && enteredPhpRounded <= QRPH_MAX_PHP ? (
+                                      <>Exceeds ₱50,000 QR Ph cap — turn off Cover fee or lower amount</>
+                                    ) : (
+                                      <>QR Ph max is ₱50,000 per transfer — lower amount or switch to Direct QR</>
+                                    )
+                                  ) : feeInclusiveTooLow ? (
                                     <>Enter at least ₱16 (after ₱15 min fee) or enable Cover fee</>
                                   ) : coverGatewayFee ? (
                                     <>₱{donationPhpRounded.toLocaleString('en-US')} to NGO + ₱{xenditFeePhp.toLocaleString('en-US')} Xendit fee</>

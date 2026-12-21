@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 
 const XENDIT_API_BASE = 'https://api.xendit.co';
+const XENDIT_QRPH_MAX_PHP = 50000;
 
 function getXenditKey() {
   return String(process.env.XENDIT_SECRET_KEY || '').trim();
@@ -52,6 +53,9 @@ async function createInvoice({
   }
 
   const numericPhp = Math.max(1, Math.round(Number(amountPhp) || 0));
+  if (numericPhp > XENDIT_QRPH_MAX_PHP) {
+    throw new Error(`Instant QR Ph supports up to ₱${XENDIT_QRPH_MAX_PHP.toLocaleString('en-US')} per transaction (BSP / InstaPay limit). Please reduce the amount or use Direct QR & Bank Transfer.`);
+  }
   const payload = {
     external_id: `${trackingCode}-I${intentId}`,
     amount: numericPhp,
@@ -149,6 +153,9 @@ async function createDynamicQrPh({
     throw new Error('XENDIT_SECRET_KEY is not configured in backend/.env');
   }
   const numericPhp = Math.max(1, Math.round(Number(amountPhp) || 0));
+  if (numericPhp > XENDIT_QRPH_MAX_PHP) {
+    throw new Error(`Instant QR Ph supports up to ₱${XENDIT_QRPH_MAX_PHP.toLocaleString('en-US')} per transaction (BSP / InstaPay limit). Please reduce the amount or use Direct QR & Bank Transfer.`);
+  }
   const payload = {
     reference_id: `${trackingCode}-I${intentId}`,
     type: 'DYNAMIC',
@@ -176,7 +183,10 @@ async function createDynamicQrPh({
 
   const json = await resp.json().catch(() => ({}));
   if (!resp.ok || !json?.id || !json?.qr_string) {
-    const detail = json?.message || json?.error_code || `Xendit QR Ph HTTP ${resp.status}`;
+    const fieldDetails = Array.isArray(json?.errors) && json.errors.length > 0
+      ? json.errors.map((e) => e?.message || e?.path).filter(Boolean).join('; ')
+      : '';
+    const detail = fieldDetails || json?.message || json?.error_code || `Xendit QR Ph HTTP ${resp.status}`;
     throw new Error(`Xendit Dynamic QR Ph error: ${detail}`);
   }
 
@@ -267,6 +277,7 @@ function calculateXenditGatewayFee(rawAmountPhp, options = {}) {
 }
 
 module.exports = {
+  XENDIT_QRPH_MAX_PHP,
   isXenditConfigured,
   isXenditLive,
   generateTrackingCode,

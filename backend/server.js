@@ -9835,6 +9835,11 @@ app.post('/api/payments/checkout-session', async (req, res) => {
         error: 'Minimum amount for fee-inclusive Instant QR Ph is ₱16 (after the ₱15 Xendit minimum fee). Enable "Cover processing fee" or switch to ₱0 Direct QR.'
       });
     }
+    if (totalChargedPhp > xenditService.XENDIT_QRPH_MAX_PHP) {
+      return res.status(400).json({
+        error: `Instant QR Ph is limited to ₱${xenditService.XENDIT_QRPH_MAX_PHP.toLocaleString('en-US')} per transaction (BSP / InstaPay limit). Enter a smaller amount or switch to ₱0 Direct QR & Bank Transfer.`
+      });
+    }
     const amountEth = Number((donationPhp / 170000).toFixed(8));
     const cleanMethod = /maya/i.test(String(payment_method))
       ? 'Maya'

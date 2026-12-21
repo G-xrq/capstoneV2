@@ -693,5 +693,8 @@ export const MODAL_COMPLIANCE_PHRASE_PAIRS = [
   ['Cover processing fee', 'Sagutin ang processing fee', 'Abagahon ang processing fee'],
   ['Exact budget', 'Eksaktong badyet', 'Eksaktong badyet'],
   ['You pay the Xendit fee so 100% reaches the NGO', 'Ikaw ang magbabayad ng Xendit fee para 100% ang matanggap ng NGO', 'Ikaw ang mobayad sa Xendit fee aron 100% ang madawat sa NGO'],
-  ['Deduct fee from your total so you pay the exact amount', 'Ibawas ang fee sa kabuuan para eksaktong halaga lang ang bayaran', 'Ibuhin ang fee sa kinatibuk-an aron eksaktong kantidad lang ang bayran']
+  ['Deduct fee from your total so you pay the exact amount', 'Ibawas ang fee sa kabuuan para eksaktong halaga lang ang bayaran', 'Ibuhin ang fee sa kinatibuk-an aron eksaktong kantidad lang ang bayran'],
+  ['Max ₱50,000 · QR Ph', 'Max ₱50,000 · QR Ph', 'Max ₱50,000 · QR Ph'],
+  ['QR Ph max is ₱50,000 per transfer — lower amount or switch to Direct QR', 'Hanggang ₱50,000 bawat transfer sa QR Ph — bawasan o lumipat sa Direct QR', 'Hangtod ₱50,000 matag transfer sa QR Ph — pakunhori o balhin sa Direct QR'],
+  ['Exceeds ₱50,000 QR Ph cap — turn off Cover fee or lower amount', 'Lagpas sa ₱50,000 limit ng QR Ph — i-off ang Cover fee o bawasan ang halaga', 'Milapas sa ₱50,000 limit sa QR Ph — i-off ang Cover fee o pakunhori ang kantidad']
 ];
