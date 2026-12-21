@@ -143,7 +143,11 @@ export default function AccreditedNgosModal({ isOpen, onClose, onSelectNgo, them
                 <span>SEC &amp; DSWD ACCREDITED REGISTRY</span>
                 <span className="bbdrts-ngo-dir-count-pill">
                   <span className="dot" />
-                  {ngos.length} Verified
+                  {loading ? (
+                    <span className="ngo-skel" style={{ width: '58px', height: '11px', display: 'inline-block', borderRadius: '4px' }} aria-hidden="true" />
+                  ) : (
+                    `${ngos.length} Verified`
+                  )}
                 </span>
               </div>
               <h2 className="bbdrts-ngo-dir-title">Accredited Humanitarian NGOs</h2>

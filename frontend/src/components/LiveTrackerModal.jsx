@@ -432,42 +432,63 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
           {!isDocked && (
             <aside className="ltm-left-rail">
               {/* Primary Window Volume */}
-              <div className="ltm-rail-block ltm-rail-block--hero">
+              <div className="ltm-rail-block ltm-rail-block--hero" style={{ '--skel-delay': '0ms' }}>
                 <div className="ltm-eyebrow-row">
                   <span className="ltm-eyebrow">{activeWindowCfg.desc}</span>
-                  <span className="ltm-window-tag">
-                    {windowStats.txCount} {windowStats.txCount === 1 ? "donation" : "donations"}
-                  </span>
+                  {loading ? (
+                    <span className="ltm-skel ltm-skel--tag" aria-hidden="true" />
+                  ) : (
+                    <span className="ltm-window-tag">
+                      {windowStats.txCount} {windowStats.txCount === 1 ? "donation" : "donations"}
+                    </span>
+                  )}
                 </div>
-                <div className="ltm-hero-amt">
-                  ₱<AnimatedNumber value={windowStats.totalPhp} />
-                </div>
+                {loading ? (
+                  <div className="ltm-skel ltm-skel--hero-amt" aria-hidden="true" />
+                ) : (
+                  <div className="ltm-hero-amt">
+                    ₱<AnimatedNumber value={windowStats.totalPhp} />
+                  </div>
+                )}
                 <div className="ltm-hero-sub">
-                  All-time verified: <strong>₱{Math.round(allTimePhp).toLocaleString("en-US")}</strong>
+                  All-time verified:{" "}
+                  {loading ? (
+                    <span className="ltm-skel ltm-skel--hero-sub" aria-hidden="true" />
+                  ) : (
+                    <strong>₱{Math.round(allTimePhp).toLocaleString("en-US")}</strong>
+                  )}
                 </div>
               </div>
 
               {/* Inline 2-Col Mini Metrics */}
-              <div className="ltm-mini-grid">
+              <div className="ltm-mini-grid" style={{ '--skel-delay': '70ms' }}>
                 <div className="ltm-mini-cell">
-                  <span className="ltm-mini-val">
-                    ₱<AnimatedNumber value={windowStats.avgPhp} />
-                  </span>
+                  {loading ? (
+                    <span className="ltm-skel ltm-skel--mini-val" style={{ width: '68px' }} aria-hidden="true" />
+                  ) : (
+                    <span className="ltm-mini-val">
+                      ₱<AnimatedNumber value={windowStats.avgPhp} />
+                    </span>
+                  )}
                   <span className="ltm-mini-lbl">Avg Donation</span>
                 </div>
                 <div className="ltm-mini-cell">
-                  <span className="ltm-mini-val">
-                    <AnimatedNumber value={windowStats.activeCauses} />
-                  </span>
+                  {loading ? (
+                    <span className="ltm-skel ltm-skel--mini-val" style={{ width: '28px' }} aria-hidden="true" />
+                  ) : (
+                    <span className="ltm-mini-val">
+                      <AnimatedNumber value={windowStats.activeCauses} />
+                    </span>
+                  )}
                   <span className="ltm-mini-lbl">Active Drives</span>
                 </div>
               </div>
 
               {/* Live Channel Mix (Click to Filter) */}
-              <div className="ltm-rail-block ltm-rail-block--channels">
+              <div className="ltm-rail-block ltm-rail-block--channels" style={{ '--skel-delay': '130ms' }}>
                 <div className="ltm-eyebrow-row">
                   <span className="ltm-eyebrow">Payment Channels</span>
-                  {railFilter !== "ALL" && (
+                  {!loading && railFilter !== "ALL" && (
                     <button
                       type="button"
                       className="ltm-clear-link"
@@ -479,7 +500,7 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
                 </div>
 
                 <div className="ltm-channel-list">
-                  {Object.entries(RAIL_CONFIG).map(([rail, cfg]) => {
+                  {Object.entries(RAIL_CONFIG).map(([rail, cfg], idx) => {
                     const count = windowStats.byRail[rail] || 0;
                     const pct = windowStats.txCount > 0 ? Math.round((count / windowStats.txCount) * 100) : 0;
                     const isActive = railFilter === rail;
@@ -487,25 +508,35 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
                       <button
                         key={rail}
                         type="button"
-                        className={`ltm-channel-btn${isActive ? " is-active" : ""}`}
-                        onClick={() => setRailFilter(isActive ? "ALL" : rail)}
+                        className={`ltm-channel-btn${isActive ? " is-active" : ""}${loading ? " is-loading" : ""}`}
+                        onClick={() => !loading && setRailFilter(isActive ? "ALL" : rail)}
+                        disabled={loading}
+                        style={loading ? { '--skel-delay': `${130 + idx * 55}ms` } : undefined}
                       >
                         <div className="ltm-channel-top">
                           <span className="ltm-channel-left">
                             <span className="ltm-channel-dot" style={{ backgroundColor: cfg.color }} />
                             <span className="ltm-channel-name">{cfg.label}</span>
                           </span>
-                          <span className="ltm-channel-right">
-                            <span className="ltm-channel-count">{count}</span>
-                            <span className="ltm-channel-pct">{pct}%</span>
-                          </span>
+                          {loading ? (
+                            <span className="ltm-skel ltm-skel--ch-val" aria-hidden="true" />
+                          ) : (
+                            <span className="ltm-channel-right">
+                              <span className="ltm-channel-count">{count}</span>
+                              <span className="ltm-channel-pct">{pct}%</span>
+                            </span>
+                          )}
                         </div>
-                        <div className="ltm-channel-track">
-                          <div
-                            className="ltm-channel-fill"
-                            style={{ width: `${pct}%`, backgroundColor: cfg.color }}
-                          />
-                        </div>
+                        {loading ? (
+                          <div className="ltm-skel ltm-skel--ch-track" aria-hidden="true" />
+                        ) : (
+                          <div className="ltm-channel-track">
+                            <div
+                              className="ltm-channel-fill"
+                              style={{ width: `${pct}%`, backgroundColor: cfg.color }}
+                            />
+                          </div>
+                        )}
                       </button>
                     );
                   })}
@@ -539,7 +570,11 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
                         </>
                       )}
                       {win.id !== "latest" && (
-                        <span className="ltm-window-count">{winCount}</span>
+                        loading ? (
+                          <span className="ltm-skel ltm-skel--tab-cnt" aria-hidden="true" />
+                        ) : (
+                          <span className="ltm-window-count">{winCount}</span>
+                        )
                       )}
                     </button>
                   );
@@ -609,7 +644,12 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
                             <span className="ltm-skel ltm-skel--rail" />
                             <span className="ltm-skel ltm-skel--time" />
                           </div>
-                          {!isDocked && <span className="ltm-skel ltm-skel--hash" />}
+                          {!isDocked && (
+                            <div className="ltm-row-proof">
+                              <span className="ltm-skel ltm-skel--hash" />
+                              <span className="ltm-skel ltm-skel--ext" />
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>

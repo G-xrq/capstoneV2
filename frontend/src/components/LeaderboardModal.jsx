@@ -380,19 +380,35 @@ export default function LeaderboardModal({
         {/* ── COMPACT 4-COLUMN HAIRLINE TELEMETRY STRIP ── */}
         <div className="lbv-stats-strip">
           <div className="lbv-stat-cell">
-            <span className="lbv-stat-val">{formatPhp(totalAidPhp)}</span>
+            {loading ? (
+              <span className="lbv-skel lbv-skel--stat-val" style={{ width: '98px' }} aria-hidden="true" />
+            ) : (
+              <span className="lbv-stat-val">{formatPhp(totalAidPhp)}</span>
+            )}
             <span className="lbv-stat-lbl">Total Donations Raised</span>
           </div>
           <div className="lbv-stat-cell">
-            <span className="lbv-stat-val">{totalActiveOps}</span>
+            {loading ? (
+              <span className="lbv-skel lbv-skel--stat-val" style={{ width: '40px' }} aria-hidden="true" />
+            ) : (
+              <span className="lbv-stat-val">{totalActiveOps}</span>
+            )}
             <span className="lbv-stat-lbl">Active Relief Drives</span>
           </div>
           <div className="lbv-stat-cell">
-            <span className="lbv-stat-val">{totalMilestones}</span>
+            {loading ? (
+              <span className="lbv-skel lbv-skel--stat-val" style={{ width: '40px' }} aria-hidden="true" />
+            ) : (
+              <span className="lbv-stat-val">{totalMilestones}</span>
+            )}
             <span className="lbv-stat-lbl">Verified Milestones</span>
           </div>
           <div className="lbv-stat-cell">
-            <span className="lbv-stat-val">{totalBeneficiaries.toLocaleString()}+</span>
+            {loading ? (
+              <span className="lbv-skel lbv-skel--stat-val" style={{ width: '74px' }} aria-hidden="true" />
+            ) : (
+              <span className="lbv-stat-val">{totalBeneficiaries.toLocaleString()}+</span>
+            )}
             <span className="lbv-stat-lbl">Families Helped</span>
           </div>
         </div>
@@ -408,7 +424,11 @@ export default function LeaderboardModal({
               onClick={() => handleTabSwitch('donors')}
             >
               <span>Top Donors</span>
-              <span className="lbv-tab-count">{data.donors?.length || 0}</span>
+              {loading ? (
+                <span className="lbv-skel lbv-skel--tab-cnt" aria-hidden="true" />
+              ) : (
+                <span className="lbv-tab-count">{data.donors?.length || 0}</span>
+              )}
             </button>
             <button
               type="button"
@@ -418,7 +438,11 @@ export default function LeaderboardModal({
               onClick={() => handleTabSwitch('ngos')}
             >
               <span>Relief Organizations</span>
-              <span className="lbv-tab-count">{data.ngos?.length || 0}</span>
+              {loading ? (
+                <span className="lbv-skel lbv-skel--tab-cnt" aria-hidden="true" />
+              ) : (
+                <span className="lbv-tab-count">{data.ngos?.length || 0}</span>
+              )}
             </button>
           </div>
 
