@@ -197,8 +197,23 @@ export function useGlobalModalScrollLock() {
       // Find the backdrop containing this event target (if any)
       const containingBackdrop = activeBackdrops.find((b) => b === target || b.contains(target));
 
-      // If cursor is outside all modals OR directly on the backdrop itself (not inside a scrollable dialog section)
+      // Handle modals whose dialog card is rendered as a sibling of its backdrop
+      // (e.g. LiveTrackerModal: .ltm-root > .ltm-backdrop + .ltm-card[role="dialog"])
       if (!containingBackdrop) {
+        const siblingDialog = target.closest('[role="dialog"], [role="alertdialog"], .ltm-card');
+        if (siblingDialog) {
+          if (e.type === 'touchmove') return;
+          if (!hasScrollableAncestorBeforeBackdrop(target, siblingDialog)) {
+            const dStyle = window.getComputedStyle(siblingDialog);
+            const dialogScrollable =
+              (dStyle.overflowY === 'auto' || dStyle.overflowY === 'scroll') &&
+              siblingDialog.scrollHeight > siblingDialog.clientHeight + 2;
+            if (!dialogScrollable) {
+              e.preventDefault();
+            }
+          }
+          return;
+        }
         e.preventDefault();
         return;
       }

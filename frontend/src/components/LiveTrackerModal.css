@@ -322,11 +322,13 @@
 .ltm-left-rail {
   width: 270px;
   flex-shrink: 0;
+  min-height: 0;
   background: #060606;
   border-right: 1px solid #1f1f1f;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .ltm-root[data-theme="light"] .ltm-left-rail {
@@ -609,6 +611,8 @@
 .ltm-stream-col {
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: #0a0a0a;
