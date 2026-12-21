@@ -10030,7 +10030,7 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
           brandName: 'GCash',
           brandSub: 'Express Pay · QR Ph',
           walletName: 'GCash Wallet',
-          cashInLabel: '+ Cash In ₱50k',
+          cashInLabel: '+ Cash In ₱10k',
           accent: '#007DFE',
           accentHover: '#0066D6',
           accentSoft: '#EDF5FF',
@@ -10053,7 +10053,7 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
             brandName: 'maya',
             brandSub: 'Pay with QR Ph',
             walletName: 'Maya Wallet',
-            cashInLabel: '+ Cash In ₱50k',
+            cashInLabel: '+ Cash In ₱10k',
             accent: '#00D68F',
             accentHover: '#00BE7E',
             accentSoft: 'rgba(0,214,143,0.10)',
@@ -10075,7 +10075,7 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
             brandName: 'InstaPay',
             brandSub: 'PH Bank · QR Ph',
             walletName: 'Savings Account',
-            cashInLabel: '+ Deposit ₱50k',
+            cashInLabel: '+ Deposit ₱10k',
             accent: '#4F46E5',
             accentHover: '#4338CA',
             accentSoft: '#EEF2FF',
@@ -10396,7 +10396,7 @@ app.get('/api/payments/xendit-qrph/mobile-pay/:intentId', async (req, res) => {
     }
 
     function topUp() {
-      const next = getBalance() + 50000;
+      const next = getBalance() + 10000;
       localStorage.setItem(BAL_KEY, String(next));
       renderWallet();
     }
