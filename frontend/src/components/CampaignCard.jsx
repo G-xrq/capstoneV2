@@ -8142,147 +8142,158 @@ export default function CampaignCard(props) {
               className="bbdrts-details-modal"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* ── Single Smooth Scroll Canvas: Full-Bleed Hero + Open 2-Column Editorial Body ── */}
-              <div className="cdm-scroll">
-                {/* Full-Bleed Cinematic Hero Cover */}
-                <div
-                  className="cdm-hero"
-                  onClick={() => setActiveEvidenceImg(coverData.imageUrl)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setActiveEvidenceImg(coverData.imageUrl);
-                    }
-                  }}
-                  title="Click to inspect full-size cover photo"
-                >
-                  <img
-                    src={coverData.imageUrl}
-                    alt={camp.title}
-                    className="cdm-hero-img"
-                    onError={(e) => {
-                      e.target.onerror = null;
-                      e.target.src = 'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=600&q=80';
-                    }}
-                  />
-                  <div className="cdm-hero-scrim" aria-hidden="true" />
-
-                  <div className="cdm-hero-top" onClick={(e) => e.stopPropagation()}>
-                    <div className="cdm-hero-pills">
-                      <span className="cdm-glass-pill">
-                        <span className="cdm-glass-id">#{catInfo.prefix}-00{camp.id}</span>
-                        <span className="cdm-glass-sep">·</span>
-                        <span>{catInfo.label}</span>
+              {/* ── 1. Slim Fixed Top Utility Bar (Exact Geist V4 Parity with NGO & Donor Modals) ── */}
+              <header className="cdm-topbar">
+                <div className="cdm-topbar-left">
+                  <span className="cdm-top-pill">
+                    <span className="cdm-top-id">#{catInfo.prefix}-00{camp.id}</span>
+                    <span className="cdm-top-sep">·</span>
+                    <span>{catInfo.label}</span>
+                  </span>
+                  {audit.urgency && (
+                    <span className={`cdm-top-pill ${/HIGH|EMERGENCY|CRITICAL|MEDIUM|URGENT/i.test(audit.urgency) ? 'is-urgent' : ''}`}>
+                      <span className="cdm-dot" />
+                      <span>
+                        {/HIGH|EMERGENCY|CRITICAL/i.test(audit.urgency)
+                          ? 'Emergency'
+                          : /MEDIUM|URGENT/i.test(audit.urgency)
+                            ? 'Urgent'
+                            : 'Standard'}
                       </span>
-                      {audit.urgency && (
-                        <span className={`cdm-glass-pill ${/HIGH|EMERGENCY|CRITICAL|MEDIUM|URGENT/i.test(audit.urgency) ? 'is-urgent' : ''}`}>
-                          <span className="cdm-dot" />
-                          <span>
-                            {/HIGH|EMERGENCY|CRITICAL/i.test(audit.urgency)
-                              ? 'Emergency'
-                              : /MEDIUM|URGENT/i.test(audit.urgency)
-                                ? 'Urgent'
-                                : 'Standard'}
-                          </span>
-                        </span>
-                      )}
-                      <span className={`cdm-glass-pill ${!isCampActive ? 'is-closed' : deliveryDateStatus.isDistributionLocked ? 'is-distribution' : 'is-active'}`}>
-                        <span className="cdm-dot" />
-                        <span>{!isCampActive ? 'Concluded' : deliveryDateStatus.isDistributionLocked ? 'Disbursing' : 'Active'}</span>
-                      </span>
-                    </div>
+                    </span>
+                  )}
+                  <span className={`cdm-top-pill ${!isCampActive ? 'is-closed' : deliveryDateStatus.isDistributionLocked ? 'is-distribution' : 'is-active'}`}>
+                    <span className="cdm-dot" />
+                    <span>{!isCampActive ? 'Concluded' : deliveryDateStatus.isDistributionLocked ? 'Disbursing' : 'Active'}</span>
+                  </span>
+                </div>
 
-                    <div className="cdm-hero-controls">
-                      {role !== ROLES.ADMIN && camp.id !== undefined && camp.id !== null && !camp.isPreview && (() => {
-                        let isSelfOrg = false;
-                        try {
-                          const cu = JSON.parse(localStorage.getItem('bbdrts_user') || 'null');
-                          if (cu && String(cu.role || '').toLowerCase() === 'organization' && camp.orgId && String(cu.id) === String(camp.orgId)) {
-                            isSelfOrg = true;
-                          }
-                        } catch (_) {}
-                        if (isSelfOrg) return null;
-                        return (
-                          <button
-                            type="button"
-                            className="cdm-hero-expand-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              window.dispatchEvent(new CustomEvent('bbdrts_open_report_modal', {
-                                detail: {
-                                  targetType: 'campaign',
-                                  targetId: camp.id,
-                                  targetLabel: displayTitle
-                                }
-                              }));
-                            }}
-                            title="Report a concern with this campaign"
-                            aria-label="Report this campaign"
-                          >
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>flag</span>
-                            <span>Report</span>
-                          </button>
-                        );
-                      })()}
+                <div className="cdm-topbar-right">
+                  {role !== ROLES.ADMIN && camp.id !== undefined && camp.id !== null && !camp.isPreview && (() => {
+                    let isSelfOrg = false;
+                    try {
+                      const cu = JSON.parse(localStorage.getItem('bbdrts_user') || 'null');
+                      if (cu && String(cu.role || '').toLowerCase() === 'organization' && camp.orgId && String(cu.id) === String(camp.orgId)) {
+                        isSelfOrg = true;
+                      }
+                    } catch (_) {}
+                    if (isSelfOrg) return null;
+                    return (
                       <button
                         type="button"
-                        className="cdm-hero-expand-btn"
-                        onClick={() => setActiveEvidenceImg(coverData.imageUrl)}
+                        className="cdm-report-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          window.dispatchEvent(new CustomEvent('bbdrts_open_report_modal', {
+                            detail: {
+                              targetType: 'campaign',
+                              targetId: camp.id,
+                              targetLabel: displayTitle
+                            }
+                          }));
+                        }}
+                        title="Report a concern with this campaign"
+                        aria-label="Report this campaign"
+                      >
+                        <span className="material-symbols-outlined">flag</span>
+                        <span>Report</span>
+                      </button>
+                    );
+                  })()}
+                  <button
+                    type="button"
+                    className="bbdrts-kbd-btn"
+                    onClick={() => setDetailsOpen(false)}
+                    title="Press Esc to close"
+                  >
+                    ESC
+                  </button>
+                  <button
+                    type="button"
+                    className="cdm-top-close-btn"
+                    onClick={() => setDetailsOpen(false)}
+                    title="Close (Esc)"
+                    aria-label="Close Campaign Details"
+                  >
+                    <span className="material-symbols-outlined">close</span>
+                  </button>
+                </div>
+              </header>
+
+              {/* ── 2. Smooth 2-Column Canvas: Sticky Funding/Map Left + Single-Column Editorial & Cover Right ── */}
+              <div className="cdm-scroll">
+                <div className="cdm-body">
+                  {/* RIGHT: Title, Single-Column Cover Photo, Story, Tags, Field Evidence & Fund Allocation */}
+                  <div className="cdm-main">
+                    <div className="cdm-editorial-header">
+                      <h2 className="cdm-editorial-title">{displayTitle}</h2>
+                      <div className="cdm-editorial-byline">
+                        <span>Organized by</span>
+                        <button
+                          type="button"
+                          className="cdm-editorial-org-link"
+                          onClick={() => {
+                            setDetailsOpen(false);
+                            if (onOpenNgoProfile) onOpenNgoProfile(camp.orgId || 3);
+                          }}
+                          title="View verified organization profile"
+                        >
+                          <span>{orgDisplayName}</span>
+                          <span className="material-symbols-outlined cdm-hero-verified-ico">verified</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px', opacity: 0.7 }}>chevron_right</span>
+                        </button>
+                        {camp.orgTrustLevel && (
+                          <>
+                            <span className="cdm-top-sep">·</span>
+                            <NgoTrustBadge trustLevel={camp.orgTrustLevel} compact />
+                          </>
+                        )}
+                        <span className="cdm-top-sep">·</span>
+                        <span className="cdm-editorial-sepolia">
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#10b981' }}>verified_user</span>
+                          <span>Sepolia verified</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Single-Column Rounded Cover Media */}
+                    <div
+                      className="cdm-cover-card"
+                      onClick={() => setActiveEvidenceImg(coverData.imageUrl)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setActiveEvidenceImg(coverData.imageUrl);
+                        }
+                      }}
+                      title="Click to inspect full-size cover photo"
+                    >
+                      <img
+                        src={coverData.imageUrl}
+                        alt={camp.title}
+                        className="cdm-cover-img"
+                        onError={(e) => {
+                          e.target.onerror = null;
+                          e.target.src = 'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=600&q=80';
+                        }}
+                      />
+                      <div className="cdm-cover-scrim" aria-hidden="true" />
+                      <button
+                        type="button"
+                        className="cdm-cover-expand-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveEvidenceImg(coverData.imageUrl);
+                        }}
                         title="Expand photo gallery"
                       >
                         <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>fullscreen</span>
                         <span>{allModalPhotos.length > 1 ? `${allModalPhotos.length} photos` : 'Expand'}</span>
                       </button>
-                      <button
-                        type="button"
-                        className="cdm-hero-close-btn"
-                        onClick={() => setDetailsOpen(false)}
-                        title="Close"
-                        aria-label="Close Campaign Details"
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-                      </button>
                     </div>
-                  </div>
 
-                  <div className="cdm-hero-bottom" onClick={(e) => e.stopPropagation()}>
-                    <h2 className="cdm-hero-title">{displayTitle}</h2>
-                    <div className="cdm-hero-byline">
-                      <span>Organized by</span>
-                      <button
-                        type="button"
-                        className="cdm-hero-org-link"
-                        onClick={() => {
-                          setDetailsOpen(false);
-                          if (onOpenNgoProfile) onOpenNgoProfile(camp.orgId || 3);
-                        }}
-                        title="View verified organization profile"
-                      >
-                        <span>{orgDisplayName}</span>
-                        <span className="material-symbols-outlined cdm-hero-verified-ico">verified</span>
-                        <span className="material-symbols-outlined" style={{ fontSize: '14px', opacity: 0.7 }}>chevron_right</span>
-                      </button>
-                      {camp.orgTrustLevel && (
-                        <>
-                          <span className="cdm-glass-sep">·</span>
-                          <NgoTrustBadge trustLevel={camp.orgTrustLevel} compact glass />
-                        </>
-                      )}
-                      <span className="cdm-glass-sep">·</span>
-                      <span className="cdm-hero-sepolia">
-                        <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#34d399' }}>verified_user</span>
-                        <span>Sepolia verified</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Open 2-Column Editorial Body (Zero Nested Boxes) */}
-                <div className="cdm-body">
-                  {/* LEFT: Story, Tags, Field Evidence & Fund Allocation */}
-                  <div className="cdm-main">
                     <div className="cdm-block">
                       <div className="cdm-block-head">
                         <h3 className="cdm-block-title">About this campaign</h3>
