@@ -818,8 +818,104 @@
   margin-top: 2px;
 }
 
+.vc-summary-hero-sub.is-warn {
+  color: #f59e0b;
+  font-weight: 500;
+}
+
 [data-theme="light"] .vc-summary-hero-sub {
   color: #52525b;
+}
+
+[data-theme="light"] .vc-summary-hero-sub.is-warn {
+  color: #b45309;
+}
+
+/* Optional Cover Processing Fee Switch (Instant QR Ph) */
+.vc-cover-fee-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  border: 1px solid #222226;
+  background: #0d0d10;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 140ms ease;
+}
+
+.vc-cover-fee-row:hover {
+  border-color: #3f3f46;
+}
+
+[data-theme="light"] .vc-cover-fee-row {
+  background: #ffffff;
+  border-color: #e4e4e7;
+}
+
+[data-theme="light"] .vc-cover-fee-row:hover {
+  border-color: #a1a1aa;
+}
+
+.vc-cover-fee-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vc-cover-fee-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #ededed;
+}
+
+[data-theme="light"] .vc-cover-fee-title {
+  color: #09090b;
+}
+
+.vc-cover-fee-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 0.63rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: #18181c;
+  border: 1px solid #2a2a31;
+  color: #a1a1aa;
+}
+
+.vc-cover-fee-tag.is-on {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+[data-theme="light"] .vc-cover-fee-tag {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
+  color: #52525b;
+}
+
+[data-theme="light"] .vc-cover-fee-tag.is-on {
+  color: #059669;
+  background: rgba(16, 185, 129, 0.09);
+  border-color: rgba(16, 185, 129, 0.25);
+}
+
+.vc-cover-fee-sub {
+  font-size: 0.67rem;
+  line-height: 1.35;
+  color: #71717a;
 }
 
 .vc-summary-hint-card {

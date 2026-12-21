@@ -9801,9 +9801,10 @@ app.post('/api/payments/checkout-session', async (req, res) => {
       } catch (_) {}
     }
 
-    const { campaign_id, amount_php, payment_method, is_anonymous, donor_name, donor_email } = req.body || {};
+    const { campaign_id, amount_php, payment_method, is_anonymous, donor_name, donor_email, cover_gateway_fee } = req.body || {};
     const campaignId = Number(campaign_id);
     const amountPhp = Math.round(Number(amount_php || 0));
+    const coverFee = cover_gateway_fee === undefined ? true : Boolean(cover_gateway_fee);
     if (!campaignId || amountPhp < 1) {
       return res.status(400).json({ error: 'Valid campaign_id and amount_php (>= ₱1) are required.' });
     }
@@ -9828,7 +9829,12 @@ app.post('/api/payments/checkout-session', async (req, res) => {
     }
 
     const trackingCode = xenditService.generateTrackingCode();
-    const { donationPhp, gatewayFeePhp, totalChargedPhp } = xenditService.calculateXenditGatewayFee(amountPhp);
+    const { donationPhp, gatewayFeePhp, totalChargedPhp } = xenditService.calculateXenditGatewayFee(amountPhp, { coverFee });
+    if (donationPhp < 1) {
+      return res.status(400).json({
+        error: 'Minimum amount for fee-inclusive Instant QR Ph is ₱16 (after the ₱15 Xendit minimum fee). Enable "Cover processing fee" or switch to ₱0 Direct QR.'
+      });
+    }
     const amountEth = Number((donationPhp / 170000).toFixed(8));
     const cleanMethod = /maya/i.test(String(payment_method))
       ? 'Maya'
@@ -9879,6 +9885,7 @@ app.post('/api/payments/checkout-session', async (req, res) => {
       amountPhp: donationPhp,
       gatewayFeePhp,
       totalChargedPhp,
+      coverGatewayFee: coverFee,
       paymentMethod: cleanMethod,
       campaignTitle: camp.Campaign_Title
     });

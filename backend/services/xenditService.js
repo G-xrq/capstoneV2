@@ -240,16 +240,30 @@ function generateTrackingCode() {
 
 /**
  * Standard Xendit QR Ph gateway processing fee calculation (~1.5%, minimum ₱15).
- * Returns whole-peso breakdown so QR Ph generation, simulation, and receipts match exactly.
+ * Supports two modes:
+ *  - coverFee = true:  donor pays entered amount + fee; 100% of entered amount reaches NGO.
+ *  - coverFee = false: donor pays exact entered amount; fee is deducted from total so donor never exceeds budget.
  */
-function calculateXenditGatewayFee(rawDonationPhp) {
-  const donationPhp = Math.max(0, Math.round(Number(rawDonationPhp) || 0));
-  if (donationPhp <= 0) {
+function calculateXenditGatewayFee(rawAmountPhp, options = {}) {
+  const enteredPhp = Math.max(0, Math.round(Number(rawAmountPhp) || 0));
+  if (enteredPhp <= 0) {
     return { donationPhp: 0, gatewayFeePhp: 0, totalChargedPhp: 0 };
   }
-  const gatewayFeePhp = Math.max(15, Math.round(donationPhp * 0.015));
-  const totalChargedPhp = donationPhp + gatewayFeePhp;
-  return { donationPhp, gatewayFeePhp, totalChargedPhp };
+  const coverFee = options.coverFee !== undefined ? Boolean(options.coverFee) : true;
+  const gatewayFeePhp = Math.max(15, Math.round(enteredPhp * 0.015));
+  if (coverFee) {
+    return {
+      donationPhp: enteredPhp,
+      gatewayFeePhp,
+      totalChargedPhp: enteredPhp + gatewayFeePhp
+    };
+  }
+  const donationPhp = Math.max(0, enteredPhp - gatewayFeePhp);
+  return {
+    donationPhp,
+    gatewayFeePhp,
+    totalChargedPhp: enteredPhp
+  };
 }
 
 module.exports = {

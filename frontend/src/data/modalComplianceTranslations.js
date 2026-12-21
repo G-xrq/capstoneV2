@@ -689,5 +689,9 @@ export const MODAL_COMPLIANCE_PHRASE_PAIRS = [
   ['Select a preset or enter an amount', 'Pumili ng halaga o mag-type ng donasyon', 'Pagpili og kantidad o pag-type og donasyon'],
   ['Switch to ₱0 Direct QR', 'Lumipat sa ₱0 Direct QR', 'Balhin sa ₱0 Direct QR'],
   ['Direct QR · AI scan', 'Direktang QR · AI scan', 'Direktang QR · AI scan'],
-  ['Dynamic QR Ph · Instant', 'Dynamic QR Ph · Agaran', 'Dynamic QR Ph · Diha-diha']
+  ['Dynamic QR Ph · Instant', 'Dynamic QR Ph · Agaran', 'Dynamic QR Ph · Diha-diha'],
+  ['Cover processing fee', 'Sagutin ang processing fee', 'Abagahon ang processing fee'],
+  ['Exact budget', 'Eksaktong badyet', 'Eksaktong badyet'],
+  ['You pay the Xendit fee so 100% reaches the NGO', 'Ikaw ang magbabayad ng Xendit fee para 100% ang matanggap ng NGO', 'Ikaw ang mobayad sa Xendit fee aron 100% ang madawat sa NGO'],
+  ['Deduct fee from your total so you pay the exact amount', 'Ibawas ang fee sa kabuuan para eksaktong halaga lang ang bayaran', 'Ibuhin ang fee sa kinatibuk-an aron eksaktong kantidad lang ang bayran']
 ];

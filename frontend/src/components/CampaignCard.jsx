@@ -1336,6 +1336,7 @@ export default function CampaignCard(props) {
   // Real Direct QR & Receipt Upload is default; PayMongo Automated Checkout only appears when real PAYMONGO_SECRET_KEY is configured
   const [xenditEnabled, setXenditEnabled] = useState(false);
   const [checkoutMode, setCheckoutMode] = useState('manual');
+  const [coverGatewayFee, setCoverGatewayFee] = useState(false);
   const [activeIntent, setActiveIntent] = useState(null);
   const [instantLoading, setInstantLoading] = useState(false);
   const [instantSimulating, setInstantSimulating] = useState(false);
@@ -1412,6 +1413,13 @@ export default function CampaignCard(props) {
       showWarning?.('Please enter a donation amount of at least ₱1.', 'Amount Required');
       return;
     }
+    if (!coverGatewayFee && parsedPhp <= 15) {
+      showWarning?.(
+        'Enter at least ₱16 when deducting the ₱15 Xendit fee, enable "Cover processing fee", or switch to ₱0 Direct QR.',
+        'Minimum Amount'
+      );
+      return;
+    }
     setGatewayMethod(method);
     setInstantLoading(true);
     setInstantReceipt(null);
@@ -1428,7 +1436,8 @@ export default function CampaignCard(props) {
           campaign_id: Number(camp.id),
           amount_php: parsedPhp,
           payment_method: method,
-          is_anonymous: isAnonymous
+          is_anonymous: isAnonymous,
+          cover_gateway_fee: coverGatewayFee
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -5426,11 +5435,21 @@ export default function CampaignCard(props) {
                 const isInstant = Boolean(xenditEnabled && checkoutMode === 'instant');
                 const parsedAmount = parseFloat(amount || 0);
                 const hasAmount = !isNaN(parsedAmount) && parsedAmount > 0;
-                const donationPhpRounded = hasAmount ? Math.round(parsedAmount) : 0;
-                const xenditFeePhp = (isInstant && donationPhpRounded > 0)
-                  ? Math.max(15, Math.round(donationPhpRounded * 0.015))
+                const enteredPhpRounded = hasAmount ? Math.round(parsedAmount) : 0;
+                const xenditFeePhp = (isInstant && enteredPhpRounded > 0)
+                  ? Math.max(15, Math.round(enteredPhpRounded * 0.015))
                   : 0;
-                const totalToPayPhp = donationPhpRounded + xenditFeePhp;
+                const donationPhpRounded = !isInstant
+                  ? enteredPhpRounded
+                  : (coverGatewayFee
+                      ? enteredPhpRounded
+                      : Math.max(0, enteredPhpRounded - xenditFeePhp));
+                const totalToPayPhp = !isInstant
+                  ? enteredPhpRounded
+                  : (coverGatewayFee
+                      ? enteredPhpRounded + xenditFeePhp
+                      : enteredPhpRounded);
+                const feeInclusiveTooLow = isInstant && !coverGatewayFee && hasAmount && donationPhpRounded < 1;
                 const channelLabel = selectedChannel === 'Bank Transfer'
                   ? 'Bank / InstaPay'
                   : (selectedChannel === 'Card' || selectedChannel === 'Bank / Card')
@@ -5515,8 +5534,9 @@ export default function CampaignCard(props) {
                 })();
 
                 const currentPctNum = targetPhp > 0 ? Math.min(100, (totalRaisedPhp / targetPhp) * 100) : 0;
-                const projectedPctNum = targetPhp > 0 && hasAmount
-                  ? Math.min(100, ((totalRaisedPhp + parsedAmount) / targetPhp) * 100)
+                const netContributionForPct = isInstant ? donationPhpRounded : parsedAmount;
+                const projectedPctNum = targetPhp > 0 && hasAmount && netContributionForPct > 0
+                  ? Math.min(100, ((totalRaisedPhp + netContributionForPct) / targetPhp) * 100)
                   : currentPctNum;
                 const deltaPctWidth = Math.max(0, projectedPctNum - currentPctNum);
                 const projectedPctLabel = projectedPctNum >= 100 ? '100' : projectedPctNum.toFixed(1).replace(/\.0$/, '');
@@ -5788,10 +5808,16 @@ export default function CampaignCard(props) {
                                 </>
                               )}
                             </div>
-                            <div className="vc-summary-hero-sub">
+                            <div className={`vc-summary-hero-sub${feeInclusiveTooLow ? ' is-warn' : ''}`}>
                               {hasAmount ? (
                                 isInstant ? (
-                                  <>₱{donationPhpRounded.toLocaleString('en-US')} to NGO + ₱{xenditFeePhp.toLocaleString('en-US')} Xendit fee</>
+                                  feeInclusiveTooLow ? (
+                                    <>Enter at least ₱16 (after ₱15 min fee) or enable Cover fee</>
+                                  ) : coverGatewayFee ? (
+                                    <>₱{donationPhpRounded.toLocaleString('en-US')} to NGO + ₱{xenditFeePhp.toLocaleString('en-US')} Xendit fee</>
+                                  ) : (
+                                    <>₱{donationPhpRounded.toLocaleString('en-US')} to NGO · ₱{xenditFeePhp.toLocaleString('en-US')} Xendit fee included</>
+                                  )
                                 ) : (
                                   <>100% goes straight to {orgDisplay}</>
                                 )
@@ -5800,6 +5826,35 @@ export default function CampaignCard(props) {
                               )}
                             </div>
                           </div>
+
+                          {/* Optional Fee Coverage Switch (Only in Instant QR Ph Mode) */}
+                          {isInstant && (
+                            <label className="vc-cover-fee-row">
+                              <span className="vc-cover-fee-copy">
+                                <span className="vc-cover-fee-title">
+                                  <span>Cover processing fee</span>
+                                  {hasAmount && (
+                                    <span className={`vc-cover-fee-tag${coverGatewayFee ? ' is-on' : ''}`}>
+                                      {coverGatewayFee ? `+₱${xenditFeePhp.toLocaleString('en-US')}` : 'Exact budget'}
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="vc-cover-fee-sub">
+                                  {coverGatewayFee
+                                    ? 'You pay the Xendit fee so 100% reaches the NGO'
+                                    : 'Deduct fee from your total so you pay the exact amount'}
+                                </span>
+                              </span>
+                              <span className={`vc-switch${coverGatewayFee ? ' is-on' : ''}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={coverGatewayFee}
+                                  onChange={(e) => setCoverGatewayFee(e.target.checked)}
+                                />
+                                <span className="vc-switch-thumb" />
+                              </span>
+                            </label>
+                          )}
 
                           {/* Compact Receipt Breakdown */}
                           <div className="vc-summary-rows">
@@ -5826,7 +5881,9 @@ export default function CampaignCard(props) {
                               <span className={`vc-summary-v ${isInstant ? 'fee-warn' : 'free'}`}>
                                 {isInstant
                                   ? (hasAmount
-                                      ? `+₱${xenditFeePhp.toLocaleString('en-US')}`
+                                      ? (coverGatewayFee
+                                          ? `+₱${xenditFeePhp.toLocaleString('en-US')}`
+                                          : `₱${xenditFeePhp.toLocaleString('en-US')} (included)`)
                                       : '1.5% (min ₱15)')
                                   : '₱0.00 (Direct)'}
                               </span>
