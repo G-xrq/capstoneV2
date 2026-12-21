@@ -216,13 +216,39 @@ export function CampaignTitleMarquee({ title, className = '' }) {
   );
 }
 
+const ADDRESS_LOWER_PARTICLES = new Set(['de', 'del', 'dela', 'ng', 'sa', 'y', 'of', 'and', 'the', 'at', 'in', 'on', 'to', 'by']);
+const ADDRESS_UPPER_ACRONYMS = new Set(['ncr', 'car', 'barmm', 'mimaropa', 'calabarzon', 'soccsksargen']);
+
+export const formatAddressTitleCase = (raw) => {
+  if (!raw) return '';
+  const trimmed = String(raw).trim();
+  if (!trimmed) return '';
+  return trimmed
+    .split(',')
+    .map((seg) => {
+      let wordIdx = 0;
+      return seg.trim().replace(/[A-Za-zÀ-ÿ0-9'-]+/g, (token) => {
+        const idx = wordIdx++;
+        if (/[A-ZÀ-Ý]/.test(token)) return token;
+        const lower = token.toLowerCase();
+        if (ADDRESS_UPPER_ACRONYMS.has(lower)) return lower.toUpperCase();
+        if (idx > 0 && ADDRESS_LOWER_PARTICLES.has(lower)) return lower;
+        return token.charAt(0).toUpperCase() + token.slice(1);
+      });
+    })
+    .filter(Boolean)
+    .join(', ');
+};
+
 export const formatCleanLocation = (rawLoc) => {
   if (!rawLoc || !String(rawLoc).trim()) return 'Philippines';
   // Strip trailing or inline landmark metadata (full landmark stays visible in tooltip & Details modal)
-  const str = String(rawLoc)
-    .replace(/\s*,?\s*\(\s*landmark\s*:[^)]*\)/gi, '')
-    .replace(/\s*,?\s*landmark\s*:[^,]*/gi, '')
-    .trim();
+  const str = formatAddressTitleCase(
+    String(rawLoc)
+      .replace(/\s*,?\s*\(\s*landmark\s*:[^)]*\)/gi, '')
+      .replace(/\s*,?\s*landmark\s*:[^,]*/gi, '')
+      .trim()
+  );
   if (!str) return 'Philippines';
   if (str.includes(',')) {
     const parts = str.split(',').map(s => s.trim()).filter(Boolean);
@@ -477,9 +503,11 @@ export const getCampaignAuditDetails = (arg1, arg2, arg3) => {
     ];
   }
 
+  const formattedRegion = formatAddressTitleCase(region);
+
   if (camp.isPreview) {
     return {
-      region: (region && region.trim()) || '',
+      region: formattedRegion || '',
       gps: (gps && gps.trim()) || '',
       beneficiaries: (beneficiaries && beneficiaries.trim()) || '',
       allocations: customAllocations || [],
@@ -492,7 +520,7 @@ export const getCampaignAuditDetails = (arg1, arg2, arg3) => {
   }
 
   return {
-    region: (region && region.trim()) || fallbackRegion,
+    region: formattedRegion || fallbackRegion,
     gps: (gps && gps.trim()) || fallbackGps,
     beneficiaries: (beneficiaries && beneficiaries.trim()) || fallbackBeneficiaries,
     allocations: customAllocations || fallbackAllocations,
