@@ -391,6 +391,7 @@ export default function SettingsPanel({
       if (currentUser?.id || currentUser?.email) {
         localStorage.setItem(`bbdrts_anon_default_${currentUser.id || currentUser.email}`, String(nextVal));
       }
+      window.dispatchEvent(new CustomEvent('bbdrts_anon_changed', { detail: { isAnonymous: nextVal } }));
     }
 
     if (currentUser) {
@@ -2112,7 +2113,7 @@ export default function SettingsPanel({
                       >
                         <div className="vs-toggle-info">
                           <span className="vs-toggle-label">Anonymous Donor Mode</span>
-                          <span className="vs-toggle-desc">Mask your name on public donor feeds.</span>
+                          <span className="vs-toggle-desc">Hide your name across your public profile, leaderboard, and all donations.</span>
                         </div>
                         <span className={`vs-switch ${anonDefault ? 'is-on' : ''}`}>
                           <span className="vs-switch-thumb" />

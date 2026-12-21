@@ -2875,16 +2875,60 @@
   border-color: #2e2e34;
 }
 
+.vc-anon-row.is-account-locked {
+  cursor: default;
+  border-color: rgba(16, 185, 129, 0.24);
+  background: rgba(16, 185, 129, 0.04);
+}
+
+.vc-anon-row.is-account-locked:hover {
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
 [data-theme="light"] .vc-anon-row {
   background: #fafafa;
   border-color: #e4e4e7;
 }
 
+[data-theme="light"] .vc-anon-row.is-account-locked {
+  background: #f0fdf4;
+  border-color: rgba(5, 150, 105, 0.25);
+}
+
 .vc-anon-copy {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
+}
+
+.vc-anon-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vc-anon-pill {
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  line-height: 1.4;
+}
+
+[data-theme="light"] .vc-anon-pill {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(5, 150, 105, 0.25);
+}
+
+.vc-switch.is-locked {
+  opacity: 0.72;
+  cursor: default;
 }
 
 .vc-anon-title {

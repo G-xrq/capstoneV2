@@ -1197,12 +1197,57 @@ export default function CampaignCard(props) {
     setDatePickerOpen(false);
   };
 
+  // Read account-wide Anonymous Donor Mode preference from Settings / Auth session
+  const readAccountAnonPref = () => {
+    try {
+      const rawUser = localStorage.getItem('bbdrts_user');
+      if (!rawUser) return false;
+      const u = JSON.parse(rawUser);
+      if (!u) return false;
+      if (u.is_anonymous === true || u.is_anonymous === 1) return true;
+      if (u.is_anonymous === false || u.is_anonymous === 0) return false;
+      const prefs = typeof u.preferences === 'string' ? JSON.parse(u.preferences) : u.preferences;
+      if (prefs?.is_anonymous === true || prefs?.anonymous === true) return true;
+      if (prefs?.is_anonymous === false || prefs?.anonymous === false) return false;
+      const userKey = `bbdrts_anon_default_${u.id || u.email}`;
+      if (localStorage.getItem(userKey) === 'true') return true;
+      return localStorage.getItem('bbdrts_anon_default') === 'true';
+    } catch (_) {
+      return false;
+    }
+  };
+
   // Modal States
   const [modalOpen, setModalOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [donateStep, setDonateStep] = useState(1);
   const [customMsg, setCustomMsg] = useState('');
+  const [accountAnonMode, setAccountAnonMode] = useState(readAccountAnonPref);
   const [isAnonymous, setIsAnonymous] = useState(false);
+  const effectiveAnonymous = accountAnonMode || isAnonymous;
+
+  // Keep checkout anonymous state synced live with Settings -> Anonymous Donor Mode
+  useEffect(() => {
+    const syncAnon = (e) => {
+      if (e?.detail && typeof e.detail.isAnonymous === 'boolean') {
+        setAccountAnonMode(e.detail.isAnonymous);
+      } else {
+        setAccountAnonMode(readAccountAnonPref());
+      }
+    };
+    window.addEventListener('bbdrts_anon_changed', syncAnon);
+    window.addEventListener('storage', syncAnon);
+    return () => {
+      window.removeEventListener('bbdrts_anon_changed', syncAnon);
+      window.removeEventListener('storage', syncAnon);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (modalOpen) {
+      setAccountAnonMode(readAccountAnonPref());
+    }
+  }, [modalOpen]);
   const [receiptBase64, setReceiptBase64] = useState('');
   const [previewReceiptModal, setPreviewReceiptModal] = useState(false);
   const [aiScanLoading, setAiScanLoading] = useState(false);
@@ -1425,7 +1470,7 @@ export default function CampaignCard(props) {
           campaign_id: Number(camp.id),
           amount_php: parsedPhp,
           payment_method: method,
-          is_anonymous: isAnonymous
+          is_anonymous: effectiveAnonymous
         })
       });
       if (res.ok) {
@@ -1475,7 +1520,7 @@ export default function CampaignCard(props) {
           campaign_id: Number(camp.id),
           amount_php: parsedPhp,
           payment_method: method,
-          is_anonymous: isAnonymous,
+          is_anonymous: effectiveAnonymous,
           cover_gateway_fee: coverGatewayFee
         })
       });
@@ -2737,7 +2782,7 @@ export default function CampaignCard(props) {
             campaign_id: Number(camp.id),
             tx_hash: tx.hash,
             amount: ethAmount,
-            is_anonymous: isAnonymous,
+            is_anonymous: effectiveAnonymous,
             wallet_address: walletAddress || ''
           })
         });
@@ -3438,7 +3483,7 @@ export default function CampaignCard(props) {
           amount: finalAmount,
           method: gatewayMethod || 'GCash',
           wallet_address: walletAddress || '',
-          is_anonymous: isAnonymous,
+          is_anonymous: effectiveAnonymous,
           ref_no: finalRef,
           receipt_base64: receiptBase64
         })
@@ -3505,7 +3550,7 @@ export default function CampaignCard(props) {
             amount: amount,
             method: 'Credit Card',
             wallet_address: walletAddress || '',
-            is_anonymous: isAnonymous
+            is_anonymous: effectiveAnonymous
           })
         });
         if (!res.ok) throw new Error('Card payment authorization failed');
@@ -3522,7 +3567,7 @@ export default function CampaignCard(props) {
             amount: ethAmount,
             payment_method: paymentMethod,
             receipt_base64: receiptBase64,
-            is_anonymous: isAnonymous,
+            is_anonymous: effectiveAnonymous,
             intent_id: activeIntent?.intentId || undefined,
             tracking_code: activeIntent?.trackingCode || undefined
           })
@@ -5813,17 +5858,32 @@ export default function CampaignCard(props) {
                           )}
                         </div>
 
-                        {/* Inline Donor Visibility Toggle (Always Visible Above Fold) */}
-                        <label className="vc-anon-row">
+                        {/* Inline Donor Visibility Toggle (Synced with Account-Wide Settings) */}
+                        <label
+                          className={`vc-anon-row${accountAnonMode ? ' is-account-locked' : ''}`}
+                          title={accountAnonMode ? 'Account-wide Anonymous Donor Mode is enabled in Settings' : undefined}
+                        >
                           <span className="vc-anon-copy">
-                            <span className="vc-anon-title">Donate anonymously</span>
-                            <span className="vc-anon-sub">Hide your name on the public campaign ledger</span>
+                            <span className="vc-anon-title-row">
+                              <span className="vc-anon-title">Donate anonymously</span>
+                              {accountAnonMode && (
+                                <span className="vc-anon-pill">Account-wide</span>
+                              )}
+                            </span>
+                            <span className="vc-anon-sub">
+                              {accountAnonMode
+                                ? 'Managed in Settings — all your donations are private'
+                                : 'Hide your name for this donation only'}
+                            </span>
                           </span>
-                          <span className={`vc-switch${isAnonymous ? ' is-on' : ''}`}>
+                          <span className={`vc-switch${effectiveAnonymous ? ' is-on' : ''}${accountAnonMode ? ' is-locked' : ''}`}>
                             <input
                               type="checkbox"
-                              checked={isAnonymous}
-                              onChange={(e) => setIsAnonymous(e.target.checked)}
+                              checked={effectiveAnonymous}
+                              disabled={accountAnonMode}
+                              onChange={(e) => {
+                                if (!accountAnonMode) setIsAnonymous(e.target.checked);
+                              }}
                             />
                             <span className="vc-switch-thumb" />
                           </span>
@@ -5928,7 +5988,11 @@ export default function CampaignCard(props) {
                             </div>
                             <div className="vc-summary-row">
                               <span className="vc-summary-k">Visibility</span>
-                              <span className="vc-summary-v">{isAnonymous ? 'Anonymous' : 'Public Ledger'}</span>
+                              <span className="vc-summary-v">
+                                {accountAnonMode
+                                  ? 'Anonymous · Account-wide'
+                                  : (isAnonymous ? 'Anonymous' : 'Public Ledger')}
+                              </span>
                             </div>
                             <div className="vc-summary-row">
                               <span className="vc-summary-k">Gateway fee</span>
@@ -6117,38 +6181,43 @@ export default function CampaignCard(props) {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
                     {/* Anonymous Toggle */}
                     <div
-                      onClick={() => setIsAnonymous(!isAnonymous)}
+                      onClick={() => { if (!accountAnonMode) setIsAnonymous(!isAnonymous); }}
                       style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                        padding: '10px 14px', background: isAnonymous ? 'rgba(34, 197, 94, 0.08)' : 'var(--bg-card, rgba(255,255,255,0.02))',
-                        border: `1px solid ${isAnonymous ? 'rgba(34, 197, 94, 0.4)' : 'var(--border, rgba(255,255,255,0.08))'}`,
-                        borderRadius: '12px', cursor: 'pointer', transition: 'all 0.2s ease', userSelect: 'none'
+                        padding: '10px 14px', background: effectiveAnonymous ? 'rgba(34, 197, 94, 0.08)' : 'var(--bg-card, rgba(255,255,255,0.02))',
+                        border: `1px solid ${effectiveAnonymous ? 'rgba(34, 197, 94, 0.4)' : 'var(--border, rgba(255,255,255,0.08))'}`,
+                        borderRadius: '12px', cursor: accountAnonMode ? 'default' : 'pointer', transition: 'all 0.2s ease', userSelect: 'none'
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <div style={{
                           width: '34px', height: '34px', borderRadius: '50%',
-                          background: isAnonymous ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255,255,255,0.05)',
+                          background: effectiveAnonymous ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255,255,255,0.05)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          color: isAnonymous ? '#22c55e' : 'var(--text-muted, #94a3b8)',
+                          color: effectiveAnonymous ? '#22c55e' : 'var(--text-muted, #94a3b8)',
                           transition: 'all 0.2s ease'
                         }}>
                           <span className="material-symbols-outlined" style={{ fontSize: '1.2rem' }}>visibility_off</span>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
-                          <span style={{ fontSize: '0.88rem', fontWeight: '700', color: isAnonymous ? '#22c55e' : 'var(--text-primary, #fff)' }}>Donate Anonymously</span>
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #94a3b8)' }}>{isAnonymous ? 'Name hidden from public list' : 'Hide name on public donor list'}</span>
+                          <span style={{ fontSize: '0.88rem', fontWeight: '700', color: effectiveAnonymous ? '#22c55e' : 'var(--text-primary, #fff)' }}>
+                            Donate Anonymously{accountAnonMode ? ' (Account-wide)' : ''}
+                          </span>
+                          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted, #94a3b8)' }}>
+                            {accountAnonMode ? 'Managed in Settings — all your donations are private' : (isAnonymous ? 'Name hidden for this donation' : 'Hide your name for this donation only')}
+                          </span>
                         </div>
                       </div>
 
                       <div style={{
                         width: '38px', height: '20px', borderRadius: '20px',
-                        background: isAnonymous ? '#22c55e' : 'rgba(255,255,255,0.15)',
+                        background: effectiveAnonymous ? '#22c55e' : 'rgba(255,255,255,0.15)',
+                        opacity: accountAnonMode ? 0.72 : 1,
                         position: 'relative', transition: '0.2s', flexShrink: 0
                       }}>
                         <div style={{
                           width: '16px', height: '16px', background: '#fff', borderRadius: '50%',
-                          position: 'absolute', top: '2px', left: isAnonymous ? '20px' : '2px',
+                          position: 'absolute', top: '2px', left: effectiveAnonymous ? '20px' : '2px',
                           transition: '0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
                         }} />
                       </div>
@@ -6838,41 +6907,42 @@ export default function CampaignCard(props) {
 
                         {/* Anonymous Toggle for Card Donation */}
                         <div
-                          onClick={() => setIsAnonymous(!isAnonymous)}
+                          onClick={() => { if (!accountAnonMode) setIsAnonymous(!isAnonymous); }}
                           style={{
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                            padding: '10px 14px', background: isAnonymous ? 'rgba(34, 197, 94, 0.08)' : 'var(--bg-card, rgba(255,255,255,0.02))',
-                            border: `1px solid ${isAnonymous ? 'rgba(34, 197, 94, 0.4)' : 'var(--border, rgba(255,255,255,0.08))'}`,
-                            borderRadius: '12px', cursor: 'pointer', transition: 'all 0.2s ease', userSelect: 'none', marginTop: '6px'
+                            padding: '10px 14px', background: effectiveAnonymous ? 'rgba(34, 197, 94, 0.08)' : 'var(--bg-card, rgba(255,255,255,0.02))',
+                            border: `1px solid ${effectiveAnonymous ? 'rgba(34, 197, 94, 0.4)' : 'var(--border, rgba(255,255,255,0.08))'}`,
+                            borderRadius: '12px', cursor: accountAnonMode ? 'default' : 'pointer', transition: 'all 0.2s ease', userSelect: 'none', marginTop: '6px'
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <div style={{
                               width: '32px', height: '32px', borderRadius: '50%',
-                              background: isAnonymous ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255,255,255,0.05)',
+                              background: effectiveAnonymous ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255,255,255,0.05)',
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              color: isAnonymous ? '#22c55e' : 'var(--text-muted, #94a3b8)',
+                              color: effectiveAnonymous ? '#22c55e' : 'var(--text-muted, #94a3b8)',
                               transition: 'all 0.2s ease'
                             }}>
                               <span className="material-symbols-outlined" style={{ fontSize: '1.15rem' }}>visibility_off</span>
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column' }}>
-                              <span style={{ fontSize: '0.84rem', fontWeight: '700', color: isAnonymous ? '#22c55e' : 'var(--text-primary, #fff)' }}>
-                                {isAnonymous ? 'Anonymous Card Donation' : 'Donate Anonymously'}
+                              <span style={{ fontSize: '0.84rem', fontWeight: '700', color: effectiveAnonymous ? '#22c55e' : 'var(--text-primary, #fff)' }}>
+                                {accountAnonMode ? 'Anonymous Card Donation (Account-wide)' : (isAnonymous ? 'Anonymous Card Donation' : 'Donate Anonymously')}
                               </span>
                               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #94a3b8)' }}>
-                                {isAnonymous ? 'Name hidden from public list' : 'Hide name on public donor list'}
+                                {accountAnonMode ? 'Managed in Settings — all your donations are private' : (isAnonymous ? 'Name hidden for this donation' : 'Hide your name for this donation only')}
                               </span>
                             </div>
                           </div>
                           <div style={{
                             width: '38px', height: '20px', borderRadius: '20px',
-                            background: isAnonymous ? '#22c55e' : 'rgba(255,255,255,0.15)',
+                            background: effectiveAnonymous ? '#22c55e' : 'rgba(255,255,255,0.15)',
+                            opacity: accountAnonMode ? 0.72 : 1,
                             position: 'relative', transition: '0.2s', flexShrink: 0
                           }}>
                             <div style={{
                               width: '16px', height: '16px', background: '#fff', borderRadius: '50%',
-                              position: 'absolute', top: '2px', left: isAnonymous ? '20px' : '2px',
+                              position: 'absolute', top: '2px', left: effectiveAnonymous ? '20px' : '2px',
                               transition: '0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
                             }} />
                           </div>
@@ -7869,17 +7939,32 @@ export default function CampaignCard(props) {
                           </div>
                         </div>
 
-                        {/* Clean Inline Anonymous Switch */}
-                        <label className="vc-anon-row">
+                        {/* Clean Inline Anonymous Switch (Synced with Account-Wide Settings) */}
+                        <label
+                          className={`vc-anon-row${accountAnonMode ? ' is-account-locked' : ''}`}
+                          title={accountAnonMode ? 'Account-wide Anonymous Donor Mode is enabled in Settings' : undefined}
+                        >
                           <span className="vc-anon-copy">
-                            <span className="vc-anon-title">Donate anonymously</span>
-                            <span className="vc-anon-sub">Hide your name on the public campaign ledger</span>
+                            <span className="vc-anon-title-row">
+                              <span className="vc-anon-title">Donate anonymously</span>
+                              {accountAnonMode && (
+                                <span className="vc-anon-pill">Account-wide</span>
+                              )}
+                            </span>
+                            <span className="vc-anon-sub">
+                              {accountAnonMode
+                                ? 'Managed in Settings — all your donations are private'
+                                : 'Hide your name for this donation only'}
+                            </span>
                           </span>
-                          <span className={`vc-switch${isAnonymous ? ' is-on' : ''}`}>
+                          <span className={`vc-switch${effectiveAnonymous ? ' is-on' : ''}${accountAnonMode ? ' is-locked' : ''}`}>
                             <input
                               type="checkbox"
-                              checked={isAnonymous}
-                              onChange={(e) => setIsAnonymous(e.target.checked)}
+                              checked={effectiveAnonymous}
+                              disabled={accountAnonMode}
+                              onChange={(e) => {
+                                if (!accountAnonMode) setIsAnonymous(e.target.checked);
+                              }}
                             />
                             <span className="vc-switch-thumb" />
                           </span>

@@ -2102,6 +2102,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
           }
         } catch (_) { }
         window.dispatchEvent(new CustomEvent('bbdrts_profile_updated', { detail: data.user }));
+        window.dispatchEvent(new CustomEvent('bbdrts_anon_changed', { detail: { isAnonymous } }));
       }
       if (onProfileUpdated && data.user) {
         onProfileUpdated(data.user);
@@ -2914,7 +2915,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
                         <label className="bbdrts-toggle-row">
                           <div className="bbdrts-toggle-meta">
                             <strong>Anonymous Donor Mode</strong>
-                            <span>Mask your public name as "Anonymous" on campaign donor logs and public receipts.</span>
+                            <span>Hide your name across your public profile, leaderboard, and all donations.</span>
                           </div>
                           <input
                             type="checkbox"

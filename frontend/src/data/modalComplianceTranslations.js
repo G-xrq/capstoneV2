@@ -715,5 +715,10 @@ export const MODAL_COMPLIANCE_PHRASE_PAIRS = [
   ['Export Excel (.xlsx)', 'I-export ang Excel (.xlsx)', 'I-export ang Excel (.xlsx)'],
   ['Export CSV (.csv)', 'I-export ang CSV (.csv)', 'I-export ang CSV (.csv)'],
   ['Open Printable PDF', 'Buksan ang Napi-print na PDF', 'Ablihi ang Ma-print nga PDF'],
-  ['No matching records', 'Walang katugmang tala', 'Walay mitakdong rekord']
+  ['No matching records', 'Walang katugmang tala', 'Walay mitakdong rekord'],
+  ['Account-wide', 'Buong account', 'Tibuok account'],
+  ['Anonymous · Account-wide', 'Anonymous · Buong account', 'Anonymous · Tibuok account'],
+  ['Managed in Settings — all your donations are private', 'Pinamamahalaan sa Settings — pribado ang lahat ng iyong donasyon', 'Gidumala sa Settings — pribado ang tanan nimong donasyon'],
+  ['Hide your name for this donation only', 'Itago ang iyong pangalan para sa donasyong ito lamang', 'Itago ang imong ngalan alang niining donasyon lamang'],
+  ['Hide your name across your public profile, leaderboard, and all donations.', 'Itago ang iyong pangalan sa pampublikong profile, leaderboard, at lahat ng donasyon.', 'Itago ang imong ngalan sa publikong profile, leaderboard, ug tanang donasyon.']
 ];
