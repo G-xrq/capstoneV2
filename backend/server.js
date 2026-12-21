@@ -3672,6 +3672,8 @@ app.post('/api/auth/profile', authenticateToken, async (req, res) => {
     const idCol = getRoleIDColumn(role);
     const [beforeRows] = await db.query(`SELECT * FROM ${tableName} WHERE ${idCol} = ?`, [id]);
     const beforeUser = beforeRows[0] || {};
+    const pickStr = (val, prev) => (val !== undefined ? ((val || '').trim() || null) : (prev ?? null));
+    const pickRaw = (val, prev) => (val !== undefined ? val : (prev ?? null));
 
     if (role === 'donor') {
       const currentDonor = beforeUser;
@@ -3756,18 +3758,16 @@ app.post('/api/auth/profile', authenticateToken, async (req, res) => {
           updatedDisplayName,
           updatedDisplayName,
           nameChangedAt,
-          avatar_url !== undefined ? avatar_url : currentDonor.Avatar_Url,
-          (phone || '').trim() || null,
-          (location || '').trim() || null,
-          (bio || '').trim() || null,
-          prefsStr || null,
+          pickRaw(avatar_url, currentDonor.Avatar_Url),
+          pickStr(phone, currentDonor.Mobile_Number),
+          pickStr(location, currentDonor.Location),
+          pickStr(bio, currentDonor.Bio),
+          prefsStr ?? null,
           isAnonVal,
           id
         ]
       );
     } else if (role === 'organization') {
-      const pickStr = (val, prev) => (val !== undefined ? ((val || '').trim() || null) : (prev ?? null));
-      const pickRaw = (val, prev) => (val !== undefined ? val : (prev ?? null));
       const resolvedOrgName = name !== undefined ? ((name || '').trim() || beforeUser.Org_Name || null) : (beforeUser.Org_Name ?? null);
       const bannerUrl = pickRaw(req.body.banner_url, beforeUser.Banner_Url);
       const mergedOrgPrefs = req.body.preferences !== undefined
@@ -3900,11 +3900,11 @@ app.post('/api/auth/profile', authenticateToken, async (req, res) => {
           Avatar_Url = ? 
         WHERE Admin_ID = ?`,
         [
-          (name || '').trim() || null,
-          (phone || '').trim() || null,
-          (title || '').trim() || null,
-          (agency || '').trim() || null,
-          avatar_url || null,
+          pickStr(name, beforeUser.Name),
+          pickStr(phone, beforeUser.Mobile_Number),
+          pickStr(title, beforeUser.Title),
+          pickStr(agency, beforeUser.Agency),
+          pickRaw(avatar_url, beforeUser.Avatar_Url),
           id
         ]
       );
