@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import TermsPolicyModal from '../components/TermsPolicyModal';
 import OtpPinBoxes from '../components/OtpPinBoxes';
@@ -31,11 +31,11 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [orgName, setOrgName] = useState('');
-  const [mobileNumber, setMobileNumber] = useState('');
-  const [secRegistrationNo, setSecRegistrationNo] = useState('');
-  const [boardMembers, setBoardMembers] = useState('');
-  const [dswdAccreditationNo, setDswdAccreditationNo] = useState('');
-  const [secCertificateUrl, setSecCertificateUrl] = useState('');
+  const [mobileNumber] = useState('');
+  const [secRegistrationNo] = useState('');
+  const [boardMembers] = useState('');
+  const [dswdAccreditationNo] = useState('');
+  const [secCertificateUrl] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -63,38 +63,10 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
           };
         }
       }
-    } catch (_) {}
+    } catch { /* Cached values are optional. */ }
     return null;
   });
 
-  const handleSecCertUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/') && !file.type.includes('pdf')) {
-      setError('Please upload a valid image or PDF document.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      setSecCertificateUrl(uploadEvent.target.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleAutofillDemoSecNgo = () => {
-    setOrgName('Philippine Red Cross - Southern Leyte Chapter');
-    setSecRegistrationNo('SEC-CN2021-08492');
-    setDswdAccreditationNo('DSWD-SB-A-2024-0193');
-    setBoardMembers('Chairman: Richard Gordon | SecGen: Gwendolyn Pang | Trustee: Dr. Benjamin Go');
-    setEmail('redcross.leyte@gmail.com');
-    setPassword('Password123!');
-    setConfirmPassword('Password123!');
-
-    // Generate realistic SEC Non-Stock Certificate SVG
-    const secCertSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400"><rect width="600" height="400" fill="#fdfbf7" stroke="#b45309" stroke-width="6" rx="8"/><rect x="15" y="15" width="570" height="370" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="8 4"/><text x="300" y="60" font-family="Georgia, serif" font-size="16" font-weight="bold" fill="#78350f" text-anchor="middle">REPUBLIC OF THE PHILIPPINES</text><text x="300" y="85" font-family="Georgia, serif" font-size="20" font-weight="bold" fill="#b45309" text-anchor="middle">SECURITIES AND EXCHANGE COMMISSION</text><text x="300" y="110" font-family="sans-serif" font-size="12" fill="#92400e" text-anchor="middle">SEC Building, EDSA, Greenhills, Mandaluyong City</text><line x1="100" y1="125" x2="500" y2="125" stroke="#b45309" stroke-width="2"/><text x="300" y="160" font-family="Georgia, serif" font-size="22" font-style="italic" fill="#1e293b" text-anchor="middle">CERTIFICATE OF INCORPORATION</text><text x="300" y="195" font-family="sans-serif" font-size="14" fill="#334155" text-anchor="middle">This is to certify that</text><text x="300" y="230" font-family="Georgia, serif" font-size="20" font-weight="bold" fill="#0f172a" text-anchor="middle">PHILIPPINE RED CROSS - SOUTHERN LEYTE CHAPTER</text><text x="300" y="260" font-family="sans-serif" font-size="13" fill="#475569" text-anchor="middle">is registered as a Non-Stock, Non-Profit Humanitarian Corporation</text><text x="300" y="295" font-family="monospace" font-size="15" font-weight="bold" fill="#b45309" text-anchor="middle">COMPANY REG. NO. SEC-CN2021-08492</text><text x="300" y="355" font-family="sans-serif" font-size="11" fill="#64748b" text-anchor="middle">Issued under Republic Act 11232 • Duly Verified & Seal Affixed</text></svg>`;
-    const b64 = window.btoa(unescape(encodeURIComponent(secCertSvg)));
-    setSecCertificateUrl(`data:image/svg+xml;base64,${b64}`);
-  };
 
   // ── Forgot Password Real Email Link State (60-min Link, Not OTP) ──
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -102,7 +74,7 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotError, setForgotError] = useState('');
-  const [forgotDevResetUrl, setForgotDevResetUrl] = useState('');
+  const [, setForgotDevResetUrl] = useState('');
   const [forgotResendCooldown, setForgotResendCooldown] = useState(0);
   const [forgotResendLoading, setForgotResendLoading] = useState(false);
   const [forgotResendMsg, setForgotResendMsg] = useState('');
@@ -121,7 +93,7 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
   const [resetSuccess, setResetSuccess] = useState(false);
   const [resetChecking, setResetChecking] = useState(false);
   const [resetTokenValid, setResetTokenValid] = useState(false);
-  const [resetAlreadyUsed, setResetAlreadyUsed] = useState(false);
+  const [, setResetAlreadyUsed] = useState(false);
 
   // ── Security Alert Deep Link State (Unrecognized Device Login) ──
   const [secureModalOpen, setSecureModalOpen] = useState(false);
@@ -189,9 +161,9 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
       data = JSON.parse(text);
     } catch (err) {
       if (text && (text.includes('<!DOCTYPE') || text.includes('<html'))) {
-        throw new Error('Backend server is offline. Please ensure backend is running on port 3001.');
+        throw new Error('Backend server is offline. Please ensure backend is running on port 3001.', { cause: err });
       }
-      throw new Error('Invalid response received from server.');
+      throw new Error('Invalid response received from server.', { cause: err });
     }
     if (!response.ok) {
       throw new Error(data?.error || 'Request failed.');
@@ -230,7 +202,7 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
             totalPhp: nextPhp,
             totalPhpEstimated: nextPhp.toLocaleString()
           }));
-        } catch (_) {}
+        } catch { /* Cached values are optional. */ }
       })
       .catch(err => console.warn('Public stats refresh skipped:', err));
   }, []);
@@ -402,45 +374,6 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
   }, [otpLoginResendCooldown]);
 
   // Global keyboard listener so hitting 'Enter' anywhere in auth view proceeds immediately
-  useEffect(() => {
-    const handleGlobalKeyDown = (e) => {
-      if (e.key !== 'Enter') return;
-      if (loading || regVerifyLoading || otpLoginLoading || forgotLoading) return;
-
-      if (regVerifyOpen) {
-        e.preventDefault();
-        handleVerifyRegistrationOtp(e);
-      } else if (otpLoginOpen) {
-        e.preventDefault();
-        if (otpLoginStep === 1) handleOtpLoginRequest(e);
-        else if (otpLoginStep === 2) handleOtpLoginVerify(e);
-      } else if (forgotOpen) {
-        if (forgotStep === 1) {
-          e.preventDefault();
-          handleForgotRequestLink(e);
-        }
-      } else if (resetModalOpen) {
-        e.preventDefault();
-        handleResetPasswordSubmit(e);
-      } else if (secureModalOpen) {
-        e.preventDefault();
-        handleSecureAccountSubmit(e);
-      } else if (!isRegistering) {
-        if (email && password) {
-          e.preventDefault();
-          handleSubmit(e);
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleGlobalKeyDown);
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [
-    regVerifyOpen, otpLoginOpen, otpLoginStep, forgotOpen, forgotStep,
-    resetModalOpen, secureModalOpen,
-    isRegistering, email, password, loading, regVerifyLoading, otpLoginLoading, forgotLoading,
-    regVerifyEmailOtp, regVerifySmsOtp, regVerifyOtp, otpLoginCode, forgotEmail, resetNewPassword, resetConfirmPassword
-  ]);
 
   const formatTimer = (sec) => {
     const m = Math.floor(sec / 60);
@@ -511,69 +444,6 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
   const metRequirementsCount = useMemo(() => {
     return passwordRequirements.filter(r => r.met).length;
   }, [passwordRequirements]);
-
-  // Live real-time missing requirements generator
-  const livePwdFeedback = useMemo(() => {
-    if (!password) {
-      return {
-        text: 'Must be 8+ characters with uppercase, lowercase, numbers & symbols.',
-        isComplete: false,
-        color: '#94a3b8'
-      };
-    }
-
-    const missing = [];
-    if (password.length < 8) missing.push('8+ characters');
-    if (!/[A-Z]/.test(password)) missing.push('uppercase (A-Z)');
-    if (!/[a-z]/.test(password)) missing.push('lowercase (a-z)');
-    if (!/\d/.test(password)) missing.push('number (0-9)');
-    if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) missing.push('symbol (@$!%*?)');
-
-    if (missing.length === 0) {
-      return {
-        text: 'Great password! All requirements satisfied.',
-        isComplete: true,
-        color: '#22c55e'
-      };
-    }
-
-    return {
-      text: `Still needed: ${missing.join(', ')}.`,
-      isComplete: false,
-      color: missing.length <= 2 ? '#f59e0b' : '#ef4444'
-    };
-  }, [password]);
-
-  const liveResetPwdFeedback = useMemo(() => {
-    if (!resetNewPassword) {
-      return {
-        text: 'Must be 8+ characters with uppercase, lowercase, numbers & symbols.',
-        isComplete: false,
-        color: '#94a3b8'
-      };
-    }
-
-    const missing = [];
-    if (resetNewPassword.length < 8) missing.push('8+ characters');
-    if (!/[A-Z]/.test(resetNewPassword)) missing.push('uppercase (A-Z)');
-    if (!/[a-z]/.test(resetNewPassword)) missing.push('lowercase (a-z)');
-    if (!/\d/.test(resetNewPassword)) missing.push('number (0-9)');
-    if (!/[!@#$%^&*(),.?":{}|<>]/.test(resetNewPassword)) missing.push('symbol (@$!%*?)');
-
-    if (missing.length === 0) {
-      return {
-        text: 'Great password! All requirements satisfied.',
-        isComplete: true,
-        color: '#22c55e'
-      };
-    }
-
-    return {
-      text: `Still needed: ${missing.join(', ')}.`,
-      isComplete: false,
-      color: missing.length <= 2 ? '#f59e0b' : '#ef4444'
-    };
-  }, [resetNewPassword]);
 
   // Fast, responsive settling helper (0-100ms max to prevent UI flicker)
   const simulateDelay = (ms = 100) => new Promise(resolve => setTimeout(resolve, Math.min(ms, 100)));
@@ -677,7 +547,7 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
         if (clientTrustToken) {
           try {
             trustKeys.forEach(k => localStorage.removeItem(k));
-          } catch (_) {}
+          } catch { /* Cached values are optional. */ }
         }
         setTwoFactorTempToken(data.tempToken);
         setTwoFactorEmail(data.email || email);
@@ -1124,6 +994,41 @@ export default function AuthView({ onLoginSuccess, onBack, theme, onToggleTheme,
     setIsRegistering(registering);
     setError('');
   };
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e) => {
+      if (e.key !== 'Enter') return;
+      if (loading || regVerifyLoading || otpLoginLoading || forgotLoading) return;
+
+      if (regVerifyOpen) {
+        e.preventDefault();
+        handleVerifyRegistrationOtp(e);
+      } else if (otpLoginOpen) {
+        e.preventDefault();
+        if (otpLoginStep === 1) handleOtpLoginRequest(e);
+        else if (otpLoginStep === 2) handleOtpLoginVerify(e);
+      } else if (forgotOpen) {
+        if (forgotStep === 1) {
+          e.preventDefault();
+          handleForgotRequestLink(e);
+        }
+      } else if (resetModalOpen) {
+        e.preventDefault();
+        handleResetPasswordSubmit(e);
+      } else if (secureModalOpen) {
+        e.preventDefault();
+        handleSecureAccountSubmit(e);
+      } else if (!isRegistering) {
+        if (email && password) {
+          e.preventDefault();
+          handleSubmit(e);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  });
 
   return (
     <div className="login-split-container">

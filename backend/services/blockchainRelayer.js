@@ -18,7 +18,7 @@ const SEPOLIA_RPCS = [
   'https://gateway.tenderly.co/public/sepolia'
 ];
 
-const CONTRACT_ADDRESS = process.env.SMART_CONTRACT_ADDRESS || '0xB8Effb4f0394946a01da9C5342fC2e70c1E99ddA';
+const CONTRACT_ADDRESS = process.env.SMART_CONTRACT_ADDRESS || '0xb8effb4f0394946a01da9c5342fc2e70c1e99dda';
 
 const CONTRACT_ABI = [
   "function donateToCampaign(uint256 _campaignId, string memory _txHash) external payable",
@@ -115,8 +115,41 @@ async function getRelayerStatus() {
  * @param {number|string} [params.donorId]
  * @returns {Promise<{ txHash: string, onChain: boolean, explorerUrl: string, method: string }>}
  */
+function matchesCampaign(campaign, organizationWallet, campaignTitle) {
+  return Boolean(campaign?.isActive && ethers.isAddress(organizationWallet) &&
+    campaign.orgAddress.toLowerCase() === organizationWallet.toLowerCase() &&
+    campaignTitle && campaign.title.trim() === campaignTitle.trim());
+}
+
+function receiptStatus(receipt) {
+  const confirmed = receipt?.status === 1;
+  return {
+    relayState: confirmed ? 'confirmed' : receipt?.status === 0 ? 'failed' : 'submitted',
+    onChain: confirmed,
+    blockNumber: receipt?.blockNumber ?? null
+  };
+}
+
+async function waitForReceipt(tx) {
+  try {
+    return receiptStatus(await tx.wait(1, 15000));
+  } catch (err) {
+    return receiptStatus(err.receipt?.hash === tx.hash ? err.receipt : null);
+  }
+}
+
+async function checkReceipt(hash) {
+  try {
+    return receiptStatus(await getProvider().getTransactionReceipt(hash));
+  } catch {
+    return receiptStatus(null);
+  }
+}
+
 async function relayDonation({
   campaignId,
+  campaignTitle,
+  organizationWallet,
   amountPhp,
   declaredPhp,
   variancePhp,
@@ -129,7 +162,8 @@ async function relayDonation({
 }) {
   const cleanMethod = (paymentMethod || 'FIAT').toUpperCase().replace(/[^A-Z]/g, '');
   const cleanRef = (referenceNumber || '').toString().trim() || Date.now().toString();
-  const cid = Number(campaignId) || 1;
+  const cid = Number(campaignId);
+  if (!Number.isSafeInteger(cid) || cid < 1) throw new Error('Invalid campaign ID');
 
   // Anti-fraud on-chain notarization: if NGO altered the amount, permanently burn the discrepancy into Ethereum Sepolia!
   let note = `BBDRTS-RELAY:${cleanMethod}:REF:${cleanRef}`;
@@ -150,82 +184,36 @@ async function relayDonation({
 
       // If relayer wallet is funded with Sepolia ETH gas: execute live on-chain contract call!
       if (balanceWei > ethers.parseEther("0.0005")) {
-        // ── 1. Resolve Target On-Chain Campaign Safely ──
-        let targetOnChainCid = cid;
-        let canBroadcast = false;
-
-        try {
-          const onChainCount = Number(await contract.campaignCount());
-          
-          if (cid >= 1 && cid <= onChainCount) {
-            const camp = await contract.campaigns(cid);
-            if (camp.isActive) {
-              targetOnChainCid = cid;
-              canBroadcast = true;
-            }
-          }
-
-          // If the campaign exists in DB but hasn't been created on Sepolia yet:
-          // Safely route the on-chain notarization to the latest active on-chain relief drive
-          // while embedding the exact database campaign ID and reference in the event note!
-          if (!canBroadcast && onChainCount > 0) {
-            for (let i = onChainCount; i >= 1; i--) {
-              const c = await contract.campaigns(i);
-              if (c.isActive) {
-                targetOnChainCid = i;
-                canBroadcast = true;
-                break;
-              }
-            }
-          }
-        } catch (inspectErr) {
-          console.warn(`⚠️ [Relayer] On-chain campaign inspection error: ${inspectErr.message}`);
-        }
-
-        if (canBroadcast) {
-          console.log(`📡 [Relayer] Broadcasting on-chain donation to Sepolia for Campaign #${targetOnChainCid} (DB Campaign #${cid})...`);
-          
+        // Never send value to a different campaign when IDs diverge.
+        const count = Number(await contract.campaignCount());
+        if (cid <= count && matchesCampaign(await contract.campaigns(cid), organizationWallet, campaignTitle)) {
+          // Nominal Sepolia value for the payable contract. The PHP amount is in the note.
           const weiVal = ethers.parseEther("0.0001");
           const noteWithDb = `${note}:DBCID:${cid}`;
 
           // ── 2. Pre-Flight Simulation with estimateGas (Guarantees No On-Chain Reverts) ──
-          const gasEstimate = await contract.donateToCampaign.estimateGas(targetOnChainCid, noteWithDb, {
+          const gasEstimate = await contract.donateToCampaign.estimateGas(cid, noteWithDb, {
             value: weiVal
           });
           const safeGasLimit = Math.ceil(Number(gasEstimate) * 1.3);
 
           // ── 3. Broadcast Live Transaction ──
-          const tx = await contract.donateToCampaign(targetOnChainCid, noteWithDb, {
+          const tx = await contract.donateToCampaign(cid, noteWithDb, {
             value: weiVal,
             gasLimit: safeGasLimit
           });
 
           console.log(`✅ [Relayer] Live Sepolia Tx Submitted: ${tx.hash}. Awaiting confirmation...`);
           
-          // ── 4. Verify Mined Receipt Status (Status 1 = Success) ──
-          let blockNumber = null;
-          try {
-            const receiptPromise = tx.wait(1);
-            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Block wait timeout (mining asynchronously)')), 15000));
-            const receipt = await Promise.race([receiptPromise, timeoutPromise]);
-            if (receipt && receipt.status === 1) {
-              blockNumber = receipt.blockNumber;
-              console.log(`🎉 [Relayer] Sepolia Tx Confirmed in Block #${blockNumber} (Status: 1 SUCCESS)!`);
-            }
-          } catch (waitErr) {
-            console.log(`⏳ [Relayer] Live Sepolia Tx ${tx.hash} submitted to network (${waitErr.message}).`);
-          }
-
           return {
             txHash: tx.hash,
-            onChain: true,
+            ...await waitForReceipt(tx),
             explorerUrl: `https://sepolia.etherscan.io/tx/${tx.hash}`,
             method: cleanMethod,
-            relayerAddress: wallet.address,
-            blockNumber
+            relayerAddress: wallet.address
           };
         } else {
-          console.warn(`⚠️ [Relayer] No active on-chain campaign found for CID #${cid}. Applying Keccak-256 cryptographic seal.`);
+          console.warn(`⚠️ [Relayer] No matching active on-chain campaign found for CID #${cid}. Applying Keccak-256 cryptographic seal.`);
         }
       } else {
         console.warn(`⚠️ [Relayer] Relayer wallet ${wallet.address} has insufficient gas (${ethers.formatEther(balanceWei)} ETH). Applying Keccak-256 cryptographic seal.`);
@@ -253,10 +241,11 @@ async function relayDonation({
   console.log(`🔐 [Relayer] Generated Cryptographic Keccak-256 Seal: ${deterministicHash}`);
 
   return {
-    txHash: deterministicHash,
+    txHash: 'LOCAL-' + deterministicHash.slice(2),
+    relayState: 'local',
     onChain: false,
     cryptographicProof: true,
-    explorerUrl: `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`,
+    explorerUrl: null,
     method: cleanMethod
   };
 }
@@ -274,7 +263,8 @@ async function relayDisbursement({
   proofDigest = '',
   impactSummary = ''
 }) {
-  const cid = Number(campaignId) || 1;
+  const cid = Number(campaignId);
+  if (!Number.isSafeInteger(cid) || cid < 1) throw new Error('Invalid campaign ID');
   const oid = Number(orgId) || 0;
   const phpRounded = Math.round(Number(amountPhp) || 0);
   const benCount = parseInt(beneficiariesReached, 10) || 0;
@@ -308,24 +298,9 @@ async function relayDisbursement({
 
         console.log(`✅ [Relayer] Live Sepolia Disbursement Tx Submitted: ${tx.hash}`);
 
-        let blockNumber = null;
-        try {
-          const receipt = await Promise.race([
-            tx.wait(1),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('Block wait timeout (mining asynchronously)')), 12000))
-          ]);
-          if (receipt && receipt.status === 1) {
-            blockNumber = receipt.blockNumber;
-            console.log(`🎉 [Relayer] Disbursement Tx Confirmed in Block #${blockNumber}!`);
-          }
-        } catch (waitErr) {
-          console.log(`⏳ [Relayer] Disbursement Tx ${tx.hash} broadcast (${waitErr.message}).`);
-        }
-
         return {
           txHash: tx.hash,
-          onChain: true,
-          blockNumber,
+          ...await waitForReceipt(tx),
           explorerUrl: `https://sepolia.etherscan.io/tx/${tx.hash}`,
           relayerAddress: wallet.address,
           canonicalNote
@@ -347,17 +322,21 @@ async function relayDisbursement({
   const deterministicHash = ethers.keccak256(ethers.toUtf8Bytes(entropy));
 
   return {
-    txHash: deterministicHash,
+    txHash: 'LOCAL-' + deterministicHash.slice(2),
+    relayState: 'local',
     onChain: false,
     cryptographicProof: true,
     blockNumber: null,
-    explorerUrl: `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`,
+    explorerUrl: null,
     canonicalNote
   };
 }
 
 module.exports = {
   getRelayerStatus,
+  checkReceipt,
+  matchesCampaign,
+  receiptStatus,
   relayDonation,
   relayDisbursement,
   CONTRACT_ADDRESS

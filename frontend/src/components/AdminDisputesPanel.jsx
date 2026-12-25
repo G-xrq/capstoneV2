@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { explorerLink } from '../utils/relayStatus';
+import  { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import '../styles/AdminDonorsPanel.css';
 import '../styles/FileDisputeModal.css';
@@ -71,7 +72,7 @@ export default function AdminDisputesPanel({
         const data = await res.json();
         setEvidenceData(data);
       }
-    } catch (_) {
+    } catch {
       // Fallback to inline metadata
     } finally {
       setEvidenceLoading(false);
@@ -477,7 +478,7 @@ export default function AdminDisputesPanel({
                       <div className="fdm-meta-row">
                         <span className="fdm-meta-k">Sepolia TX Proof</span>
                         <a
-                          href={`https://sepolia.etherscan.io/tx/${selectedDispute.txHash}`}
+                          href={explorerLink(selectedDispute.txHash)}
                           target="_blank"
                           rel="noreferrer"
                           className="fdm-meta-v mono"

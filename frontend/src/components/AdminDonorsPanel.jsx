@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import  { useState, useMemo, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import '../styles/AdminDonorsPanel.css';
 
@@ -207,7 +207,7 @@ export default function AdminDonorsPanel({
       setCopiedKey(key);
       if (onToast) onToast('Copied to clipboard');
       setTimeout(() => setCopiedKey(''), 2000);
-    } catch (_) {
+    } catch {
       if (onToast) onToast('Unable to access clipboard');
     }
   };

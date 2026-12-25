@@ -448,7 +448,7 @@ export default function DonationAnalyticsChart({ donations = [] }) {
   }));
 
   const currentRef = useRef(animState);
-  currentRef.current = animState;
+  useEffect(() => { currentRef.current = animState; }, [animState]);
   const rafRef = useRef(null);
 
   useEffect(() => {

@@ -14,7 +14,7 @@ import { realtimeSync } from '../utils/realtimeSync';
  */
 export function useRealtimeSync(scopes, onSync, { enabled = true, debounceMs = 280 } = {}) {
   const callbackRef = useRef(onSync);
-  callbackRef.current = onSync;
+  useEffect(() => { callbackRef.current = onSync; }, [onSync]);
 
   const scopesKey = Array.isArray(scopes) ? scopes.slice().sort().join(',') : String(scopes || 'all');
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import  { useState, useRef, useEffect, useMemo } from 'react';
 import BbdrtsLogo from './BbdrtsLogo';
 import './ReliefAiChat.css';
 
@@ -8,32 +8,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || (
     : 'https://bbdrts-backend-api.onrender.com'
 );
 
-const QUICK_STARTER_PROMPTS = [
-  {
-    icon: 'emergency',
-    title: 'Urgent Calamity Appeals',
-    sub: 'Where is relief aid needed most right now?',
-    prompt: 'Which disaster relief drives currently have the highest funding deficit?'
-  },
-  {
-    icon: 'account_balance_wallet',
-    title: 'How to Donate',
-    sub: 'GCash, Maya, Bank & Card guide',
-    prompt: 'How can I donate via GCash, Maya, Bank Transfer, or Card on BBDRTS?'
-  },
-  {
-    icon: 'shield',
-    title: 'Blockchain Transparency',
-    sub: 'How smart contracts prevent diversion',
-    prompt: 'How does blockchain technology ensure 100% transparency in BBDRTS?'
-  },
-  {
-    icon: 'call',
-    title: 'Emergency Hotlines',
-    sub: 'Official numbers for NDRRMC & Red Cross',
-    prompt: 'What are the official disaster emergency hotlines in the Philippines (911 / 143)?'
-  }
-];
+
 
 const DEFAULT_FOLLOW_UP_SUGGESTIONS = [
   'How do I verify my donation receipt on-chain?',
@@ -47,7 +22,7 @@ const DEFAULT_FOLLOW_UP_SUGGESTIONS = [
  * Directly communicates with Google Gemini or Neural LLM when backend is unreachable.
  */
 async function callClientRealtimeAi({ query, conversationHistory = [], customApiKey = '', dashboardContext = null }) {
-  const activeKey = (customApiKey || import.meta.env.VITE_GEMINI_API_KEY || '').trim();
+  const activeKey = (customApiKey || '').trim();
 
   const truncatedWallet = dashboardContext?.walletAddress && dashboardContext.walletAddress.length > 10
     ? `${dashboardContext.walletAddress.substring(0, 6)}...${dashboardContext.walletAddress.substring(38)}`
@@ -376,7 +351,7 @@ export default function ReliefAiChat({
   }, [currentUser, walletAddress, userRole, campaigns, activeView, activeSubpage, activeTabMeta]);
 
   const dynamicStarters = useMemo(() => {
-    const isAuth = Boolean(currentUser || walletAddress);
+
     const sub = (activeSubpage || '').toLowerCase();
     const tab = (activeTabMeta?.tab || '').toLowerCase();
     const starters = [];
@@ -612,12 +587,11 @@ export default function ReliefAiChat({
   }, [currentUser, walletAddress, userRole, activeView, activeSubpage, activeTabMeta]);
   
   // Custom Gemini API Key State
-  const defaultGlobalKey = import.meta.env.VITE_GEMINI_API_KEY || '';
   const [customApiKey, setCustomApiKey] = useState(() => {
-    return localStorage.getItem('bbdrts_gemini_key') || defaultGlobalKey;
+    return localStorage.getItem('bbdrts_gemini_key') || '';
   });
   const [keyInput, setKeyInput] = useState(() => {
-    return localStorage.getItem('bbdrts_gemini_key') || defaultGlobalKey;
+    return localStorage.getItem('bbdrts_gemini_key') || '';
   });
   const [showKeyText, setShowKeyText] = useState(false);
   const [keyTesting, setKeyTesting] = useState(false);
@@ -698,14 +672,14 @@ export default function ReliefAiChat({
       navigator.clipboard.writeText(text);
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 2000);
-    } catch (_) {}
+    } catch { /* Clipboard access is optional. */ }
   };
 
   const handleSaveApiKey = async () => {
     const trimmed = keyInput.trim();
     if (!trimmed) {
       localStorage.removeItem('bbdrts_gemini_key');
-      setCustomApiKey(defaultGlobalKey);
+      setCustomApiKey('');
       setKeyTestStatus({ success: true, message: 'Reset: Using default system AI key.' });
       setTimeout(() => setKeyTestStatus(null), 4000);
       return;
@@ -742,7 +716,7 @@ export default function ReliefAiChat({
           const errData = await directRes.json();
           setKeyTestStatus({ success: false, message: `Verification Failed: ${errData?.error?.message || 'Invalid key.'}` });
         }
-      } catch (clientErr) {
+      } catch {
         setKeyTestStatus({ success: false, message: `Error: ${err.message}` });
       }
     } finally {

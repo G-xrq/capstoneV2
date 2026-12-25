@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import  { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -14,7 +14,7 @@ export const normalizeSecDocUrl = (rawUrl) => {
       const svgText = decodeURIComponent(trimmed.replace(/^data:image\/svg\+xml(;utf8|,)/, ''));
       const b64 = window.btoa(unescape(encodeURIComponent(svgText)));
       return `data:image/svg+xml;base64,${b64}`;
-    } catch (_) {
+    } catch {
       return trimmed;
     }
   }
@@ -24,7 +24,7 @@ export const normalizeSecDocUrl = (rawUrl) => {
     try {
       const b64 = window.btoa(unescape(encodeURIComponent(trimmed)));
       return `data:image/svg+xml;base64,${b64}`;
-    } catch (_) {
+    } catch {
       return trimmed;
     }
   }

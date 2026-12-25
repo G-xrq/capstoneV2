@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { explorerLink } from '../utils/relayStatus';
+import  { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import '../styles/FileDisputeModal.css';
 
@@ -53,7 +54,7 @@ export default function OrgDisputesPanel({
   const [loadingEvidence, setLoadingEvidence] = useState(false);
   const [responseText, setResponseText] = useState('');
   const [proofBase64, setProofBase64] = useState(null);
-  const [proofFileName, setProofFileName] = useState('');
+  const [, setProofFileName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [zoomImage, setZoomImage] = useState(null);
@@ -96,7 +97,7 @@ export default function OrgDisputesPanel({
           setProofFileName('Previously submitted counter-proof');
         }
       }
-    } catch (_) {
+    } catch {
       // ignore
     } finally {
       setLoadingEvidence(false);
@@ -527,7 +528,7 @@ export default function OrgDisputesPanel({
                               <span><strong>Audit Adjustment Ref:</strong></span>
                               {adjHash.startsWith('0x') ? (
                                 <a
-                                  href={`https://sepolia.etherscan.io/tx/${adjHash}`}
+                                  href={explorerLink(adjHash)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   style={{ fontFamily: 'monospace', color: '#38bdf8' }}

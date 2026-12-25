@@ -126,7 +126,7 @@ async function getInvoice(invoiceId) {
  */
 function verifyWebhookToken(callbackTokenHeader) {
   const expected = getXenditWebhookToken();
-  if (!expected) return { valid: true, mode: 'unverified_dev' };
+  if (!expected) return { valid: false, reason: 'Webhook token is not configured' };
   if (!callbackTokenHeader || typeof callbackTokenHeader !== 'string') {
     return { valid: false, reason: 'Missing x-callback-token header' };
   }

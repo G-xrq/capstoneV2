@@ -854,7 +854,8 @@ export function VercelDonutChart({
 
     let cum = 0;
     const ringMap = new Map();
-    const ringArr = orderedForRing.map((item, idx) => {
+    const ringArr = [];
+    for (const [idx, item] of orderedForRing.entries()) {
       const val = Math.max(0, Number(item.value || 0));
       const frac = rawTotal > 0 ? val / rawTotal : 0;
       const startFrac = cum;
@@ -869,8 +870,8 @@ export function VercelDonutChart({
         opacity: frac > 0 ? 1 : 0
       };
       ringMap.set(item.key, entry);
-      return entry;
-    });
+      ringArr.push(entry);
+    }
 
     const legendArr = items.map((item, idx) => {
       const entry = ringMap.get(item.key);
@@ -885,7 +886,7 @@ export function VercelDonutChart({
     });
 
     return { canonicalSlices: ringArr, totalVal: rawTotal, legendSlices: legendArr };
-  }, [items, circ, strokeW]);
+  }, [items, circ]);
 
   // Kinetic rAF Donut Morph: fluidly glides every arc's size & position + subtle rotational spring + center counter roll
   const currSlicesRef = useRef({});
@@ -894,7 +895,7 @@ export function VercelDonutChart({
   const hasInitRef = useRef(false);
   const lastAnimSigRef = useRef(null);
   const canonicalSlicesRef = useRef(canonicalSlices);
-  canonicalSlicesRef.current = canonicalSlices;
+  useEffect(() => { canonicalSlicesRef.current = canonicalSlices; }, [canonicalSlices]);
 
   const [animDonut, setAnimDonut] = useState(() => {
     const map = {};

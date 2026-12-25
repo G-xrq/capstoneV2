@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { API_URL } from '../config';
 
 const SESSION_KEY = 'bbdrts_live_session_id';
@@ -21,7 +21,7 @@ export function getLiveSessionId() {
       sessionStorage.setItem(SESSION_KEY, id);
     }
     return id;
-  } catch (_) {
+  } catch {
     return `sess_${Date.now().toString(36)}`;
   }
 }
@@ -39,12 +39,10 @@ export function useLivePresence({
   eventHint = null,
   onEventHintConsumed = null
 }) {
-  const sessionIdRef = useRef(null);
-  if (!sessionIdRef.current) {
-    sessionIdRef.current = getLiveSessionId();
-  }
+  const [sessionId] = useState(getLiveSessionId);
+  const [firstActivity] = useState(Date.now);
   const hasLeftRef = useRef(false);
-  const lastActivityMsRef = useRef(Date.now());
+  const lastActivityMsRef = useRef(firstActivity);
   const lastStatusSentRef = useRef('active');
 
   const latestRef = useRef({
@@ -54,12 +52,9 @@ export function useLivePresence({
     walletAddress
   });
 
-  latestRef.current = {
-    dbUser,
-    currentView,
-    currentSubpage,
-    walletAddress
-  };
+  useEffect(() => {
+    latestRef.current = { dbUser, currentView, currentSubpage, walletAddress };
+  }, [dbUser, currentView, currentSubpage, walletAddress]);
 
   const computeTabState = (overrideTabState = null) => {
     if (overrideTabState) return overrideTabState;
@@ -77,7 +72,6 @@ export function useLivePresence({
 
   const sendHeartbeat = async (overrideEventType = null, overrideTabState = null, { force = false } = {}) => {
     if (typeof window === 'undefined' || hasLeftRef.current) return;
-    const sessionId = sessionIdRef.current;
     const { currentView: view, currentSubpage: subpage, walletAddress: wallet, dbUser: user } = latestRef.current;
     const token = user ? (localStorage.getItem('bbdrts_token') || localStorage.getItem('token') || '') : '';
     const tabState = computeTabState(overrideTabState);
@@ -111,7 +105,7 @@ export function useLivePresence({
         }),
         keepalive: true
       });
-    } catch (_) {
+    } catch {
       // Silently ignore transient network hiccups during background presence ping
     }
   };
@@ -180,14 +174,16 @@ export function useLivePresence({
     const handleLeave = () => {
       if (hasLeftRef.current) return;
       hasLeftRef.current = true;
-      const payload = JSON.stringify({ sessionId: sessionIdRef.current });
+      const payload = JSON.stringify({ sessionId: sessionId });
       const url = `${API_URL}/api/presence/leave`;
       try {
         if (navigator.sendBeacon) {
           const blob = new Blob([payload], { type: 'text/plain;charset=UTF-8' });
           if (navigator.sendBeacon(url, blob)) return;
         }
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in useLivePresence.');
+        }
       try {
         fetch(url, {
           method: 'POST',
@@ -195,7 +191,9 @@ export function useLivePresence({
           body: payload,
           keepalive: true
         }).catch(() => {});
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in useLivePresence.');
+        }
     };
 
     const activityEvents = ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'];
@@ -216,5 +214,5 @@ export function useLivePresence({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return sessionIdRef.current;
+  return sessionId;
 }

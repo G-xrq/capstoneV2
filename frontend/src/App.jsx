@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 // All blockchain notarization is handled gaslessly by the backend Sepolia relayer.
-import { ROLES, ROLE_META } from './roleConfig';
+import { ROLES } from './roleConfig';
 import LandingView from './views/LandingView';
 import AuthView from './views/AuthView';
 import DonorView from './views/DonorView';
@@ -38,7 +38,7 @@ import { useGlobalModalScrollLock } from './utils/globalModalScrollLock';
 import { useAccentThemeEngine, syncAccentThemeNow } from './utils/accentThemeEngine';
 import { normalizeAccentTheme } from './data/accentThemes';
 import './App.css';
-import { isLocalhost, API_URL, apiFetch } from './config';
+import {  API_URL, apiFetch } from './config';
 
 export default function App() {
   /* ── Database Auth State (Synchronously hydrated from localStorage or JWT payload to prevent Landing flash on F5 refresh) ── */
@@ -65,14 +65,14 @@ export default function App() {
           };
         }
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     return null;
   });
   // dbUser = { id, name, email, role }
   const [authLoading, setAuthLoading] = useState(() => {
     try {
       return !localStorage.getItem('bbdrts_token');
-    } catch (_) {
+    } catch {
       return true;
     }
   });
@@ -83,7 +83,7 @@ export default function App() {
       if (dbUser && dbUser.role) {
         localStorage.setItem('bbdrts_user', JSON.stringify(dbUser));
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   }, [dbUser]);
   const [showAuth, setShowAuth] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -133,7 +133,7 @@ export default function App() {
 
   const isAdminAuthScreen = isAdminPortalRoute && String(dbUser?.role || '').toLowerCase() !== 'admin';
   const hidePublicChrome = (!dbUser && showAuth) || isAdminAuthScreen;
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
+
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [presenceEventHint, setPresenceEventHint] = useState(null);
   const [showAccreditedNgosModal, setShowAccreditedNgosModal] = useState(false);
@@ -160,7 +160,9 @@ export default function App() {
         url.searchParams.delete('proof');
         window.history.replaceState({}, '', url.pathname + url.search + url.hash);
       }
-    } catch (_) {}
+    } catch {
+        if (import.meta.env.DEV) console.debug('Optional operation failed in App.');
+      }
   }, [deepLinkProofCamp]);
 
   const [showOnboardingModal, setShowOnboardingModal] = useState(() => {
@@ -215,7 +217,7 @@ export default function App() {
                 '',
                 `/?action=secure-account&email=${encodeURIComponent(data.originalEmail)}&token=${encodeURIComponent(data.securityToken)}`
               );
-            } catch (_) {}
+            } catch { /* Storage can be unavailable in private browsing. */ }
             setDbUser(null);
             setShowAuth(true);
             showSuccess(
@@ -228,7 +230,9 @@ export default function App() {
 
           try {
             window.history.replaceState({}, '', window.location.pathname);
-          } catch (_) {}
+          } catch {
+              if (import.meta.env.DEV) console.debug('Optional operation failed in App.');
+            }
 
           const updatedEmail = isVerify ? data.newEmail : data.originalEmail;
           if (updatedEmail) {
@@ -242,7 +246,9 @@ export default function App() {
         } else {
           try {
             window.history.replaceState({}, '', window.location.pathname);
-          } catch (_) {}
+          } catch {
+              if (import.meta.env.DEV) console.debug('Optional operation failed in App.');
+            }
           showError(
             data.error || 'This verification link is invalid or has expired.',
             isVerify ? 'Email Verification Failed' : 'Security Action Failed',
@@ -289,7 +295,7 @@ export default function App() {
             );
           }
         }
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
     };
 
     const intervalId = window.setInterval(verifySessionAlive, 60000);
@@ -323,7 +329,7 @@ export default function App() {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     return [];
   });
   const [fetchingCampaigns, setFetchingCampaigns] = useState(false);
@@ -366,7 +372,7 @@ export default function App() {
     try {
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch (_) {
+    } catch {
       return {};
     }
   };
@@ -394,7 +400,7 @@ export default function App() {
         'bbdrts_high_contrast',
         'bbdrts_low_bandwidth'
       ].forEach(k => localStorage.removeItem(k));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   /* ── Public Theme (Landing & AuthView only — strictly isolated from per-user dashboard setup) ── */
@@ -416,7 +422,7 @@ export default function App() {
       } else {
         localStorage.setItem('bbdrts_active_boot_prefs', JSON.stringify(sanitizeWorkspacePrefs(prefsObj)));
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   const [workspacePrefs, setWorkspacePrefs] = useState(() => {
@@ -427,7 +433,7 @@ export default function App() {
           return sanitizeWorkspacePrefs(parsePrefsObj(bootRaw));
         }
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     return { ...DEFAULT_WORKSPACE_PREFS };
   });
   const interfaceMode = workspacePrefs.experienceMode;
@@ -527,7 +533,7 @@ export default function App() {
         const mergedLocal = { ...existingLocal, ...patchPrefs };
         localStorage.setItem(key, JSON.stringify(mergedLocal));
         saveBootPrefsSnapshot({ ...workspacePrefs, ...patchPrefs });
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
     }
     const token = localStorage.getItem('bbdrts_token');
     if (!token || token === 'direct_admin_access_token') return;
@@ -576,7 +582,7 @@ export default function App() {
     if (key && Object.keys({ ...localSaved, ...dbSaved }).length > 0) {
       try {
         localStorage.setItem(key, JSON.stringify({ ...localSaved, ...dbSaved }));
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
     }
     window.dispatchEvent(new CustomEvent('bbdrts_interface_mode_changed', { detail: { mode: resolved.experienceMode } }));
     return resolved;
@@ -672,7 +678,7 @@ export default function App() {
       try {
         const glassDisabled = localStorage.getItem('bbdrts_glass_fx') === 'false';
         root.setAttribute('data-glass-fx', glassDisabled ? 'false' : 'true');
-      } catch (_) {
+      } catch {
         root.setAttribute('data-glass-fx', 'true');
       }
     } else {
@@ -819,7 +825,7 @@ export default function App() {
   const [gChordActive, setGChordActive] = useState(false);
   const gChordTimerRef = useRef(null);
   const toggleThemeRef = useRef(null);
-  toggleThemeRef.current = toggleTheme;
+  useEffect(() => { toggleThemeRef.current = toggleTheme; }, [toggleTheme]);
 
   // Global Keyboard Shortcuts Engine (?, Ctrl+K / /, Alt+N, Alt+A, Alt+T, G+<key> chords, Ctrl+Enter modal submit)
   useEffect(() => {
@@ -1412,7 +1418,7 @@ export default function App() {
         setCampaigns(dbCampaigns);
         try {
           localStorage.setItem('bbdrts_cached_campaigns_v2', JSON.stringify(dbCampaigns));
-        } catch (_) {}
+        } catch { /* Storage can be unavailable in private browsing. */ }
       }
 
       // Campaigns & PHP totals are served directly from the audited DB + gasless Sepolia relayer ledger.
@@ -1442,7 +1448,9 @@ export default function App() {
           });
         }
       }
-    } catch (_) {}
+    } catch {
+        if (import.meta.env.DEV) console.debug('Optional operation failed in App.');
+      }
   }, []);
 
   useEffect(() => {
@@ -1469,7 +1477,7 @@ export default function App() {
 
 
   const uiRole = dbUser?.role || ROLES.PUBLIC;
-  const roleMeta = ROLE_META[uiRole];
+
 
   const [selectedNgoForProfile, setSelectedNgoForProfile] = useState(null);
   const [selectedDonorForProfile, setSelectedDonorForProfile] = useState(null);

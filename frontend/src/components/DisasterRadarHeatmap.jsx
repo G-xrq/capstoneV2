@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+
 import L from 'leaflet';
 import PH_PROVINCES_GEOJSON from '../data/philippines_provinces.json';
 import { getWorkspaceStrings } from '../data/workspaceTranslations';
@@ -1188,7 +1188,7 @@ export function generateSimulatedMissions(seed = 1, realCampaigns = []) {
     // Focus simulated disaster missions on a realistic regional crisis corridor (e.g. 6-10 affected provinces)
     // instead of cluttering every corner of all 82 provinces.
     const roll = rand();
-    let targetCount = 0;
+    let targetCount;
     if (roll < 0.88) {
       // ~88% of provinces remain clear for clean, realistic geospatial focus
       targetCount = 0;
@@ -1320,7 +1320,9 @@ function aggregateClustersByScreenDistance(clusterList, currentZoom, map) {
   try {
     const size = map.getSize ? map.getSize() : null;
     if (size && (size.x <= 0 || size.y <= 0)) return clusterList;
-  } catch (_) { }
+  } catch {
+      if (import.meta.env.DEV) console.debug('Optional operation failed in DisasterRadarHeatmap.');
+    }
 
   // At zoom >= 7.5, provincial nodes have plenty of screen room — never merge distinct provinces
   if (currentZoom >= 7.5) return clusterList;
@@ -1339,7 +1341,7 @@ function aggregateClustersByScreenDistance(clusterList, currentZoom, map) {
     let ptPrimary;
     try {
       ptPrimary = map.latLngToContainerPoint([primary.lat, primary.lng]);
-    } catch (_) {
+    } catch {
       ptPrimary = { x: 0, y: 0 };
     }
 
@@ -1349,9 +1351,9 @@ function aggregateClustersByScreenDistance(clusterList, currentZoom, map) {
     let totalRaised = primary.totalRaised || 0;
     let totalTarget = primary.totalTarget || 0;
     const members = [{ name: primary.name, count: primCount, tier: primary.tier, lat: primary.lat, lng: primary.lng }];
-    let sumLat = primary.lat * primCount;
-    let sumLng = primary.lng * primCount;
-    let totalWeight = primCount;
+
+
+
 
     for (let j = i + 1; j < clusterList.length; j++) {
       if (processed.has(j)) continue;
@@ -1360,7 +1362,7 @@ function aggregateClustersByScreenDistance(clusterList, currentZoom, map) {
       let ptCandidate;
       try {
         ptCandidate = map.latLngToContainerPoint([candidate.lat, candidate.lng]);
-      } catch (_) {
+      } catch {
         ptCandidate = { x: 0, y: 0 };
       }
 
@@ -1373,9 +1375,9 @@ function aggregateClustersByScreenDistance(clusterList, currentZoom, map) {
         totalRaised += candidate.totalRaised || 0;
         totalTarget += candidate.totalTarget || 0;
         members.push({ name: candidate.name, count: candCount, tier: candidate.tier, lat: candidate.lat, lng: candidate.lng });
-        sumLat += candidate.lat * candCount;
-        sumLng += candidate.lng * candCount;
-        totalWeight += candCount;
+
+
+
       }
     }
 
@@ -1439,33 +1441,6 @@ function formatQuakeAgo(ts) {
 }
 
 // ── Philippine Live Hazard Datasets & Telemetry Helpers ──
-const PH_WEATHER_STATIONS = [
-  { id: 'mnl', name: 'Manila', region: 'NCR', lat: 14.5995, lng: 120.9842 },
-  { id: 'bag', name: 'Baguio', region: 'CAR', lat: 16.4023, lng: 120.5960 },
-  { id: 'tug', name: 'Tuguegarao', region: 'Cagayan Valley', lat: 17.6132, lng: 121.7270 },
-  { id: 'leg', name: 'Legazpi', region: 'Bicol', lat: 13.1391, lng: 123.7438 },
-  { id: 'ilo', name: 'Iloilo', region: 'Western Visayas', lat: 10.7202, lng: 122.5621 },
-  { id: 'ceb', name: 'Cebu', region: 'Central Visayas', lat: 10.3157, lng: 123.8854 },
-  { id: 'tac', name: 'Tacloban', region: 'Eastern Visayas', lat: 11.2447, lng: 125.0037 },
-  { id: 'pps', name: 'P. Princesa', region: 'Palawan', lat: 9.7392, lng: 118.7353 },
-  { id: 'cdo', name: 'CDO', region: 'Northern Mindanao', lat: 8.4542, lng: 124.6319 },
-  { id: 'dvo', name: 'Davao', region: 'Davao Region', lat: 7.1907, lng: 125.4553 },
-  { id: 'zbo', name: 'Zamboanga', region: 'Zamboanga Pen.', lat: 6.9214, lng: 122.0790 },
-  { id: 'ges', name: 'GenSan', region: 'SOCCSKSARGEN', lat: 6.1164, lng: 125.1716 }
-];
-
-function decodeWmoWeather(code) {
-  const c = Number(code);
-  if (c === 0) return { label: 'Clear Sky', icon: 'sunny', tone: 'calm' };
-  if (c >= 1 && c <= 2) return { label: 'Partly Cloudy', icon: 'partly_cloudy_day', tone: 'calm' };
-  if (c === 3) return { label: 'Overcast', icon: 'cloud', tone: 'calm' };
-  if (c === 45 || c === 48) return { label: 'Fog / Mist', icon: 'foggy', tone: 'calm' };
-  if ((c >= 51 && c <= 57) || (c >= 61 && c <= 63) || c === 80) return { label: 'Light Rain', icon: 'rainy', tone: 'rain' };
-  if ((c >= 65 && c <= 67) || c === 81 || c === 82) return { label: 'Heavy Rain', icon: 'rainy', tone: 'heavy' };
-  if (c >= 95 && c <= 99) return { label: 'Thunderstorm', icon: 'thunderstorm', tone: 'storm' };
-  return { label: 'Cloudy', icon: 'cloud', tone: 'calm' };
-}
-
 function formatWindCompass(deg) {
   if (deg === undefined || deg === null || Number.isNaN(Number(deg))) return '';
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -1481,82 +1456,11 @@ const PH_ACTIVE_VOLCANOES = [
   { id: 'hibok', name: 'Mt. Hibok-Hibok', province: 'Camiguin, Northern Mindanao', lat: 9.2030, lng: 124.6730, elevationM: 1332, pdzKm: 4, note: 'Active dome-complex stratovolcano in Mindanao' }
 ];
 
-const PAGASA_PAR_POLYGON = [
-  [25.0, 120.0],
-  [25.0, 135.0],
-  [5.0, 135.0],
-  [5.0, 115.0],
-  [15.0, 115.0],
-  [21.0, 120.0],
-  [25.0, 120.0]
-];
 
-const PH_TECTONIC_FAULTS = [
-  {
-    id: 'pfz',
-    name: 'Philippine Fault Zone',
-    kind: 'Active Strike-Slip Fault',
-    color: '#f43f5e',
-    detail: '1,200 km left-lateral fault spine traversing Luzon, Masbate, Leyte, Surigao, and Davao.',
-    coords: [
-      [18.20, 120.65], [16.50, 120.95], [15.55, 121.20], [14.70, 121.65],
-      [13.90, 122.35], [12.35, 123.62], [11.25, 124.60], [10.15, 125.15],
-      [9.45, 125.55], [8.10, 125.95], [6.95, 126.15]
-    ]
-  },
-  {
-    id: 'wvf',
-    name: 'West Valley Fault',
-    kind: 'High-Risk Urban Fault',
-    color: '#ef4444',
-    detail: '100 km active fault segment crossing Bulacan, Metro Manila, Rizal, Cavite, and Laguna.',
-    coords: [
-      [14.96, 121.13], [14.76, 121.11], [14.62, 121.08], [14.48, 121.05],
-      [14.32, 121.03], [14.16, 121.04]
-    ]
-  },
-  {
-    id: 'manila-trench',
-    name: 'Manila Trench',
-    kind: 'Subduction Trench',
-    color: '#f97316',
-    detail: 'Offshore West Luzon subduction zone capable of generating major megathrust & tsunami events.',
-    coords: [
-      [20.20, 119.50], [18.50, 119.25], [16.80, 119.15], [15.10, 119.20],
-      [13.70, 119.60], [12.50, 120.20]
-    ]
-  },
-  {
-    id: 'ph-trench',
-    name: 'Philippine Trench',
-    kind: 'Deep Subduction Trench',
-    color: '#f97316',
-    detail: 'Eastern deep-sea trench running along Samar, Leyte, Surigao, and Davao Oriental.',
-    coords: [
-      [14.20, 125.60], [12.50, 126.20], [10.80, 126.65], [9.10, 126.95],
-      [7.30, 127.15], [5.40, 127.30]
-    ]
-  },
-  {
-    id: 'cotabato-trench',
-    name: 'Cotabato Trench',
-    kind: 'Subduction Trench',
-    color: '#fb923c',
-    detail: 'Southwest Mindanao offshore seismic zone bordering Sultan Kudarat and Sarangani.',
-    coords: [
-      [7.40, 123.35], [6.50, 123.75], [5.60, 124.25], [4.75, 124.85]
-    ]
-  }
-];
 
-const PAGASA_PAR_CORNERS = [
-  { lat: 25.0, lng: 120.0, label: '25°N 120°E' },
-  { lat: 25.0, lng: 135.0, label: '25°N 135°E' },
-  { lat: 5.0, lng: 135.0, label: '5°N 135°E' },
-  { lat: 5.0, lng: 115.0, label: '5°N 115°E' },
-  { lat: 15.0, lng: 115.0, label: '15°N 115°E' },
-  { lat: 21.0, lng: 120.0, label: '21°N 120°E' }
-];
+
+
+
 
 const PH_WIND_GRID_LATS = [2.5, 6.3, 10.1, 14.0, 17.8, 21.6, 25.5];
 const PH_WIND_GRID_LNGS = [112.0, 116.1, 120.2, 124.3, 128.4, 132.5, 137.0];
@@ -1632,12 +1536,7 @@ function interpolateWindVector(grid, lat, lng) {
   return { u, v, speed };
 }
 
-function getWindSpeedColor(kmh) {
-  if (kmh >= 48) return 'rgba(244, 63, 94, 0.95)';   // Typhoon / Gale crimson
-  if (kmh >= 32) return 'rgba(245, 158, 11, 0.92)';  // Strong amber
-  if (kmh >= 18) return 'rgba(56, 189, 248, 0.88)';  // Moderate cyan
-  return 'rgba(45, 212, 191, 0.78)';                 // Light breeze teal
-}
+
 
 const PH_RAIN_GRID_LATS = Array.from({ length: 9 }, (_, i) => +(3.0 + i * (22.0 / 8)).toFixed(2));
 const PH_RAIN_GRID_LNGS = Array.from({ length: 9 }, (_, j) => +(113.0 + j * (23.0 / 8)).toFixed(2));
@@ -1690,7 +1589,7 @@ function bicubicScalarGrid(lats, lngs, matrix, lat, lng) {
 // Windy / Apple Weather-inspired silky meteorological precipitation ramp (mm/h -> [r, g, b, alpha 0-255])
 function rainMmToRgba(mm, opacityScale = 0.9) {
   if (mm < 0.035) return null;
-  let r = 56, g = 189, b = 248, a = 0;
+  let r, g, b, a;
   if (mm < 0.22) {
     const t = (mm - 0.035) / 0.185;
     r = Math.round(56 - 24 * t);
@@ -2098,7 +1997,7 @@ const getFreshWindCache = () => {
         return parsed.grid;
       }
     }
-  } catch (_) {}
+  } catch { /* Storage can be unavailable in private browsing. */ }
   return null;
 };
 
@@ -2122,7 +2021,7 @@ const getFreshRainCache = () => {
         return hydrated;
       }
     }
-  } catch (_) {}
+  } catch { /* Storage can be unavailable in private browsing. */ }
   return null;
 };
 
@@ -2152,7 +2051,7 @@ const fetchWindGridShared = () => {
       RADAR_SESSION_STATE.windCache = entry;
       try {
         sessionStorage.setItem(RADAR_WIND_STORAGE_KEY, JSON.stringify(entry));
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
       return grid;
     })
     .finally(() => {
@@ -2220,7 +2119,7 @@ const fetchRainGridShared = () => {
       scheduleIdleRainWarmup(cache);
       try {
         sessionStorage.setItem(RADAR_RAIN_STORAGE_KEY, JSON.stringify({ fetchedAt, raw }));
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
       return cache;
     })
     .finally(() => {
@@ -2239,7 +2138,6 @@ function DisasterRadarHeatmapInner({
   campaigns = [],
   onSelectCampaign,
   className = '',
-  title = 'Philippine Disaster Relief Radar Heatmap',
   height = '620px',
   allowFullscreen = true,
   theme: propTheme,
@@ -2354,7 +2252,7 @@ function DisasterRadarHeatmapInner({
   const [windTimelineFrames, setWindTimelineFrames] = useState(() =>
     RADAR_SESSION_STATE.windCache?.grid?.builtFrames || []
   );
-  const [windFlowError, setWindFlowError] = useState('');
+  const [, setWindFlowError] = useState('');
 
   const [showWeatherRadar, setShowWeatherRadar] = useState(() => RADAR_SESSION_STATE.showWeatherRadar);
   const [weatherRadarFrames, setWeatherRadarFrames] = useState(() =>
@@ -2364,13 +2262,13 @@ function DisasterRadarHeatmapInner({
   const [weatherRadarPlaying, setWeatherRadarPlaying] = useState(() => RADAR_SESSION_STATE.weatherRadarPlaying);
   const [weatherRadarSpeed, setWeatherRadarSpeed] = useState(() => RADAR_SESSION_STATE.weatherRadarSpeed || 1);
   const [weatherRadarLoading, setWeatherRadarLoading] = useState(false);
-  const [weatherRadarError, setWeatherRadarError] = useState('');
+  const [, setWeatherRadarError] = useState('');
 
   const [showEarthquakes, setShowEarthquakes] = useState(() => RADAR_SESSION_STATE.showEarthquakes);
   const [quakeWindowDays, setQuakeWindowDays] = useState(() => RADAR_SESSION_STATE.quakeWindowDays);
   const [earthquakes, setEarthquakes] = useState([]);
   const [earthquakesLoading, setEarthquakesLoading] = useState(false);
-  const [earthquakesError, setEarthquakesError] = useState('');
+  const [, setEarthquakesError] = useState('');
 
   const [showVolcanoes, setShowVolcanoes] = useState(() => RADAR_SESSION_STATE.showVolcanoes);
   const [eonetEvents, setEonetEvents] = useState([]);
@@ -3924,7 +3822,7 @@ function DisasterRadarHeatmapInner({
 
     const startRainLoopFromData = (data) => {
       if (cancelled || !mapRef.current) return;
-      const { grids, totalHours, builtFrames, startIdx } = data;
+      const { totalHours, builtFrames, startIdx } = data;
       const maxFrameIdx = Math.max(1, builtFrames.length - 1);
       const restoredTime = RADAR_SESSION_STATE.rainAnimTime !== null && RADAR_SESSION_STATE.rainAnimTime <= totalHours
         ? RADAR_SESSION_STATE.rainAnimTime
@@ -5022,7 +4920,7 @@ function DisasterRadarHeatmapInner({
     const causesLabel = count === 1 ? 'Campaign' : 'Campaigns';
     // Strip redundant parenthesized campaign count since the card directly below shows active campaigns
     const cleanBadgeText = (safeTier.rainDesc || safeTier.label || '').replace(/\s*\(\d+\s*(?:Causes?|Campaigns?)\)/i, '').trim();
-    const ethFormatted = (typeof totalEth === 'number' ? totalEth : parseFloat(totalEth) || 0).toFixed(2);
+
 
     let displayTitle = pName;
     let displayRegion = regionName;
@@ -5350,7 +5248,7 @@ function DisasterRadarHeatmapInner({
         const count = provCamps.length;
         const tier = count > 0 ? getTier(count) : null;
         const totalEth = provCamps.reduce((acc, c) => acc + (parseFloat(c.currentAmount || c.raised_eth || 0) || 0), 0);
-        const totalTargetEth = provCamps.reduce((acc, c) => acc + (parseFloat(c.targetAmount || c.target_eth || 0) || 0), 0);
+
         const provCentroid = PROVINCE_CENTROIDS[pKey];
         const regionName = provCentroid?.region || feature.properties?.region || '';
 
@@ -5476,7 +5374,9 @@ function DisasterRadarHeatmapInner({
             if (mapRef.current) {
               mapRef.current.eachLayer(l => {
                 if (typeof l.closeTooltip === 'function') {
-                  try { l.closeTooltip(); } catch (_) { }
+                  try { l.closeTooltip(); } catch {
+      if (import.meta.env.DEV) console.debug('Optional operation failed in DisasterRadarHeatmap.');
+    }
                 }
               });
             }
@@ -5898,7 +5798,9 @@ function DisasterRadarHeatmapInner({
           if (mapRef.current) {
             mapRef.current.eachLayer(l => {
               if (typeof l.closeTooltip === 'function') {
-                try { l.closeTooltip(); } catch (_) { }
+                try { l.closeTooltip(); } catch {
+      if (import.meta.env.DEV) console.debug('Optional operation failed in DisasterRadarHeatmap.');
+    }
               }
             });
           }
@@ -5981,7 +5883,9 @@ function DisasterRadarHeatmapInner({
     // Explicitly close all tooltips on the map
     map.eachLayer(l => {
       if (typeof l.closeTooltip === 'function') {
-        try { l.closeTooltip(); } catch (_) { }
+        try { l.closeTooltip(); } catch {
+                                    if (import.meta.env.DEV) console.debug('Optional operation failed in DisasterRadarHeatmap.');
+                                  }
       }
     });
 
@@ -5990,7 +5894,9 @@ function DisasterRadarHeatmapInner({
       if (markersGroupRef.current) {
         markersGroupRef.current.eachLayer(m => {
           if (typeof m.closeTooltip === 'function') {
-            try { m.closeTooltip(); } catch (_) { }
+            try { m.closeTooltip(); } catch {
+                                        if (import.meta.env.DEV) console.debug('Optional operation failed in DisasterRadarHeatmap.');
+                                      }
           }
         });
         if (map.hasLayer(markersGroupRef.current)) {
@@ -6006,7 +5912,9 @@ function DisasterRadarHeatmapInner({
       if (geoJsonLayerRef.current) {
         geoJsonLayerRef.current.eachLayer(l => {
           if (typeof l.closeTooltip === 'function') {
-            try { l.closeTooltip(); } catch (_) { }
+            try { l.closeTooltip(); } catch {
+                                        if (import.meta.env.DEV) console.debug('Optional operation failed in DisasterRadarHeatmap.');
+                                      }
           }
           if (typeof l.getTooltip === 'function' && l.getTooltip()) {
             l._savedSectorTooltip = l.getTooltip();
@@ -6046,7 +5954,9 @@ function DisasterRadarHeatmapInner({
       if (markersGroupRef.current) {
         markersGroupRef.current.eachLayer((m) => {
           if (typeof m.closeTooltip === 'function') {
-            try { m.closeTooltip(); } catch (_) { }
+            try { m.closeTooltip(); } catch {
+                                        if (import.meta.env.DEV) console.debug('Optional operation failed in DisasterRadarHeatmap.');
+                                      }
           }
         });
         if (map.hasLayer(markersGroupRef.current)) {
@@ -6063,7 +5973,9 @@ function DisasterRadarHeatmapInner({
         if (geoJsonLayerRef.current) {
           geoJsonLayerRef.current.eachLayer((l) => {
             if (typeof l.closeTooltip === 'function') {
-              try { l.closeTooltip(); } catch (_) { }
+              try { l.closeTooltip(); } catch {
+      if (import.meta.env.DEV) console.debug('Optional operation failed in DisasterRadarHeatmap.');
+    }
             }
           });
         }
@@ -6149,8 +6061,8 @@ function DisasterRadarHeatmapInner({
       // so nearby pins NEVER stack their chips on the same side (no vertical collision).
       const rawTitle = camp.title || 'Relief Mission';
       // Smart display title: strip generic noise words, keep specific identifiers legible
-      const stripped = rawTitle.replace(/(operation|project)/gi, '').trim();
-      const displayTitle = stripped.length > 20 ? stripped.slice(0, 18).trim() + '…' : stripped;
+
+
 
       const isThisBeaconSelected = Boolean(selectedBeaconRef.current && selectedBeaconRef.current === campId);
       const isOtherBeaconSelected = Boolean(selectedBeaconRef.current && selectedBeaconRef.current !== campId);
@@ -6163,7 +6075,7 @@ function DisasterRadarHeatmapInner({
             ? JSON.parse(camp.disaster_images_json || camp.disasterImagesJson)
             : (camp.disaster_images_json || camp.disasterImagesJson);
           if (Array.isArray(parsed) && parsed.length > 0) pinDisasterPhotos = parsed;
-        } catch (_) {}
+        } catch { /* Keep the fallback for malformed data. */ }
       }
       const firstPinPhoto = Array.isArray(pinDisasterPhotos) && pinDisasterPhotos.length > 0 ? pinDisasterPhotos[0] : null;
       const pinPhotoCount = Array.isArray(pinDisasterPhotos) ? pinDisasterPhotos.length : 0;
@@ -7358,7 +7270,7 @@ function DisasterRadarHeatmapInner({
             const safeFrameIdx = Math.min(Math.max(0, activeTimelineFrames.length - 1), weatherRadarFrameIdx);
             const curFrame = hasRainTimeline ? (activeTimelineFrames[safeFrameIdx] || {}) : {};
             const maxIdx = Math.max(1, activeTimelineFrames.length - 1);
-            const pct = Math.round((safeFrameIdx / maxIdx) * 100);
+
             const nowIdx = Math.max(0, activeTimelineFrames.findIndex((f) => f.relTag === 'NOW'));
             const nowPct = Math.round((nowIdx / maxIdx) * 100);
             const nowDateKey = activeTimelineFrames[nowIdx]?.dateKey || '';
@@ -8075,7 +7987,7 @@ function DisasterRadarHeatmapInner({
                     const pct = cPctNum.toFixed(1).replace(/\.0$/, '');
 
                     const campPhotos = c.disasterImages || (typeof c.disaster_images_json === 'string' ? (() => {
-                      try { return JSON.parse(c.disaster_images_json || '[]'); } catch (_) { return []; }
+                      try { return JSON.parse(c.disaster_images_json || '[]'); } catch { return []; }
                     })() : c.disaster_images_json) || [];
 
                     return (
@@ -8169,12 +8081,12 @@ function DisasterRadarHeatmapInner({
             const pctInt = Math.min(100, Math.round(pctNum));
 
             // Coordinates
-            const coords = selectedBeaconCoords || (pinCoordsByCampIdRef.current ? pinCoordsByCampIdRef.current.get(campId) : null) || resolveCampaignCoords(camp);
-            const latStr = coords && coords[0] ? coords[0].toFixed(4) : '10.1335';
-            const lngStr = coords && coords[1] ? coords[1].toFixed(4) : '124.8736';
+
+
+
 
             const orgName = camp.orgName || camp.org_name || camp.organizationName || camp.beneficiary || 'Verified NGO';
-            const urgencyLabel = (camp.urgency || 'HIGH PRIORITY').toUpperCase();
+
 
             // Real verified donations received from database multi-rail breakdown
             const realDonations = camp.donationCount
@@ -8215,7 +8127,7 @@ function DisasterRadarHeatmapInner({
               try {
                 const p = JSON.parse(rawPhotos);
                 if (Array.isArray(p)) disasterPhotos = p;
-              } catch (_) {}
+              } catch { /* Keep the fallback for malformed data. */ }
             }
 
             return (

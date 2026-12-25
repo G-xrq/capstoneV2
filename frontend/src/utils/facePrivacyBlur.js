@@ -439,7 +439,7 @@ function verifyCandidatesWithZoomedCrops(img, candidates, { fullRange, shortRang
     // Size-aware acceptance rules:
     // Large candidates (>= 12.5% of frame) have abundant pixel detail — a real close-up face
     // will ALWAYS be strongly confirmed by BOTH models on a centered 256x256 crop.
-    let accepted = false;
+    let accepted;
     if (normMax >= 125) {
       if (bothModelsLoaded) {
         accepted =
@@ -846,7 +846,7 @@ export async function applyFaceBlurBoxes(dataUrl, faces = [], options = {}) {
         blurCtx.filter = `blur(${blurRadius}px)`;
         blurCtx.drawImage(tinyCanvas, 0, 0, downW, downH, 0, 0, sw, sh);
         blurCtx.filter = 'none';
-      } catch (_) {
+      } catch {
         blurCtx.drawImage(tinyCanvas, 0, 0, downW, downH, 0, 0, sw, sh);
       }
     } else {

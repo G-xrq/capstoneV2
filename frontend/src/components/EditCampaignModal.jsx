@@ -393,7 +393,7 @@ export default function EditCampaignModal({ camp, isOpen, onClose, onSaved }) {
   if (!isOpen || !camp) return null;
 
   const rawTargetEth = camp.targetAmount || camp.target_amount || camp.target || '0';
-  const targetEthFormatted = parseFloat(rawTargetEth) > 0 ? parseFloat(rawTargetEth).toFixed(4) : '0.0000';
+
   const rawTargetPhp = camp.targetAmountPhp || camp.target_amount_php || (parseFloat(rawTargetEth) * 170000);
   const targetPhpFormatted = Math.round(rawTargetPhp).toLocaleString('en-US');
 
@@ -450,10 +450,10 @@ export default function EditCampaignModal({ camp, isOpen, onClose, onSaved }) {
         } else {
           showSuccess(`Successfully extracted pure ${rail} QR code!`, 'QR Code Ready');
         }
-      } catch (_) {
+      } catch {
         showSuccess(`Successfully extracted pure ${rail} QR code!`, 'QR Code Ready');
       }
-    } catch (_) {
+    } catch {
       const reader = new FileReader();
       reader.onload = (ev) => {
         if (rail === 'GCash') { setGcashQrUrl(ev.target.result); setDirtyQrRails((prev) => ({ ...prev, gcash: true })); }

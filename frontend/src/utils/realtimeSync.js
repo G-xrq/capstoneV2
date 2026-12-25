@@ -56,7 +56,9 @@ class RealtimeSyncEngine {
     for (const listener of this.statusListeners) {
       try {
         listener(snapshot);
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in realtimeSync.');
+        }
     }
   }
 
@@ -170,7 +172,7 @@ class RealtimeSyncEngine {
     if (this.eventSource) {
       try {
         this.eventSource.close();
-      } catch (_) {}
+      } catch { /* Cleanup may already be complete. */ }
       this.eventSource = null;
     }
 
@@ -188,7 +190,7 @@ class RealtimeSyncEngine {
         try {
           const data = JSON.parse(ev.data || '{}');
           this._applyVersionMap(data.version, data.scopeVersions, 'sse-handshake');
-        } catch (_) {}
+        } catch { /* Keep the fallback for malformed data. */ }
         this._emitStatus();
       });
 
@@ -202,7 +204,7 @@ class RealtimeSyncEngine {
           const scopes = Array.isArray(data.scopes) && data.scopes.length > 0 ? data.scopes : ['all'];
           this._dispatch(scopes, { version: data.version, reason: data.reason, source: 'sse' });
           this._broadcastToSiblingTabs(scopes, data.version);
-        } catch (_) {}
+        } catch { /* Keep the fallback for malformed data. */ }
       });
 
       es.onerror = () => {
@@ -212,7 +214,7 @@ class RealtimeSyncEngine {
 
         try {
           es.close();
-        } catch (_) {}
+        } catch { /* Cleanup may already be complete. */ }
         this.eventSource = null;
 
         this._startFallbackPolling();
@@ -224,7 +226,7 @@ class RealtimeSyncEngine {
           this._connectSse();
         }, delayMs);
       };
-    } catch (_) {
+    } catch {
       this._startFallbackPolling();
     }
   }
@@ -273,7 +275,7 @@ class RealtimeSyncEngine {
       if (!res.ok) return;
       const data = await res.json();
       this._applyVersionMap(data.version, data.scopeVersions, 'version-poll');
-    } catch (_) {
+    } catch {
       // Transient offline or Render wake-up; will automatically recover on next tick
     }
   }
@@ -290,7 +292,9 @@ class RealtimeSyncEngine {
           }
         };
       }
-    } catch (_) {}
+    } catch {
+        if (import.meta.env.DEV) console.debug('Optional operation failed in realtimeSync.');
+      }
 
     window.addEventListener('storage', (ev) => {
       if (ev.key !== STORAGE_PING_KEY || !ev.newValue) return;
@@ -300,7 +304,7 @@ class RealtimeSyncEngine {
         if (Array.isArray(msg.scopes) && msg.scopes.length > 0) {
           this._dispatch(msg.scopes, { version: msg.version, source: 'storage-tab' });
         }
-      } catch (_) {}
+      } catch { /* Keep the fallback for malformed data. */ }
     });
   }
 
@@ -310,10 +314,12 @@ class RealtimeSyncEngine {
       if (this.channel) {
         this.channel.postMessage(payload);
       }
-    } catch (_) {}
+    } catch {
+        if (import.meta.env.DEV) console.debug('Optional operation failed in realtimeSync.');
+      }
     try {
       localStorage.setItem(STORAGE_PING_KEY, JSON.stringify(payload));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   }
 
   /**

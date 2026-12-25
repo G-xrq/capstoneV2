@@ -82,7 +82,7 @@ export default function DeclareDirectDepositModal({
         }
         setMatchedIntent(null);
         setLookupStatus('not_found');
-      } catch (_) {
+      } catch {
         setMatchedIntent(null);
         setLookupStatus('idle');
       }
@@ -156,8 +156,8 @@ export default function DeclareDirectDepositModal({
       }
 
       const matchMsg = data.matchedTrackingCode
-        ? ` Matched to donor intent ${data.matchedTrackingCode} & notarized on Sepolia.`
-        : ' Notarized gaslessly on Ethereum Sepolia.';
+        ? ` Matched to donor intent ${data.matchedTrackingCode}.`
+        : ' Recorded in the donation ledger.';
       showSuccess?.(
         `₱${numericPhp.toLocaleString('en-US')} via ${paymentMethod} logged (Ref: ${cleanRef}).${matchMsg}`,
         'Unclaimed Deposit Recorded'

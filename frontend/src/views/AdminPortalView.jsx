@@ -47,7 +47,7 @@ export default function AdminPortalView({
           };
         }
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     return { donors: '--', orgs: '--', campaigns: '--' };
   });
 
@@ -81,7 +81,7 @@ export default function AdminPortalView({
             orgs: orgsNum,
             campaigns: campaignsNum
           }));
-        } catch (_) {}
+        } catch { /* Storage can be unavailable in private browsing. */ }
       })
       .catch(() => {});
   }, []);

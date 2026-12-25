@@ -12,7 +12,7 @@ export function useSmoothCounter(targetValue, durationMs = 1050) {
 
   const prevTargetRef = useRef(safeTarget);
   const displayRef = useRef(safeTarget);
-  const mountedAtRef = useRef(Date.now());
+  const [mountedAt] = useState(Date.now);
   const bumpTimerRef = useRef(null);
 
   useEffect(() => {
@@ -24,7 +24,7 @@ export function useSmoothCounter(targetValue, durationMs = 1050) {
     prevTargetRef.current = endVal;
 
     // Trigger teal glow on live increases (either from a non-zero prior value, or any increase after initial load settles)
-    const elapsedSinceMount = Date.now() - mountedAtRef.current;
+    const elapsedSinceMount = Date.now() - mountedAt;
     const didIncrease = endVal > prevTarget && (prevTarget > 0 || elapsedSinceMount > 1400);
 
     if (didIncrease) {
@@ -67,7 +67,7 @@ export function useSmoothCounter(targetValue, durationMs = 1050) {
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [safeTarget, durationMs]);
+  }, [safeTarget, durationMs, mountedAt]);
 
   useEffect(() => {
     return () => {

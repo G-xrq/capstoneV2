@@ -1,3 +1,4 @@
+import { explorerLink } from '../utils/relayStatus';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import './OfficialAuditVoucherModal.css';
@@ -66,7 +67,7 @@ export default function OfficialAuditVoucherModal({
       setCopied(true);
       onCopySuccess?.('Transaction hash copied to clipboard!', 'Copied');
       setTimeout(() => setCopied(false), 1800);
-    } catch (_) {}
+    } catch { /* Clipboard access is optional. */ }
   };
 
   return createPortal(
@@ -297,7 +298,7 @@ export default function OfficialAuditVoucherModal({
 
             {hasEtherscan && (
               <a
-                href={`https://sepolia.etherscan.io/tx/${tx.txHash}`}
+                href={explorerLink(tx.txHash)}
                 target="_blank"
                 rel="noreferrer"
                 className="avm-btn-secondary"

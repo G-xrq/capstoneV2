@@ -1,13 +1,14 @@
+import { explorerLink } from '../utils/relayStatus';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { ethers } from 'ethers';
-import { isLocalhost, API_URL } from '../config';
+import {  API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import { useMobileSidebarSwipe } from '../hooks/useMobileSidebarSwipe';
 import { getSearchShortcutLabel } from '../utils/keyboardShortcuts';
 import LiveCounter from '../components/LiveCounter';
-import CampaignCard, { shortAddr, formatCampaignTitle, formatEthAmt, getCampaignCategoryInfo } from '../components/CampaignCard';
-import { ROLES, MAX_ORGANIZATIONS } from '../roleConfig';
+import CampaignCard, { shortAddr } from '../components/CampaignCard';
+
 import { CONTRACT_ADDRESS } from '../contractConfig';
 import SettingsPanel from '../components/SettingsPanel';
 import DisasterRadarHeatmap from '../components/DisasterRadarHeatmap';
@@ -24,13 +25,7 @@ import AdminDisputesPanel from '../components/AdminDisputesPanel';
 import AdminReportsPanel from '../components/AdminReportsPanel';
 import AnalyticsReportsPanel from '../components/AnalyticsReportsPanel';
 import PageGuideButton from '../components/PageGuideButton';
-import {
-  exportAdminActivityLogsCsv,
-  exportAdminActivityLogsExcel,
-  exportAdminFinancialLedgerCsv,
-  exportAdminFinancialLedgerExcel,
-  exportAdminFinancialLedgerPdf
-} from '../utils/reportExporter';
+
 import { useToast } from '../context/ToastContext';
 import GuidedTour from '../components/GuidedTour';
 import CampaignSkeletonCard from '../components/CampaignSkeletonCard';
@@ -38,10 +33,7 @@ import './ReferenceDashboard.css';
 import './DashboardOverview.css';
 import './VercelAdminTables.css';
 
-const THEME_OPTIONS = [
-  { id: 'light', name: 'Light', icon: 'light_mode', desc: 'Clean Light', color: '#f59e0b' },
-  { id: 'dark',  name: 'Dark', icon: 'dark_mode', desc: 'Obsidian Dark', color: '#38bdf8' }
-];
+
 
 // ── PHT & System Activity Log Formatting Helpers ─────────────
 function formatPhtDateTime(dateInput) {
@@ -59,7 +51,7 @@ function formatPhtDateTime(dateInput) {
       second: '2-digit',
       hour12: true
     }).format(d) + ' PHT';
-  } catch (_) {
+  } catch {
     return String(dateInput);
   }
 }
@@ -77,7 +69,7 @@ function formatRelativeTime(dateInput) {
     if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
     if (diffSec < 172800) return 'Yesterday';
     return `${Math.floor(diffSec / 86400)}d ago`;
-  } catch (_) {
+  } catch {
     return '';
   }
 }
@@ -339,7 +331,7 @@ export default function AdminView({
   onOpenNgoProfile,
   onActiveTabChange
 }) {
-  const { showSuccess, showError, showWarning, showInfo } = useToast();
+  const { showSuccess, showError, showInfo } = useToast();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [monitoringSubTab, setMonitoringSubTab] = useState('active-users'); // 'active-users' | 'audit-logs'
   const [financeSubTab, setFinanceSubTab] = useState('ledger'); // 'ledger' | 'disbursements'
@@ -353,8 +345,8 @@ export default function AdminView({
     const mainContent = document.querySelector('.ref-main-content');
     if (mainContent) mainContent.scrollTop = 0;
   }, [activeTab]);
-  const [showTechDetails, setShowTechDetails] = useState(false);
-  const [copiedText, setCopiedText] = useState(null);
+
+  const [, setCopiedText] = useState(null);
   const [broadcastCount, setBroadcastCount] = useState(0);
   const [maintenanceActive, setMaintenanceActive] = useState(false);
   const [liveUsersSummary, setLiveUsersSummary] = useState({
@@ -438,7 +430,7 @@ export default function AdminView({
 
   // Responsive Left-Flush Sidebar State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem('bbdrts_sidebar_collapsed') === 'true'; } catch (_) { return false; }
+    try { return localStorage.getItem('bbdrts_sidebar_collapsed') === 'true'; } catch { return false; }
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   useMobileSidebarSwipe(mobileSidebarOpen, setMobileSidebarOpen);
@@ -458,7 +450,7 @@ export default function AdminView({
       try {
         localStorage.setItem('bbdrts_sidebar_collapsed', String(next));
         document.body.setAttribute('data-sidebar-collapsed', String(next));
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
       window.dispatchEvent(new CustomEvent('bbdrts_sidebar_changed', { detail: { collapsed: next } }));
       return next;
     });
@@ -468,7 +460,7 @@ export default function AdminView({
     try {
       const isCollapsed = localStorage.getItem('bbdrts_sidebar_collapsed') === 'true';
       document.body.setAttribute('data-sidebar-collapsed', String(isCollapsed));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   }, []);
 
   useEffect(() => {
@@ -504,7 +496,9 @@ export default function AdminView({
         const paused = await contract.isPaused();
         setContractPaused(Boolean(paused));
       }
-    } catch (_) {}
+    } catch {
+        if (import.meta.env.DEV) console.debug('Optional operation failed in AdminView.');
+      }
   };
 
   useEffect(() => {
@@ -540,7 +534,7 @@ export default function AdminView({
     const target = String(rawTarget || 'dashboard').toLowerCase();
     switch (target) {
       case 'analytics':
-      case 'reports':
+      case 'analytics-reports':
         setActiveTab('analytics');
         break;
       case 'active-users':
@@ -701,7 +695,7 @@ export default function AdminView({
             return token;
           }
         }
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
       return 'direct_admin_access_token';
     }
     return token;
@@ -725,7 +719,9 @@ export default function AdminView({
           const data = await res.json();
           if (data?.summary) setLiveUsersSummary(data.summary);
         }
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in AdminView.');
+        }
     };
     pollPresence();
     const timer = window.setInterval(pollPresence, 15000);
@@ -751,7 +747,7 @@ export default function AdminView({
   const [auditDateRange, setAuditDateRange] = useState('all');
   const [auditPage, setAuditPage] = useState(1);
   const auditPageRef = useRef(1);
-  auditPageRef.current = auditPage;
+  useEffect(() => { auditPageRef.current = auditPage; }, [auditPage]);
   const [auditLimit] = useState(15);
   const [selectedAuditLog, setSelectedAuditLog] = useState(null);
 
@@ -844,48 +840,8 @@ export default function AdminView({
     }
   };
 
-  const exportAuditLogs = async (format = 'csv') => {
-    try {
-      let token = await getAdminToken();
-      const params = new URLSearchParams({
-        export: 'true',
-        search: auditSearchQuery,
-        category: auditCategoryFilter,
-        role: auditRoleFilter,
-        dateRange: auditDateRange
-      });
 
-      let res = await fetch(`${API_URL}/api/admin/activity-logs?${params.toString()}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if ((res.status === 401 || res.status === 403) && token !== 'direct_admin_access_token') {
-        token = 'direct_admin_access_token';
-        res = await fetch(`${API_URL}/api/admin/activity-logs?${params.toString()}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-      }
 
-      if (!res.ok) throw new Error('Failed to retrieve logs for export.');
-      const data = await res.json();
-      const exportList = (data.logs && data.logs.length > 0) ? data.logs : (auditLogsList || []);
-
-      if (exportList.length === 0) {
-        showWarning('No activity logs match the current filters.', 'Export Notice');
-        return;
-      }
-
-      if (format === 'xlsx') {
-        const file = exportAdminActivityLogsExcel(exportList);
-        showSuccess(`Generated Excel audit log "${file}" (${exportList.length} records).`, 'Excel Export Ready');
-      } else {
-        const file = exportAdminActivityLogsCsv(exportList);
-        showSuccess(`Exported ${exportList.length} activity records to "${file}".`, 'CSV Export Ready');
-      }
-    } catch (err) {
-      showError(err.message || 'Activity log export failed.', 'Export Failed');
-    }
-  };
-  const exportAuditLogsCsv = () => exportAuditLogs('csv');
 
   // ── DATA STATE: FINANCIAL LEDGER ───────────────────────────
   const [ledgerData, setLedgerData] = useState({ onChain: [], manual: [] });
@@ -909,7 +865,9 @@ export default function AdminView({
           const data = await res.json();
           setSelectedTx(prev => prev && prev.id === tx.id ? { ...prev, Receipt_Base64: data.receiptBase64, receiptBase64: data.receiptBase64, Receipt_Url: data.receiptUrl, receiptUrl: data.receiptUrl } : prev);
         }
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in AdminView.');
+        }
     }
   };
 
@@ -960,14 +918,7 @@ export default function AdminView({
     return (ledgerData.manual || []).filter(m => (m.status || m.Status || '').toLowerCase() === 'rejected').length;
   }, [ledgerData.manual]);
 
-  const totalLedgerEth = useMemo(() => {
-    const onChainSum = (ledgerData.onChain || []).reduce((s, t) => s + parseFloat(t.amountEth || t.Amount || 0), 0);
-    // Only include un-notarized approved manual slips (never pending or rejected slips)
-    const approvedManualSum = (ledgerData.manual || [])
-      .filter(m => (m.status || m.Status || '').toLowerCase() === 'approved')
-      .reduce((s, m) => s + parseFloat(m.amountEth || 0), 0);
-    return onChainSum + approvedManualSum;
-  }, [ledgerData]);
+
 
   const totalLedgerPhp = useMemo(() => {
     const onChainPhp = (ledgerData.onChain || []).reduce((s, t) => {
@@ -1428,12 +1379,12 @@ export default function AdminView({
   };
 
   // ── DATA STATE: ON-CHAIN MODERATORS / NGOS ─────────────────
-  const [moderators, setModerators] = useState([]);
+  const [, setModerators] = useState([]);
   const [modLoading, setModLoading] = useState(false);
-  const [newModAddr, setNewModAddr] = useState('');
+
   const [modError, setModError] = useState('');
   const [modTxPending, setModTxPending] = useState(false);
-  const [modCount, setModCount] = useState(0);
+  const [, setModCount] = useState(0);
 
   const loadModerators = async () => {
     if (!contract) return;
@@ -1456,7 +1407,9 @@ export default function AdminView({
         try {
           const addr = await contract.registeredOrganizations(i);
           addrs.push(addr);
-        } catch (_) {}
+        } catch {
+            if (import.meta.env.DEV) console.debug('Optional operation failed in AdminView.');
+          }
       }
 
       const provider = contract.runner?.provider;
@@ -1467,7 +1420,9 @@ export default function AdminView({
             try {
               const b = await provider.getBalance(addr);
               bal = parseFloat(ethers.formatEther(b)).toFixed(4);
-            } catch (_) {}
+            } catch {
+                if (import.meta.env.DEV) console.debug('Optional operation failed in AdminView.');
+              }
           }
           const matchedOrg = organizations.find(
             (o) => (o.Wallet_Address || '').toLowerCase() === addr.toLowerCase()
@@ -1489,42 +1444,9 @@ export default function AdminView({
     }
   };
 
-  const handleAddModerator = async (e) => {
-    e.preventDefault();
-    const addr = newModAddr.trim();
-    if (!ethers.isAddress(addr))
-      return setModError('Please enter a valid 42-character Ethereum address (0x...).');
-    if (!contract)
-      return setModError('MetaMask is not actively connected to this admin account.');
-    if (modCount >= MAX_ORGANIZATIONS)
-      return setModError(`Smart contract limit of ${MAX_ORGANIZATIONS} organizations reached.`);
 
-    try {
-      setModTxPending(true);
-      setModError('');
-      setTxModal({ show: true, step: 1, hash: '', type: 'ADD', addr });
 
-      const tx = await contract.addOrganization(addr);
-      setTxModal({ show: true, step: 2, hash: tx.hash, type: 'ADD', addr });
-      await tx.wait();
 
-      setTxModal({ show: true, step: 3, hash: tx.hash, type: 'ADD', addr });
-      setNewModAddr('');
-      loadModerators();
-      loadOrganizations();
-    } catch (err) {
-      console.error(err);
-      setTxModal({ show: false, step: 0, hash: '', type: '', addr: '' });
-      if (err.code !== 'ACTION_REJECTED')
-        setModError(`Transaction failed: ${err.reason || err.message}`);
-    } finally {
-      setModTxPending(false);
-    }
-  };
-
-  const triggerRemoveOrganization = (addr) => {
-    setTxModal({ show: true, step: 0, hash: '', type: 'REMOVE', addr });
-  };
 
   const handleRemoveModerator = async () => {
     const addr = txModal.addr;
@@ -1774,8 +1696,8 @@ export default function AdminView({
     );
   };
 
-  const adminDisplayName = currentUser?.name || 'Governance Executive Office';
-  const adminSystemId = currentUser?.system_id || 'BBDRTS-ADMIN-2026-00001';
+
+
 
   return (
     <div className="ref-dashboard-container" data-theme={theme}>
@@ -3170,7 +3092,7 @@ export default function AdminView({
                                 <span style={{ color: 'var(--text-muted, #71717a)', display: 'block', fontSize: '0.70rem', marginBottom: '3px' }}>Blockchain Ledger Proof (Sepolia)</span>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                   <a
-                                    href={selectedAuditLog.details.txHash.startsWith('0x') ? `https://sepolia.etherscan.io/tx/${selectedAuditLog.details.txHash}` : '#'}
+                                    href={explorerLink(selectedAuditLog.details.txHash)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     style={{
@@ -3515,7 +3437,7 @@ export default function AdminView({
                     <PageGuideButton guideKey="admin.finance" />
                   </h2>
                   <p className="admin-page-sub">
-                    Reconciled Philippine payment ledger spanning GCash, Maya, Card, and Bank donations notarized gaslessly on Ethereum Sepolia.
+                    Reconciled Philippine payment ledger spanning GCash, Maya, Card, and Bank donations and their audit references.
                   </p>
                 </div>
 
@@ -3833,7 +3755,7 @@ export default function AdminView({
                                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end' }}>
                                   {tx.hasEtherscanTx && (
                                     <a
-                                      href={`https://sepolia.etherscan.io/tx/${tx.refCode}`}
+                                      href={explorerLink(tx.refCode)}
                                       target="_blank"
                                       rel="noreferrer"
                                       className="admin-header-btn secondary"
@@ -4064,7 +3986,7 @@ export default function AdminView({
                         </tr>
                       </thead>
                       <tbody>
-                        {paginatedDisbursements.map((disb) => {
+                        {paginatedDisbursements.map((disb, index) => {
                           const title = disb.title || disb.Campaign_Title || 'Relief Operation';
                           const org = disb.orgName || disb.Org_Name || 'Accredited Partner';
                           const targetPhp = disb.targetPhp || disb.Target_Amount_Php || disb.Target_Php || (disb.targetEth ? disb.targetEth * 170000 : 0);
@@ -4076,12 +3998,12 @@ export default function AdminView({
                           const impact = disb.beneficiariesImpact || disb.Beneficiaries_Impact;
                           const allocsRaw = disb.allocationsJson || disb.Allocations_Json;
                           const docUrl = disb.documentUrl || disb.Document_Url;
-                          const id = disb.id || disb.Campaign_ID || Math.random();
+                          const id = disb.id || disb.Campaign_ID || index;
 
                           let allocs = [];
                           try {
                             allocs = typeof allocsRaw === 'string' ? JSON.parse(allocsRaw) : (allocsRaw || []);
-                          } catch (_) {}
+                          } catch { /* Keep the fallback for malformed data. */ }
 
                           return (
                             <tr key={id} className="vercel-table-row">
@@ -4474,7 +4396,7 @@ export default function AdminView({
                           const target = parseFloat(c.targetAmount || 0);
                           const current = parseFloat(c.currentAmount || 0);
                           const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
-                          const catInfo = getCampaignCategoryInfo(c);
+
 
                           return (
                             <tr key={c.id} className="vercel-table-row">
@@ -5362,7 +5284,7 @@ export default function AdminView({
                   </div>
                   <div style={{ marginTop: '8px' }}>
                     <a
-                      href={`https://sepolia.etherscan.io/tx/${selectedTx.Tx_Hash}`}
+                      href={explorerLink(selectedTx.Tx_Hash)}
                       target="_blank"
                       rel="noreferrer"
                       style={{ color: '#38bdf8', fontSize: '0.74rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
@@ -5474,7 +5396,7 @@ export default function AdminView({
           const rawBoard = org.boardMembers || org.Board_Members_Json;
           const parsed = typeof rawBoard === 'string' ? JSON.parse(rawBoard) : rawBoard;
           if (Array.isArray(parsed)) boardList = parsed.filter(Boolean);
-        } catch (_) {}
+        } catch { /* Keep the fallback for malformed data. */ }
 
         // Live campaign telemetry for this NGO
         const orgCamps = (campaigns || []).filter((c) => {

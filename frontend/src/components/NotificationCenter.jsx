@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import  { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useToast } from '../context/ToastContext';
 import DisbursementProofModal from './DisbursementProofModal';
@@ -90,12 +90,12 @@ function extractCampaignInfo(notif) {
 }
 
 export default function NotificationCenter({ dbUser, theme, language = 'en', onSelectNotificationAction }) {
-  const { showSuccess, showWarning, showInfo, showError } = useToast();
+  const { showSuccess, showWarning, showInfo } = useToast();
 
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [totalCount, setTotalCount] = useState(0);
+  const [, setTotalCount] = useState(0);
   const [trashCount, setTrashCount] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(1);
@@ -103,12 +103,12 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
   const [selectedNotif, setSelectedNotif] = useState(null); // Active Detail Card Modal
   const [proofModalCamp, setProofModalCamp] = useState(null); // Active relief proof modal
   const [activeMenuId, setActiveMenuId] = useState(null); // 3-dots menu per item
-  const [currentTime, setCurrentTime] = useState(Date.now()); // Real-time timestamp ticker
+  const [currentTime, setCurrentTime] = useState(Date.now); // Real-time timestamp ticker
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const panelRef = useRef(null);
   const filterCacheRef = useRef({});
   const activeFilterRef = useRef(filter);
-  activeFilterRef.current = filter;
+  useEffect(() => { activeFilterRef.current = filter; }, [filter]);
 
   // Instant 0ms local filter helper derived from cached 'all' inbox items
   const deriveInstantFiltered = (targetFilter) => {
@@ -393,7 +393,9 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
           method: 'POST',
           headers: token ? { 'Authorization': `Bearer ${token}` } : {}
         });
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in NotificationCenter.');
+        }
     }
 
     setSelectedNotif(notif.isDeleted ? notif : { ...notif, isRead: true });
@@ -734,7 +736,7 @@ export default function NotificationCenter({ dbUser, theme, language = 'en', onS
         minute: '2-digit',
         second: '2-digit'
       });
-    } catch (_) {
+    } catch {
       return dateStr;
     }
   };

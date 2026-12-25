@@ -22,7 +22,7 @@ export default class ErrorBoundary extends React.Component {
   handleReset = () => {
     try {
       localStorage.removeItem('bbdrts_token');
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     window.location.href = '/#top';
   };
 

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { explorerLink } from '../utils/relayStatus';
+import  { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { API_URL } from '../config';
 import { realtimeSync } from '../utils/realtimeSync';
@@ -472,7 +473,7 @@ class DonorRegistry {
         const parsed = JSON.parse(saved);
         Object.entries(parsed).forEach(([k, v]) => this.cache.set(k.toLowerCase(), v));
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   }
 
   saveToStorage() {
@@ -481,7 +482,7 @@ class DonorRegistry {
       const obj = {};
       this.cache.forEach((v, k) => { obj[k] = v; });
       localStorage.setItem('bbdrts_global_donor_totals', JSON.stringify(obj));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   }
 
   subscribe(listener) {
@@ -491,7 +492,9 @@ class DonorRegistry {
 
   notify() {
     this.listeners.forEach(fn => {
-      try { fn(); } catch (_) {}
+      try { fn(); } catch {
+                      if (import.meta.env.DEV) console.debug('Optional operation failed in DonorBadge.');
+                    }
     });
   }
 
@@ -576,7 +579,9 @@ class DonorRegistry {
         this.saveToStorage();
         this.notify();
       }
-    } catch (_) {}
+    } catch {
+        if (import.meta.env.DEV) console.debug('Optional operation failed in DonorBadge.');
+      }
   }
 }
 
@@ -591,8 +596,8 @@ if (typeof window !== 'undefined') {
  * Calculates current recognized Giving Society strictly based on cumulative donations
  */
 export const getDonorTier = (arg1 = 0, arg2 = 0) => {
-  let amountEth = 0;
-  let amountPhp = 0;
+  let amountEth;
+  let amountPhp;
 
   if (typeof arg1 === 'object' && arg1 !== null) {
     amountEth = arg1.amountEth ?? 0;
@@ -1228,11 +1233,11 @@ export function DonorTierModal({
   const displayHash = isActualTx 
     ? String(effectiveTxHash) 
     : (walletAddress || '0xB8Effb4f0394946a01da9C5342fC2e70c1E99ddA');
-  const shortHash = `${displayHash.substring(0, 10)}...${displayHash.substring(displayHash.length - 8)}`;
+
   const certExplorerUrl = isActualTx
-    ? `https://sepolia.etherscan.io/tx/${displayHash}`
+    ? explorerLink(displayHash)
     : (walletAddress ? `https://sepolia.etherscan.io/address/${walletAddress}` : `https://sepolia.etherscan.io/address/0xB8Effb4f0394946a01da9C5342fC2e70c1E99ddA`);
-  const certLabel = isActualTx ? 'LATEST BLOCKCHAIN TRANSACTION HASH' : 'VERIFIED DONOR WALLET';
+
 
   const handlePrintCertificate = () => {
     window.print();
@@ -1556,7 +1561,7 @@ export function DonorTierModal({
                         <span className="dic-diploma-sig-title">{issuedDateStr}</span>
                         {isActualTx ? (
                           <a
-                            href={`https://sepolia.etherscan.io/tx/${effectiveTxHash}`}
+                            href={explorerLink(effectiveTxHash)}
                             target="_blank"
                             rel="noreferrer"
                             className="dic-diploma-hash dic-mono"
@@ -1721,7 +1726,7 @@ export function DonorTierModal({
                               <div className="dic-ledger-hash-row">
                                 {hasRealHash ? (
                                   <a
-                                    href={`https://sepolia.etherscan.io/tx/${txHashClean}`}
+                                    href={explorerLink(txHashClean)}
                                     target="_blank"
                                     rel="noreferrer"
                                     className="dic-hash-link dic-mono"

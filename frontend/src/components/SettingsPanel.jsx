@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import  { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import './SettingsPanel.css';
-import { ROLES, ROLE_META } from '../roleConfig';
+import { ROLES } from '../roleConfig';
 import { contractAddress } from '../contractConfig';
-import { shortAddr } from './CampaignCard';
+
 import { useToast } from '../context/ToastContext';
 import PageGuideButton from './PageGuideButton';
 import EditProfileModal from './EditProfileModal';
@@ -61,7 +61,7 @@ const readCachedSecurityState = (cacheKey, user) => {
           storedTfa = parsed;
         }
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   }
 
   const hasUserFlag = typeof user?.two_factor_enabled === 'boolean';
@@ -94,18 +94,14 @@ const writeCachedSecurityPatch = (cacheKey, patch) => {
   if (patch.tfaStatus) {
     try {
       sessionStorage.setItem(`bbdrts_tfa_status_${cacheKey}`, JSON.stringify(patch.tfaStatus));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   }
 };
 
 export default function SettingsPanel({
   pageTitle,
-  contract,
   currentUser,
-  walletAddress,
-  handleConnectWallet,
   handleLogout,
-  updateDbWallet,
   theme,
   themeMode,
   setTheme,
@@ -151,13 +147,13 @@ export default function SettingsPanel({
   const [isOcrExtracting, setIsOcrExtracting] = useState(false);
   const [cropFeedback, setCropFeedback] = useState('');
   const [isApplyingQrToCamps, setIsApplyingQrToCamps] = useState(false);
-  const [manualWallet, setManualWallet] = useState('');
+
   const [editModalOpen, setEditModalOpen] = useState(false);
 
   // NGO Profile Inputs & Live Preview Studio State
   const [previewNgoModalOpen, setPreviewNgoModalOpen] = useState(false);
   const [selectedNgoId, setSelectedNgoId] = useState(8);
-  const [showNgoInputs, setShowNgoInputs] = useState(false);
+  const [showNgoInputs] = useState(false);
 
   const [ngoMission, setNgoMission] = useState('');
   const [ngoLocation, setNgoLocation] = useState('');
@@ -179,7 +175,7 @@ export default function SettingsPanel({
         if (!currentUser?.preferences) return {};
         try {
           return typeof currentUser.preferences === 'string' ? JSON.parse(currentUser.preferences) : currentUser.preferences;
-        } catch (_) {
+        } catch {
           return {};
         }
       })();
@@ -212,7 +208,7 @@ export default function SettingsPanel({
           return typeof currentUser?.preferences === 'string'
             ? JSON.parse(currentUser.preferences)
             : (currentUser?.preferences || {});
-        } catch (_) {
+        } catch {
           return {};
         }
       })();
@@ -293,7 +289,7 @@ export default function SettingsPanel({
       const d = new Date(dateVal);
       if (isNaN(d.getTime())) return 'November 2026';
       return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    } catch (_) {
+    } catch {
       return 'November 2026';
     }
   }
@@ -306,11 +302,11 @@ export default function SettingsPanel({
         : (currentUser?.preferences || {});
       if (p && p[primaryKey] !== undefined) return Boolean(p[primaryKey]);
       if (p && altKey && p[altKey] !== undefined) return Boolean(p[altKey]);
-    } catch (_) {}
+    } catch { /* Keep the fallback for malformed data. */ }
     try {
       const ls = localStorage.getItem(lsKey);
       if (ls !== null) return ls !== 'false';
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     return fallback;
   };
 
@@ -319,7 +315,7 @@ export default function SettingsPanel({
   const [milestoneAlerts, setMilestoneAlerts] = useState(() => readUserPrefBool('milestone_updates', 'notifMilestones', 'bbdrts_milestone_updates', true));
   const [proofAlerts, setProofAlerts] = useState(() => readUserPrefBool('disbursement_proofs', 'notifReliefProof', 'bbdrts_disbursement_proofs', true));
   const [glassFx, setGlassFx] = useState(() => {
-    try { return localStorage.getItem('bbdrts_glass_fx') !== 'false'; } catch (_) { return true; }
+    try { return localStorage.getItem('bbdrts_glass_fx') !== 'false'; } catch { return true; }
   });
 
   useEffect(() => {
@@ -344,7 +340,7 @@ export default function SettingsPanel({
         const p = typeof user.preferences === 'string' ? JSON.parse(user.preferences) : user.preferences;
         if (p?.is_anonymous !== undefined) return Boolean(p.is_anonymous);
         if (p?.anonymous !== undefined) return Boolean(p.anonymous);
-      } catch (_) {}
+      } catch { /* Keep the fallback for malformed data. */ }
     }
     if (typeof window !== 'undefined') {
       const userKey = `bbdrts_anon_default_${user.id || user.email}`;
@@ -363,7 +359,7 @@ export default function SettingsPanel({
         const p = typeof user.preferences === 'string' ? JSON.parse(user.preferences) : user.preferences;
         if (p?.show_badge !== undefined) return Boolean(p.show_badge);
         if (p?.hide_badge !== undefined) return !p.hide_badge;
-      } catch (_) {}
+      } catch { /* Keep the fallback for malformed data. */ }
     }
     if (typeof window !== 'undefined') {
       const userKey = `bbdrts_show_badge_${user.id || user.email}`;
@@ -400,7 +396,7 @@ export default function SettingsPanel({
         currentPrefs = typeof currentUser.preferences === 'string'
           ? JSON.parse(currentUser.preferences)
           : (currentUser.preferences || {});
-      } catch (_) {}
+      } catch { /* Keep the fallback for malformed data. */ }
 
       const updatedPrefs = { ...currentPrefs, is_anonymous: nextVal, anonymous: nextVal };
       const updatedUser = { ...currentUser, is_anonymous: nextVal, preferences: updatedPrefs };
@@ -448,7 +444,7 @@ export default function SettingsPanel({
         currentPrefs = typeof currentUser.preferences === 'string'
           ? JSON.parse(currentUser.preferences)
           : (currentUser.preferences || {});
-      } catch (_) {}
+      } catch { /* Keep the fallback for malformed data. */ }
 
       const updatedPrefs = { ...currentPrefs, show_badge: nextVal, hide_badge: !nextVal };
       const updatedUser = { ...currentUser, show_badge: nextVal, hide_badge: !nextVal, preferences: updatedPrefs };
@@ -487,14 +483,14 @@ export default function SettingsPanel({
       if (key === 'glass_fx' && typeof document !== 'undefined') {
         document.documentElement.setAttribute('data-glass-fx', val ? 'true' : 'false');
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
 
     let currentPrefs = {};
     try {
       currentPrefs = typeof currentUser?.preferences === 'string'
         ? JSON.parse(currentUser.preferences)
         : (currentUser?.preferences || {});
-    } catch (_) {}
+    } catch { /* Keep the fallback for malformed data. */ }
 
     const updatedPrefs = {
       ...currentPrefs,
@@ -535,7 +531,7 @@ export default function SettingsPanel({
     try {
       localStorage.setItem('bbdrts_glass_fx', 'true');
       document.documentElement.setAttribute('data-glass-fx', 'true');
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     showSuccess('Appearance, language, and accessibility preferences restored to defaults.', 'Preferences Reset');
   };
 
@@ -841,7 +837,7 @@ export default function SettingsPanel({
       } else {
         setRelayerStatus({ online: false });
       }
-    } catch (_) {
+    } catch {
       setSystemHealth({ status: 'degraded' });
     } finally {
       setHealthLoading(false);
@@ -974,7 +970,7 @@ export default function SettingsPanel({
         const normRole = String(currentUser?.role || 'donor').toLowerCase();
         localStorage.removeItem(`bbdrts_trusted_device_${normRole}_${cleanEmail}`);
         localStorage.removeItem(`bbdrts_trusted_device_${cleanEmail}`);
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
       showSuccess(data.message || '30-day trusted device exemptions cleared.', 'Trusted Devices Cleared');
     } catch (err) {
       showError(err.message, 'Action Failed');
@@ -1395,7 +1391,7 @@ export default function SettingsPanel({
         } else {
           setCropFeedback('QR code image attached.');
         }
-      } catch (_) {
+      } catch {
         setCropFeedback('QR code image attached.');
       } finally {
         setIsOcrExtracting(false);
@@ -1572,7 +1568,7 @@ export default function SettingsPanel({
 
   if (!currentUser) return null;
 
-  const roleMeta = ROLE_META[currentUser.role] || ROLE_META[ROLES.PUBLIC];
+
   const isOrg = currentUser?.role === ROLES.ORGANIZATION || currentUser?.role === 'organization';
   const isAdmin = currentUser?.role === ROLES.ADMIN || currentUser?.role === 'admin';
 
@@ -1605,7 +1601,7 @@ export default function SettingsPanel({
     if (!currentUser?.preferences) return {};
     try {
       return typeof currentUser.preferences === 'string' ? JSON.parse(currentUser.preferences) : (currentUser.preferences || {});
-    } catch (_) {
+    } catch {
       return {};
     }
   })();
@@ -1644,14 +1640,14 @@ export default function SettingsPanel({
     try {
       navigator.clipboard.writeText(systemId);
       showSuccess('Account ID copied to clipboard.', 'Copied');
-    } catch (_) {}
+    } catch { /* Clipboard access is optional. */ }
   };
 
   const handleCopyContract = () => {
     try {
       navigator.clipboard.writeText(contractAddress);
       showSuccess('Public audit contract address copied.', 'Copied');
-    } catch (_) {}
+    } catch { /* Clipboard access is optional. */ }
   };
 
   return (
@@ -2899,7 +2895,7 @@ export default function SettingsPanel({
               <div>
                 <h4 className="vs-card-title">Gasless Sepolia Audit Contract</h4>
                 <p className="vs-card-desc">
-                  No MetaMask or cryptocurrency wallet is required. Every verified PHP contribution and NGO disbursement proof is notarized on Ethereum Sepolia via our gasless backend relayer.
+                  No MetaMask or cryptocurrency wallet is required. Confirmed Sepolia transactions have explorer links. Offline audit records have local references.
                 </p>
               </div>
               <div className="vs-standing-pill">
@@ -3496,7 +3492,7 @@ export default function SettingsPanel({
                           localStorage.setItem('bbdrts_tour_force_launch', 'true');
                           onStartTour();
                           showSuccess('Interactive onboarding walkthrough restarted.', 'Tour Launched');
-                        } catch (_) {}
+                        } catch { /* Storage can be unavailable in private browsing. */ }
                       }}
                     >
                       <span>Replay Tour</span>

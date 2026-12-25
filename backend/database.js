@@ -76,7 +76,7 @@ function initSqlite() {
     if (!sqlite3) {
       return reject(new Error('SQLite native driver is not available on this host. Please configure MySQL (DB_HOST, DB_USER, DB_PASSWORD).'));
     }
-    const dbPath = path.resolve(__dirname, 'blockchain_relief.db');
+    const dbPath = process.env.SQLITE_PATH || path.resolve(__dirname, 'blockchain_relief.db');
     sqliteDb = new sqlite3.Database(dbPath, (err) => {
       if (err) return reject(err);
       console.log('✅ Connected to local SQLite Database (Zero-Config Fallback).');
@@ -428,6 +428,46 @@ function initSqlite() {
         sqliteDb.run(`ALTER TABLE MANUAL_DONATION ADD COLUMN Ai_Validation_Status TEXT`, () => {});
         sqliteDb.run(`ALTER TABLE MANUAL_DONATION ADD COLUMN Ai_Audit_Notes TEXT`, () => {});
 
+        sqliteDb.run('ALTER TABLE MANUAL_DONATION ADD COLUMN Tx_Hash TEXT', err => {
+          if (err && !/duplicate column name/i.test(err.message)) reject(err);
+        });
+        sqliteDb.exec(`
+          CREATE TABLE IF NOT EXISTS RELAY_AUDIT (
+          Reference_ID VARCHAR(120) PRIMARY KEY,
+          Campaign_ID INTEGER NOT NULL,
+          Intent_ID INTEGER UNIQUE,
+          Relay_State VARCHAR(16) NOT NULL,
+          Block_Number BIGINT,
+          Checked_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+          CREATE TABLE IF NOT EXISTS PAYMENT_INTENT (
+            Intent_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+            Tracking_Code TEXT UNIQUE NOT NULL,
+            Mode TEXT NOT NULL DEFAULT 'DIRECT_QR',
+            Campaign_ID INTEGER NOT NULL,
+            Org_ID INTEGER NULL,
+            Donor_ID INTEGER NULL,
+            Donor_Name TEXT NULL,
+            Donor_Email TEXT NULL,
+            Payment_Method TEXT NOT NULL DEFAULT 'GCash',
+            Amount_Php DECIMAL(18, 2) NOT NULL,
+            Gateway_Fee_Php DECIMAL(18, 2) DEFAULT 0,
+            Total_Charged_Php DECIMAL(18, 2) DEFAULT 0,
+            Amount_Eth DECIMAL(36, 18) NOT NULL,
+            Is_Anonymous BOOLEAN DEFAULT 0,
+            Gateway_Session_ID TEXT NULL,
+            Gateway_Checkout_Url TEXT NULL,
+            Status TEXT NOT NULL DEFAULT 'PENDING_PROOF',
+            Tx_Hash TEXT NULL,
+            Manual_ID INTEGER NULL,
+            Created_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            Completed_At TIMESTAMP NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_pi_donor ON PAYMENT_INTENT (Donor_ID, Status);
+          CREATE INDEX IF NOT EXISTS idx_pi_campaign ON PAYMENT_INTENT (Campaign_ID, Status);
+          CREATE INDEX IF NOT EXISTS idx_pi_session ON PAYMENT_INTENT (Gateway_Session_ID);
+        `, err => { if (err) reject(err); });
+
         sqliteDb.run(`
           CREATE TABLE IF NOT EXISTS NOTIFICATIONS (
             Notification_ID INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -593,6 +633,10 @@ function initSqlite() {
 
 // ── Dual Database Initialization ─────────────────────────────
 async function initializeDatabase() {
+  if (process.env.DB_DRIVER === 'sqlite') {
+    activeDriver = 'sqlite';
+    return initSqlite();
+  }
   try {
     // Auto-create the database on both local and cloud (TiDB/MySQL)
     try {
@@ -986,6 +1030,21 @@ async function initializeDatabase() {
     try { await mysqlPool.query(`ALTER TABLE MANUAL_DONATION ADD COLUMN Ai_Validation_Status VARCHAR(100)`); } catch (_) {}
     try { await mysqlPool.query(`ALTER TABLE MANUAL_DONATION ADD COLUMN Ai_Audit_Notes LONGTEXT`); } catch (_) {}
 
+    try {
+      await mysqlPool.query('ALTER TABLE MANUAL_DONATION ADD COLUMN Tx_Hash VARCHAR(120)');
+    } catch (err) {
+      if (err.code !== 'ER_DUP_FIELDNAME') throw err;
+    }
+    await mysqlPool.query(`
+      CREATE TABLE IF NOT EXISTS RELAY_AUDIT (
+          Reference_ID VARCHAR(120) PRIMARY KEY,
+          Campaign_ID INTEGER NOT NULL,
+          Intent_ID INTEGER UNIQUE,
+          Relay_State VARCHAR(16) NOT NULL,
+          Block_Number BIGINT,
+          Checked_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
     await mysqlPool.query(`
       CREATE TABLE IF NOT EXISTS PAYMENT_INTENT (
         Intent_ID INT AUTO_INCREMENT PRIMARY KEY,
@@ -1207,7 +1266,7 @@ setInterval(async () => {
       await mysqlPool.query('SELECT 1');
     } catch (_) {}
   }
-}, 20000);
+}, 20000).unref();
 
 // Universal Query Helper compatible with both MySQL and SQLite
 module.exports = {
@@ -1244,6 +1303,7 @@ module.exports = {
       }
     });
   },
+  ready: initPromise,
   getActiveDriver: () => activeDriver,
   getDbConfig: () => ({
     host: dbConfig.host,

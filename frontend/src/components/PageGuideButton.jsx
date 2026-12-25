@@ -19,7 +19,7 @@ function resolveVisibleElement(selectorOrList) {
       if (rect.width > 0 && rect.height > 0) {
         return el;
       }
-    } catch (_) {
+    } catch {
       // Ignore invalid selector
     }
   }

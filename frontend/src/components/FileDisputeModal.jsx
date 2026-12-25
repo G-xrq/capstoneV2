@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { explorerLink } from '../utils/relayStatus';
+import  { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import '../styles/FileDisputeModal.css';
 
@@ -319,7 +320,7 @@ export default function FileDisputeModal({
                           <span><strong>Audit Ref:</strong></span>
                           {String(activeTicket.adjustmentTxHash).startsWith('0x') ? (
                             <a
-                              href={`https://sepolia.etherscan.io/tx/${activeTicket.adjustmentTxHash}`}
+                              href={explorerLink(activeTicket.adjustmentTxHash)}
                               target="_blank"
                               rel="noopener noreferrer"
                               style={{ fontFamily: 'monospace', color: '#38bdf8' }}

@@ -86,13 +86,7 @@ const MAINTENANCE_CATEGORIES = [
   }
 ];
 
-function toDatetimeLocal(val) {
-  if (!val) return '';
-  const d = new Date(val);
-  if (isNaN(d.getTime())) return '';
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+
 
 function formatFriendlyDateTime(val) {
   if (!val) return '';
@@ -444,7 +438,7 @@ export default function AdminMaintenancePanel({ onMaintenanceStateChange, forced
     });
   };
 
-  const handleSetStartNow = () => handleSetStartOffset(0);
+
 
   const handleSetDurationFromStart = (durationMins) => {
     setIsEndOpenEnded(false);
@@ -528,7 +522,7 @@ export default function AdminMaintenancePanel({ onMaintenanceStateChange, forced
       }
       try {
         localStorage.setItem('bbdrts_maintenance', JSON.stringify(savedConfig));
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
       window.dispatchEvent(new CustomEvent('bbdrts_maintenance_changed', { detail: savedConfig }));
 
       showSuccess(

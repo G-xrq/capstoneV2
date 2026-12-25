@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import  { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
@@ -14,7 +14,6 @@ export default function LeaderboardModal({
   walletAddress,
   theme = 'default',
   onOpenNgoProfile,
-  onConnectWallet,
   onLogin
 }) {
   const [activeTab, setActiveTab] = useState('donors'); // 'donors' | 'ngos'
@@ -100,7 +99,7 @@ export default function LeaderboardModal({
           const json = await res.json();
           if (json) setData(json);
         }
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
     },
     { enabled: isOpen, debounceMs: 300 }
   );
@@ -142,7 +141,7 @@ export default function LeaderboardModal({
     if (!text) return;
     try {
       navigator.clipboard.writeText(text);
-    } catch (_) {}
+    } catch { /* Clipboard access is optional. */ }
     setCopiedKey(key);
     if (customFeedback) {
       setShareFeedback(customFeedback);
@@ -172,7 +171,9 @@ export default function LeaderboardModal({
           url: window.location.origin
         });
         return;
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in LeaderboardModal.');
+        }
     }
 
     handleCopy(shareText, item.id, 'Share message copied to clipboard');

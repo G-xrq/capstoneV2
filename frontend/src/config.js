@@ -34,7 +34,7 @@ export async function apiFetch(url, options = {}, timeoutMs = 35000) {
     return response;
   } catch (err) {
     if (err.name === 'AbortError') {
-      throw new Error('Connection timed out. The cloud server may have been waking up from standby. Please try again now that it is awake.');
+      throw new Error('Connection timed out. The cloud server may have been waking up from standby. Please try again now that it is awake.', { cause: err });
     }
     throw err;
   } finally {

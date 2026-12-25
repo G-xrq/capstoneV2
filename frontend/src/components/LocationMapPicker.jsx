@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import  { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import './DisasterRadarHeatmap.css';
 import PH_PROVINCES from '../data/philippines_provinces.json';
 import { API_URL } from '../config';
 import { getRegionForProvince } from '../data/philippineGeoData';
 import {
-  findNearestPhilippineAnchor,
+
   resolvePhilippineZip,
   getRegionForProvinceName,
   resolveAccurateBarangayAndStreet,
@@ -348,7 +348,9 @@ export default function LocationMapPicker({
           return;
         }
       }
-    } catch (_) {}
+    } catch {
+        if (import.meta.env.DEV) console.debug('Optional operation failed in LocationMapPicker.');
+      }
 
     // Priority 2: Direct Photon fallback (honest fields only, zero hallucinated landmarks/cities)
     try {
@@ -394,7 +396,9 @@ export default function LocationMapPicker({
           return;
         }
       }
-    } catch (_) {}
+    } catch {
+        if (import.meta.env.DEV) console.debug('Optional operation failed in LocationMapPicker.');
+      }
 
     if (seq !== reverseSeqRef.current) return;
     // Priority 3: Honest proximity-bounded offline fallback
@@ -576,7 +580,7 @@ export default function LocationMapPicker({
             return;
           }
         }
-      } catch (e) {
+      } catch {
         // continue
       }
     }
@@ -605,7 +609,7 @@ export default function LocationMapPicker({
             return;
           }
         }
-      } catch (e) {
+      } catch {
         // continue
       }
 
@@ -622,7 +626,7 @@ export default function LocationMapPicker({
             return;
           }
         }
-      } catch (e) {
+      } catch {
         // continue
       }
     }

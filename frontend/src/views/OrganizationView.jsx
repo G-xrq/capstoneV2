@@ -1,6 +1,7 @@
+import { explorerLink } from '../utils/relayStatus';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { ethers } from 'ethers';
+
 import { isLocalhost, API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import { useMobileSidebarSwipe } from '../hooks/useMobileSidebarSwipe';
@@ -8,7 +9,7 @@ import { getSearchShortcutLabel } from '../utils/keyboardShortcuts';
 import { blurFacesInImage, preloadFaceDetector } from '../utils/facePrivacyBlur';
 import FaceBlurEditorModal from '../components/FaceBlurEditorModal';
 import LiveCounter from '../components/LiveCounter';
-import CampaignCard, { shortAddr, formatCampaignTitle, formatEthAmt, progressPct, getOrgDisplayName, getCampaignTags, getCampaignAuditDetails, getCampaignCategoryInfo, getCampaignCoverData } from '../components/CampaignCard';
+import CampaignCard, { shortAddr, formatCampaignTitle, progressPct, getOrgDisplayName, getCampaignTags, getCampaignAuditDetails, getCampaignCategoryInfo, getCampaignCoverData } from '../components/CampaignCard';
 import LocationMapPicker from '../components/LocationMapPicker';
 import BarangayCombobox from '../components/BarangayCombobox';
 import { ROLES } from '../roleConfig';
@@ -29,15 +30,14 @@ import OrgDisputesPanel from '../components/OrgDisputesPanel';
 import GeistSelect, { GeistMultiSelect } from '../components/GeistSelect';
 import { useToast } from '../context/ToastContext';
 import { getRegions, getRegionForProvince } from '../data/philippineGeoData';
-import { CONTRACT_ADDRESS } from '../contractConfig';
+
 import { autoCropQrScreenshot, extractQrVoucherText } from '../utils/qrCropper';
 import { formatPhoneNumber } from '../utils/formatters';
 import { getWorkspaceStrings } from '../data/workspaceTranslations';
 import { isScopeBlockedNow } from '../utils/maintenanceWindow';
 import {
-  exportNgoLedgerCsv,
-  exportNgoLedgerExcel,
-  exportNgoAuditPdf,
+
+
   printDonationVoucher
 } from '../utils/reportExporter';
 import './ReferenceDashboard.css';
@@ -110,14 +110,13 @@ export default function OrganizationView({
   setHighContrast,
   lowBandwidthMode = false,
   setLowBandwidthMode,
+  onProfileUpdated,
   onActiveTabChange
 }) {
   const { showSuccess, showWarning, showError } = useToast();
   const wt = useMemo(() => getWorkspaceStrings(language), [language]);
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [showNgoGuide, setShowNgoGuide] = useState(() => {
-    try { return localStorage.getItem('bbdrts_dismiss_ngo_guide') !== 'true'; } catch (_) { return true; }
-  });
+
 
   // Live Dashboard Section Broadcast to ReliefAI
   const lastOrgTabRef = useRef(null);
@@ -146,7 +145,7 @@ export default function OrganizationView({
     if (typeof onActiveTabChange === 'function') {
       onActiveTabChange(activeTab, metaPayload);
     }
-  }, [activeTab, onActiveTabChange]);
+  }, [activeTab, onActiveTabChange, currentUser?.Org_Name, currentUser?.organization_name, currentUser?.org_name]);
 
 
 
@@ -159,10 +158,10 @@ export default function OrganizationView({
   const [searchQueryAll, setSearchQueryAll] = useState('');
   const [currentPageAll, setCurrentPageAll] = useState(1);
 
-  const [showCausesDropdownAll, setShowCausesDropdownAll] = useState(false);
-  const [showPrioritiesDropdownAll, setShowPrioritiesDropdownAll] = useState(false);
-  const [showTagsDropdownAll, setShowTagsDropdownAll] = useState(false);
-  const [showSortDropdownAll, setShowSortDropdownAll] = useState(false);
+  const [, setShowCausesDropdownAll] = useState(false);
+  const [, setShowPrioritiesDropdownAll] = useState(false);
+  const [, setShowTagsDropdownAll] = useState(false);
+  const [, setShowSortDropdownAll] = useState(false);
 
   const causesDropdownRefAll = useRef(null);
   const prioritiesDropdownRefAll = useRef(null);
@@ -179,10 +178,10 @@ export default function OrganizationView({
   const [searchQueryMy, setSearchQueryMy] = useState('');
   const [currentPageMy, setCurrentPageMy] = useState(1);
 
-  const [showCausesDropdownMy, setShowCausesDropdownMy] = useState(false);
-  const [showPrioritiesDropdownMy, setShowPrioritiesDropdownMy] = useState(false);
-  const [showTagsDropdownMy, setShowTagsDropdownMy] = useState(false);
-  const [showSortDropdownMy, setShowSortDropdownMy] = useState(false);
+  const [, setShowCausesDropdownMy] = useState(false);
+  const [, setShowPrioritiesDropdownMy] = useState(false);
+  const [, setShowTagsDropdownMy] = useState(false);
+  const [, setShowSortDropdownMy] = useState(false);
 
   const causesDropdownRefMy = useRef(null);
   const prioritiesDropdownRefMy = useRef(null);
@@ -229,14 +228,14 @@ export default function OrganizationView({
     setViewModeOrg(target);
     try {
       localStorage.setItem('bbdrts_campaign_view_mode', target);
-    } catch { }
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   const campaignsPerPage = viewModeOrg === 'list' ? 4 : 6;
 
   // Responsive Left-Flush Sidebar State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem('bbdrts_sidebar_collapsed') === 'true'; } catch (_) { return false; }
+    try { return localStorage.getItem('bbdrts_sidebar_collapsed') === 'true'; } catch { return false; }
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   useMobileSidebarSwipe(mobileSidebarOpen, setMobileSidebarOpen);
@@ -256,7 +255,7 @@ export default function OrganizationView({
       try {
         localStorage.setItem('bbdrts_sidebar_collapsed', String(next));
         document.body.setAttribute('data-sidebar-collapsed', String(next));
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
       window.dispatchEvent(new CustomEvent('bbdrts_sidebar_changed', { detail: { collapsed: next } }));
       return next;
     });
@@ -266,7 +265,7 @@ export default function OrganizationView({
     try {
       const isCollapsed = localStorage.getItem('bbdrts_sidebar_collapsed') === 'true';
       document.body.setAttribute('data-sidebar-collapsed', String(isCollapsed));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   }, []);
 
   useEffect(() => {
@@ -330,7 +329,7 @@ export default function OrganizationView({
     try {
       const c = localStorage.getItem('bbdrts_maintenance');
       return c ? JSON.parse(c) : null;
-    } catch (_) { return null; }
+    } catch { return null; }
   });
   const [maintNowMs, setMaintNowMs] = useState(() => Date.now());
 
@@ -784,13 +783,13 @@ export default function OrganizationView({
   const [selectedTags, setSelectedTags] = useState([]);
   const manuallySelectedTagsRef = useRef(new Set());
   const manuallyDeselectedTagsRef = useRef(new Set());
-  const autoDetectedTagsRef = useRef([]);
+  const [autoDetectedTags, setAutoDetectedTags] = useState([]);
 
   const handleTitleChange = (newTitle) => {
     setTitle(newTitle);
     const newDetected = detectTagsFromTitle(newTitle);
-    const oldDetected = autoDetectedTagsRef.current;
-    autoDetectedTagsRef.current = newDetected;
+    const oldDetected = autoDetectedTags;
+    setAutoDetectedTags(newDetected);
 
     // Auto-select category if user hasn't manually overridden
     if (!manuallySelectedCategoryRef.current) {
@@ -855,9 +854,9 @@ export default function OrganizationView({
   const deliveryDateContainerRef = useRef(null);
 
   // Custom Dropdowns for Category & Urgency (matching Web3 Calendar UI)
-  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [, setShowCategoryDropdown] = useState(false);
   const categoryDropdownRef = useRef(null);
-  const [showUrgencyDropdown, setShowUrgencyDropdown] = useState(false);
+  const [, setShowUrgencyDropdown] = useState(false);
   const urgencyDropdownRef = useRef(null);
 
   useEffect(() => {
@@ -973,7 +972,7 @@ export default function OrganizationView({
   const [documentUrl, setDocumentUrl] = useState('');
   const [contactInfo, setContactInfo] = useState('');
   const [contactList, setContactList] = useState(['']);
-  const [showAllTags, setShowAllTags] = useState(false);
+
 
   const handleAddContact = () => {
     if (contactList.length >= 5) return;
@@ -1002,14 +1001,7 @@ export default function OrganizationView({
     });
   };
 
-  const formatUrgencyDisplay = (urg) => {
-    if (!urg) return '';
-    const u = String(urg).toUpperCase();
-    if (u.includes('HIGH') || u.includes('CRITICAL')) return 'Critical Emergency (≤ 5 Days)';
-    if (u.includes('MEDIUM') || u.includes('URGENT') || u.includes('REHAB')) return 'Urgent Relief (6–14 Days)';
-    if (u.includes('STABLE') || u.includes('STANDARD') || u.includes('CHARITABLE')) return 'Standard Operations (> 14 Days)';
-    return urg;
-  };
+
 
   // Multi-Channel Payment Settings State
   const [activePaymentChannelTab, setActivePaymentChannelTab] = useState('gcash');
@@ -1025,7 +1017,7 @@ export default function OrganizationView({
   const [bankQrUrl, setBankQrUrl] = useState('');
   const [description, setDescription] = useState('');
   const [creating, setCreating] = useState(false);
-  const [bypassMetaMaskLocal, setBypassMetaMaskLocal] = useState(true);
+
   const [showDeclareDepositModal, setShowDeclareDepositModal] = useState(false);
   const [txModal, setTxModal] = useState({ show: false, step: 0, hash: '', type: '', error: '', isLocal: false });
 
@@ -1217,7 +1209,7 @@ export default function OrganizationView({
         } else {
           showSuccess('GCash QR Code uploaded successfully!', 'QR Code Attached');
         }
-      } catch (_) {
+      } catch {
         showSuccess(wasCropped ? 'Clean GCash QR code extracted cleanly!' : 'GCash QR Code uploaded successfully!', 'QR Code Attached');
       }
     } catch (err) {
@@ -1254,7 +1246,7 @@ export default function OrganizationView({
         } else {
           showSuccess('Maya QR Code uploaded successfully!', 'QR Code Attached');
         }
-      } catch (_) {
+      } catch {
         showSuccess(wasCropped ? 'Clean Maya QR code extracted cleanly!' : 'Maya QR Code uploaded successfully!', 'QR Code Attached');
       }
     } catch (err) {
@@ -1282,9 +1274,11 @@ export default function OrganizationView({
           showSuccess(`Pure Bank QR extracted · Account holder detected: ${detectedName}`, 'QR & Recipient Ready');
           return;
         }
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in OrganizationView.');
+        }
       showSuccess(cropResult.wasCropped ? 'Clean Bank QR code extracted!' : 'Bank Transfer QR Code uploaded successfully!', 'QR Code Attached');
-    } catch (_) {
+    } catch {
       const reader = new FileReader();
       reader.onload = (uploadEvent) => {
         setBankQrUrl(uploadEvent.target.result);
@@ -1491,7 +1485,7 @@ export default function OrganizationView({
     if (currentUser.preferences) {
       try {
         prefs = typeof currentUser.preferences === 'string' ? JSON.parse(currentUser.preferences) : currentUser.preferences;
-      } catch (_) { }
+      } catch { /* Keep the fallback for malformed data. */ }
     }
 
     const gNum = (currentUser.gcash_number || prefs.gcash_number || '').trim();
@@ -1620,13 +1614,13 @@ export default function OrganizationView({
     { value: 'GOAL_LOW', label: 'Lowest Goal', icon: 'arrow_downward' }
   ];
 
-  const selectedCauseObjAll = CAUSE_OPTIONS.find(o => o.value === categoryFilterAll) || CAUSE_OPTIONS[0];
-  const selectedPriorityObjAll = PRIORITY_OPTIONS.find(o => o.value === urgencyFilterAll) || PRIORITY_OPTIONS[0];
-  const selectedSortObjAll = SORT_OPTIONS.find(o => o.value === campaignSortAll) || SORT_OPTIONS[0];
 
-  const selectedCauseObjMy = CAUSE_OPTIONS.find(o => o.value === categoryFilterMy) || CAUSE_OPTIONS[0];
-  const selectedPriorityObjMy = PRIORITY_OPTIONS.find(o => o.value === urgencyFilterMy) || PRIORITY_OPTIONS[0];
-  const selectedSortObjMy = SORT_OPTIONS.find(o => o.value === campaignSortMy) || SORT_OPTIONS[0];
+
+
+
+
+
+
 
   // Available tags & counts for All Campaigns
   const { availableTagsAll, tagCountsAll } = useMemo(() => {
@@ -1917,8 +1911,8 @@ export default function OrganizationView({
   const [registeredAddress, setRegisteredAddress] = useState('');
   const [repName, setRepName] = useState('');
   const [repPosition, setRepPosition] = useState('');
-  const [repIdType, setRepIdType] = useState('Philippine Passport');
-  const [repIdNo, setRepIdNo] = useState('');
+  const [, setRepIdType] = useState('Philippine Passport');
+  const [, setRepIdNo] = useState('');
   const [primaryIdType, setPrimaryIdType] = useState('Philippine Passport');
   const [primaryIdNumber, setPrimaryIdNumber] = useState('');
   const [primaryIdUrl, setPrimaryIdUrl] = useState('');
@@ -1992,7 +1986,7 @@ export default function OrganizationView({
             }, 350);
           }
         }, 120);
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
     };
 
     tryLaunchTour();
@@ -2090,7 +2084,7 @@ export default function OrganizationView({
     }
   ], []);
 
-  const fetchKycData = async (arg) => {
+  async function fetchKycData(arg) {
     const silent = Boolean(arg && typeof arg === 'object' && arg.silent === true);
     try {
       if (!silent) setKycLoading(true);
@@ -2332,7 +2326,7 @@ export default function OrganizationView({
 
       if (res.ok && data.success) {
         showSuccess(data.message || 'Verification Successful! Your organization is now accredited.', 'Verification Approved');
-        if (currentUser) currentUser.verification_status = 'Approved';
+        if (currentUser) onProfileUpdated?.({ ...currentUser, verification_status: 'Approved' });
         await fetchKycData();
       } else if (data.verification_status === 'Flagged') {
         showError(data.error || 'Maximum verification attempts exceeded. Account flagged for admin review.', 'Account Flagged');
@@ -2558,38 +2552,11 @@ export default function OrganizationView({
   const getNgoDisplayTitle = () =>
     currentUser?.org_name || currentUser?.name || currentUser?.organization_name || 'Verified NGO';
 
-  const handleExportLedgerCsv = () => {
-    setNgoLedgerExportOpen(false);
-    const list = filteredLedger && filteredLedger.length > 0 ? filteredLedger : (orgDonations || []);
-    const file = exportNgoLedgerCsv({
-      orgName: getNgoDisplayTitle(),
-      donations: list,
-      campaigns
-    });
-    showSuccess(`Exported ${list.length} ledger record${list.length === 1 ? '' : 's'} to "${file}".`, 'CSV Export Ready');
-  };
 
-  const handleExportLedgerExcel = () => {
-    setNgoLedgerExportOpen(false);
-    const list = filteredLedger && filteredLedger.length > 0 ? filteredLedger : (orgDonations || []);
-    const file = exportNgoLedgerExcel({
-      orgName: getNgoDisplayTitle(),
-      donations: list,
-      campaigns
-    });
-    showSuccess(`Generated Excel audit workbook "${file}" (${list.length} records).`, 'Excel Export Ready');
-  };
 
-  const handleExportLedgerPdf = () => {
-    setNgoLedgerExportOpen(false);
-    const list = filteredLedger && filteredLedger.length > 0 ? filteredLedger : (orgDonations || []);
-    exportNgoAuditPdf({
-      orgName: getNgoDisplayTitle(),
-      donations: list,
-      campaigns
-    });
-    showSuccess('Opened formatted A4 NGO Financial Audit Report.', 'Audit PDF Ready');
-  };
+
+
+
 
   // Deploy Campaign Logic
   const handleCreateCampaign = async (e) => {
@@ -2679,7 +2646,9 @@ export default function OrganizationView({
                 }
               }
             }
-          } catch (_) {}
+          } catch {
+              if (import.meta.env.DEV) console.debug('Optional operation failed in OrganizationView.');
+            }
         }
 
         const payload = {
@@ -2780,14 +2749,14 @@ export default function OrganizationView({
       setAutoCloseOnGoal(false);
       setUrgency('');
       setSelectedTags([]);
-      autoDetectedTagsRef.current = [];
+      setAutoDetectedTags([]);
       manuallySelectedTagsRef.current.clear();
       manuallyDeselectedTagsRef.current.clear();
       setDeployStep(1);
       fetchCampaigns();
       fetchOrgDonations();
       showSuccess(
-        'Campaign successfully deployed and notarized on the blockchain!',
+        'Campaign created successfully!',
         'Campaign Active'
       );
     } catch (err) {
@@ -3452,7 +3421,7 @@ export default function OrganizationView({
                                         <>
                                           <span style={{ opacity: 0.35 }}>·</span>
                                           <a
-                                            href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                                            href={explorerLink(txHash)}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="dbo-feed-link"
@@ -4281,9 +4250,9 @@ export default function OrganizationView({
                         <div className="dc-span-full">
                           <label className="deploy-input-label">
                             <span>Campaign Title <span className="deploy-required-star">*</span></span>
-                            {Array.isArray(autoDetectedTagsRef.current) && autoDetectedTagsRef.current.length > 0 && (
+                            {Array.isArray(autoDetectedTags) && autoDetectedTags.length > 0 && (
                               <span className="dc-hint-accent">
-                                {autoDetectedTagsRef.current.length} focus tags auto-matched
+                                {autoDetectedTags.length} focus tags auto-matched
                               </span>
                             )}
                           </label>
@@ -5097,7 +5066,7 @@ export default function OrganizationView({
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                           {[...(category === 'CD' ? CHARITY_TAGS : DISASTER_TAGS), ...PRESET_CAMPAIGN_TAGS.filter(t => !(category === 'CD' ? CHARITY_TAGS : DISASTER_TAGS).includes(t))].map((tag) => {
                             const isSelected = selectedTags.includes(tag);
-                            const isAuto = autoDetectedTagsRef.current.includes(tag) && isSelected;
+                            const isAuto = autoDetectedTags.includes(tag) && isSelected;
                             return (
                               <button
                                 key={tag}
@@ -6301,7 +6270,7 @@ export default function OrganizationView({
                   } else {
                     showError(data.error || 'Batch verification failed.', 'Batch Verification Error');
                   }
-                } catch (err) {
+                } catch {
                   showError('Failed to connect to server for batch verification.', 'Connection Error');
                 } finally {
                   setBatchVerifying(false);
@@ -6877,7 +6846,7 @@ export default function OrganizationView({
                   const isMaya = method.includes('MAYA');
                   const donorDisplay = d.isAnonymous ? 'Anonymous Supporter' : (d.donorName || 'Public Philanthropist');
                   const phpVal = Math.round(parseFloat(d.amount || 0) * 170000);
-                  const ethVal = parseFloat(d.amount || 0).toFixed(4);
+
 
                   const variancePhp = d.variancePhp !== undefined && d.variancePhp !== null ? Number(d.variancePhp) : 0;
                   const declaredPhp = d.declaredPhp !== undefined && d.declaredPhp !== null ? Number(d.declaredPhp) : (variancePhp !== 0 ? (phpVal - variancePhp) : phpVal);
@@ -7110,9 +7079,9 @@ export default function OrganizationView({
                           <span>Copy</span>
                         </button>
 
-                        {d.txHash && !d.txHash.startsWith('MOCK') && (
+                        {explorerLink(d.txHash) && (
                           <a
-                            href={`https://sepolia.etherscan.io/tx/${d.txHash}`}
+                            href={explorerLink(d.txHash)}
                             target="_blank"
                             rel="noreferrer"
                             style={{
@@ -7376,9 +7345,9 @@ export default function OrganizationView({
                                 >
                                   Voucher
                                 </button>
-                                {d.txHash && !d.txHash.startsWith('MOCK') && (
+                                {explorerLink(d.txHash) && (
                                   <a
-                                    href={`https://sepolia.etherscan.io/tx/${d.txHash}`}
+                                    href={explorerLink(d.txHash)}
                                     target="_blank"
                                     rel="noreferrer"
                                     style={{
@@ -8874,7 +8843,7 @@ export default function OrganizationView({
                       <span>{txModal.hash}</span>
                     </div>
                   ) : (
-                    <a href={`https://sepolia.etherscan.io/tx/${txModal.hash}`} target="_blank" rel="noreferrer" style={{ color: 'var(--success)', textDecoration: 'none', wordBreak: 'break-all', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <a href={explorerLink(txModal.hash)} target="_blank" rel="noreferrer" style={{ color: 'var(--success)', textDecoration: 'none', wordBreak: 'break-all', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>open_in_new</span> {txModal.hash.slice(0, 20)}...
                     </a>
                   )}
@@ -8930,7 +8899,7 @@ export default function OrganizationView({
         campaigns={myCampaigns || []}
         onSuccess={() => {
           fetchOrgDonations?.();
-          onDonated?.();
+          fetchCampaigns({ silent: true });
         }}
         showSuccess={showSuccess}
         showError={showError}

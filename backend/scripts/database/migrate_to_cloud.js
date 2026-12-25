@@ -16,7 +16,7 @@ const sqlite3 = require('sqlite3').verbose();
 const mysql = require('mysql2/promise');
 require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 
-const sqlitePath = path.join(__dirname, 'blockchain_relief.db');
+const sqlitePath = path.resolve(__dirname, '../../blockchain_relief.db');
 
 async function runMigration() {
   console.log('════════════════════════════════════════════════════════════');
@@ -38,7 +38,21 @@ async function runMigration() {
 
   // 1. Connect to SQLite
   console.log(`📂 Reading local SQLite database: ${sqlitePath}...`);
-  const sqliteDb = new sqlite3.Database(sqlitePath);
+  const tables = [
+    'ADMINISTRATOR',
+    'ORGANIZATION',
+    'DONOR',
+    'CAMPAIGN',
+    'DONATION_TRANSACTION',
+    'MANUAL_DONATION',
+    'NOTIFICATIONS',
+    'USER_NOTIFICATIONS'
+  ];
+
+  const sqliteDb = await new Promise((resolve, reject) => {
+    const source = new sqlite3.Database(sqlitePath, sqlite3.OPEN_READONLY,
+      err => err ? reject(err) : resolve(source));
+  });
   const sqliteQuery = (sql) => new Promise((resolve, reject) => {
     sqliteDb.all(sql, (err, rows) => {
       if (err) reject(err);
@@ -48,6 +62,9 @@ async function runMigration() {
 
   // 2. Connect to Cloud MySQL
   console.log(`🌐 Connecting to Cloud MySQL at ${cloudHost}:${process.env.DB_PORT || 3306}...`);
+  const sourceTables = await sqliteQuery("SELECT name FROM sqlite_master WHERE type = 'table'");
+  const missing = tables.filter(table => !sourceTables.some(row => row.name === table));
+  if (missing.length) throw new Error('Missing source tables: ' + missing.join(', '));
   const cloudDb = await mysql.createConnection({
     host: process.env.DB_HOST,
     user: process.env.DB_USER || 'root',
@@ -225,17 +242,6 @@ async function runMigration() {
   `);
 
   // 4. Migrate tables sequentially
-  const tables = [
-    'ADMINISTRATOR',
-    'ORGANIZATION',
-    'DONOR',
-    'CAMPAIGN',
-    'DONATION_TRANSACTION',
-    'MANUAL_DONATION',
-    'NOTIFICATIONS',
-    'USER_NOTIFICATIONS'
-  ];
-
   for (const table of tables) {
     try {
       const rows = await sqliteQuery(`SELECT * FROM ${table}`);

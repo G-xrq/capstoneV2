@@ -1,3 +1,4 @@
+import { explorerLink, auditLabel } from '../utils/relayStatus';
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { ethers } from 'ethers';
@@ -5,7 +6,7 @@ import Tesseract from 'tesseract.js';
 import { ROLES } from '../roleConfig';
 import LocationMapPicker from './LocationMapPicker';
 import { useToast } from '../context/ToastContext';
-import DonorBadge, { DonorTierModal, globalDonorRegistry } from './DonorBadge';
+import  {  globalDonorRegistry } from './DonorBadge';
 import EditCampaignModal from './EditCampaignModal';
 import DisburseModal from './DisburseModal';
 import DisbursementProofModal from './DisbursementProofModal';
@@ -24,7 +25,7 @@ import NgoTrustBadge from './NgoTrustBadge';
 import './CampaignDetailsModal.css';
 import './DonateCheckoutModal.css';
 
-const SEPOLIA_EXPLORER = 'https://sepolia.etherscan.io/tx/';
+
 
 let _cachedGatewayStatusPromise = null;
 function fetchGatewayStatusOnce() {
@@ -60,7 +61,7 @@ export const formatEthAmt = (val) => {
   return n.toFixed(4).replace(/\.?0+$/, '');
 };
 
-export const getOrgDisplayName = (orgAddress, orgName, campaignId) => {
+export const getOrgDisplayName = (orgAddress, orgName) => {
   if (orgName && typeof orgName === 'string' && orgName.trim() && orgName !== 'Unknown Org') {
     return orgName.trim();
   }
@@ -110,7 +111,7 @@ export const isCampaignTracked = (campId, currentUser, walletAddress) => {
       const sUid = parsed?.id ? `u_${parsed.id}` : (parsed?.email ? `u_${parsed.email}` : null);
       if (sUid && localStorage.getItem(`bbdrts_tracked_${sUid}_camp_${cId}`) === 'true') return true;
     }
-  } catch (_) {}
+  } catch { /* Storage can be unavailable in private browsing. */ }
 
   return false;
 };
@@ -323,7 +324,7 @@ export const formatLedgerDate = (dateVal) => {
       hour: '2-digit',
       minute: '2-digit'
     });
-  } catch (_) {
+  } catch {
     return 'Recently Verified';
   }
 };
@@ -346,7 +347,7 @@ export const formatTimeAgo = (dateVal) => {
     const diffDays = Math.floor(diffHours / 24);
     if (diffDays < 30) return `${diffDays}d ago`;
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  } catch (_) {
+  } catch {
     return null;
   }
 };
@@ -399,16 +400,13 @@ export const getTransactionRailMeta = (txHash, paymentMethod = '') => {
 };
 
 export const getCampaignAuditDetails = (arg1, arg2, arg3) => {
-  let id = 1;
-  let title = '';
-  let camp = {};
+  let title;
+  let camp;
 
   if (typeof arg1 === 'object' && arg1 !== null) {
     camp = arg1;
-    id = camp.id || 1;
     title = camp.title || '';
   } else {
-    id = arg1 || 1;
     title = arg2 || '';
     camp = arg3 || {};
   }
@@ -598,7 +596,7 @@ export const getCampaignCoverData = (camp = {}) => {
         ? JSON.parse(camp.disaster_images_json || camp.disasterImagesJson)
         : (camp.disaster_images_json || camp.disasterImagesJson);
       if (Array.isArray(parsed) && parsed.length > 0) disasterPhotos = parsed;
-    } catch (_) {}
+    } catch { /* Keep the fallback for malformed data. */ }
   }
 
   // Provide realistic disaster evidence photos if none were uploaded (skip in draft preview)
@@ -794,7 +792,7 @@ function CleanQrVoucherDisplay({ qrUrl, gatewayMethod }) {
 
 export default function CampaignCard(props) {
   const { showWarning, showSuccess, showInfo } = useToast();
-  const camp = props.camp || props.campaign || {};
+  const camp = useMemo(() => props.camp || props.campaign || {}, [props.camp, props.campaign]);
   const {
     contract,
     role,
@@ -827,7 +825,7 @@ export default function CampaignCard(props) {
   const [calViewDate, setCalViewDate] = useState(() => new Date());
   const datePickerContainerRef = useRef(null);
   const [copiedHashKey, setCopiedHashKey] = useState('');
-  const [selectedLedgerDonor, setSelectedLedgerDonor] = useState(null);
+
   const [activeEvidenceImg, setActiveEvidenceImg] = useState(null);
   const [showAllDetailsTags, setShowAllDetailsTags] = useState(false);
 
@@ -848,7 +846,7 @@ export default function CampaignCard(props) {
       setCopiedHashKey(text);
       showSuccess?.(`${label} copied to clipboard!`, 'Copied');
       setTimeout(() => setCopiedHashKey(''), 2200);
-    } catch (_) {
+    } catch {
       showWarning?.('Unable to copy to clipboard', 'Copy Failed');
     }
   };
@@ -874,7 +872,7 @@ export default function CampaignCard(props) {
     if (d) {
       try {
         return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-      } catch (_) {
+      } catch {
         return s;
       }
     }
@@ -939,11 +937,9 @@ export default function CampaignCard(props) {
       ? camp.isGoalAutoClosed
       : Boolean(autoCloseOnGoal && targetPhpNum > 0 && currentPhpNum >= targetPhpNum);
 
-    const isAcceptingDonations = typeof camp.isAcceptingDonations === 'boolean'
-      ? Boolean(camp.isActive && camp.isAcceptingDonations)
-      : Boolean(camp.isActive && !isDeadlinePassed && !isGoalAutoClosed);
 
-    const isDistributionLocked = Boolean(camp.isActive && !isAcceptingDonations);
+
+
 
     if (isDeadlinePassed) {
       return {
@@ -1000,7 +996,6 @@ export default function CampaignCard(props) {
     camp.auto_close_on_goal,
     camp.isDeadlinePassed,
     camp.isGoalAutoClosed,
-    camp.isAcceptingDonations,
     camp.targetDate,
     camp.target_date,
     camp.targetAmountPhp,
@@ -1212,7 +1207,7 @@ export default function CampaignCard(props) {
       const userKey = `bbdrts_anon_default_${u.id || u.email}`;
       if (localStorage.getItem(userKey) === 'true') return true;
       return localStorage.getItem('bbdrts_anon_default') === 'true';
-    } catch (_) {
+    } catch {
       return false;
     }
   };
@@ -1259,16 +1254,16 @@ export default function CampaignCard(props) {
   const [proofModalOpen, setProofModalOpen] = useState(false);
   const [txHash, setTxHash] = useState('');
   const [legalConfirm, setLegalConfirm] = useState(false);
-  const [certModalOpen, setCertModalOpen] = useState(false);
-  const [auditProofExpanded, setAuditProofExpanded] = useState(false);
-  const [showAllocationDrawer, setShowAllocationDrawer] = useState(false);
+
+
+
 
   // ── Maintenance Mode & Pre-Maintenance Freeze Guard State ──
   const [maintState, setMaintState] = useState(() => {
     try {
       const c = localStorage.getItem('bbdrts_maintenance');
       return c ? JSON.parse(c) : null;
-    } catch (_) { return null; }
+    } catch { return null; }
   });
   const [maintNowMs, setMaintNowMs] = useState(() => Date.now());
 
@@ -1309,8 +1304,8 @@ export default function CampaignCard(props) {
   const disbursementsFreezeSecs = disbursementsMaintCheck.snap?.startsInMs ? Math.max(1, Math.ceil(disbursementsMaintCheck.snap.startsInMs / 1000)) : null;
 
   // Fiat Gateway Additions
-  const [donorName, setDonorName] = useState('');
-  const [donorEmail, setDonorEmail] = useState('');
+
+
   const [refNumber, setRefNumber] = useState('');
   const [cardName, setCardName] = useState('');
   const [cardNumber, setCardNumber] = useState('');
@@ -1394,7 +1389,7 @@ export default function CampaignCard(props) {
       setIsCopied(true);
       showSuccess('Verified campaign link copied to clipboard!');
       setTimeout(() => setIsCopied(false), 2400);
-    } catch (_) {
+    } catch {
       showWarning('Unable to copy link to clipboard');
     }
   };
@@ -1418,7 +1413,7 @@ export default function CampaignCard(props) {
   const [qrCopiedKey, setQrCopiedKey] = useState(null);
   const copyInstantValue = (key, val) => {
     if (!val) return;
-    try { navigator.clipboard?.writeText(String(val)); } catch (_) {}
+    try { navigator.clipboard?.writeText(String(val)); } catch { /* Clipboard access is optional. */ }
     setQrCopiedKey(key);
     setTimeout(() => setQrCopiedKey((prev) => (prev === key ? null : prev)), 1600);
   };
@@ -1437,7 +1432,7 @@ export default function CampaignCard(props) {
       setInstantReceipt(data);
       setTxHash(data.txHash || '');
       showSuccess?.(
-        `₱${Number(data.amountPhp || activeIntent.amountPhp).toLocaleString('en-US')} verified via Xendit QR Ph & notarized on Sepolia!`,
+        `₱${Number(data.amountPhp || activeIntent.amountPhp).toLocaleString('en-US')} verified via Xendit QR Ph and recorded!`,
         'Dynamic QR Ph Verified'
       );
       fetchHistory(true);
@@ -1477,7 +1472,7 @@ export default function CampaignCard(props) {
         const data = await res.json();
         setActiveIntent(data);
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   const startInstantCheckout = async (method) => {
@@ -1551,6 +1546,7 @@ export default function CampaignCard(props) {
             setInstantSettlingOnChain(false);
             setInstantReceipt({
               txHash: row.Tx_Hash,
+              relayState: row.relayState,
               trackingCode: row.Tracking_Code,
               amountPhp: Number(row.Amount_Php || activeIntent.amountPhp),
               gatewayFeePhp: Math.round(Number(row.Gateway_Fee_Php ?? activeIntent.gatewayFeePhp ?? 0)),
@@ -1571,7 +1567,9 @@ export default function CampaignCard(props) {
             fetchHistory(true);
           }
         }
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in CampaignCard.');
+        }
     }, 1800);
     return () => clearInterval(iv);
   }, [donateStep, activeIntent, instantReceipt]);
@@ -1611,7 +1609,9 @@ export default function CampaignCard(props) {
             }
           }
         }
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in CampaignCard.');
+        }
     }, 350);
 
     return () => {
@@ -1819,14 +1819,14 @@ export default function CampaignCard(props) {
     };
   }, [aiScanResult, amount, duplicateRefWarning, railMismatchWarning, camp, gatewayMethod]);
 
-  const [gatewayMobile, setGatewayMobile] = useState('');
-  const [gatewayOtp, setGatewayOtp] = useState(['', '', '', '', '', '']);
-  const [gatewayMpin, setGatewayMpin] = useState(['', '', '', '']);
-  const [gatewayBalance, setGatewayBalance] = useState(0);
+  const [, setGatewayMobile] = useState('');
+  const [, setGatewayOtp] = useState(['', '', '', '', '', '']);
+
+
   const [gatewayLoading, setGatewayLoading] = useState(false);
-  const [cardAddress, setCardAddress] = useState('');
-  const [cardCity, setCardCity] = useState('');
-  const [cardState, setCardState] = useState('');
+  const [, setCardAddress] = useState('');
+  const [, setCardCity] = useState('');
+  const [, setCardState] = useState('');
   const [cardZip, setCardZip] = useState('');
   const [cardEmail, setCardEmail] = useState('');
   const [cardCountry, setCardCountry] = useState('Philippines');
@@ -2314,7 +2314,7 @@ export default function CampaignCard(props) {
     };
   }, [magnifierActive, magnifierZoom, magnifierLensSize, modalOpen, donateStep, gatewayStep, checkoutMode, amount, isAnonymous]);
 
-  const isPublic = role === ROLES.PUBLIC;
+
 
   // Robust Campaign Ownership Detection (Strictly authenticated to the current NGO)
   const campOrgAddr = camp.orgAddress || camp.org_address || camp.organization_wallet;
@@ -2322,7 +2322,7 @@ export default function CampaignCard(props) {
   try {
     const stored = localStorage.getItem('bbdrts_user');
     if (stored) loggedInUser = JSON.parse(stored);
-  } catch (_) {}
+  } catch { /* Storage can be unavailable in private browsing. */ }
 
   const currentOrgId = props.currentUser?.id || loggedInUser?.id || props.currentUser?.orgId;
 
@@ -2471,7 +2471,7 @@ export default function CampaignCard(props) {
     : ((parseFloat(breakdown?.bank?.amount || 0) / targetGoal) * 100) * scale;
 
   // Percentage shares of total funds raised (Strictly sums to 100%)
-  const ethShare = currentTotal > 0 ? Math.round(((parseFloat(breakdown?.eth?.amount || 0)) / currentTotal) * 100) : 0;
+
   const gcashShare = currentTotal > 0 ? Math.round(((parseFloat(breakdown?.gcash?.amount || 0)) / currentTotal) * 100) : 0;
   const mayaShare = currentTotal > 0 ? Math.round(((parseFloat(breakdown?.maya?.amount || 0)) / currentTotal) * 100) : 0;
   const bankShare = currentTotal > 0 ? Math.round(((parseFloat(breakdown?.bank?.amount || 0)) / currentTotal) * 100) : 0;
@@ -2480,9 +2480,7 @@ export default function CampaignCard(props) {
   const presetIncrements = [50, 100, 500, 1000];
 
   // Who can deactivate? Admin -> any campaign; Organization -> their own
-  const canDeactivate =
-    camp.isActive &&
-    (role === ROLES.ADMIN || (role === ROLES.ORGANIZATION && isOwner));
+
 
   // ── Public Ledger Filters, Search, Rail Aggregations & Telemetry ──
   const ledgerCounts = useMemo(() => {
@@ -2507,13 +2505,13 @@ export default function CampaignCard(props) {
 
       if (tx.isAnonymous) {
         anonTx++;
-        uniqueAnon.add(tx.txHash || Math.random());
+        uniqueAnon.add(tx.txHash || tx);
       } else if (isGuest) {
         guestTx++;
-        uniqueGuest.add(tx.txHash || Math.random());
+        uniqueGuest.add(tx.txHash || tx);
       } else {
         namedTx++;
-        const idKey = tx.donorId ? `id_${tx.donorId}` : (tx.wallet && tx.wallet !== '0x0000000000000000000000000000000000000000' ? tx.wallet.toLowerCase() : tx.donor || Math.random());
+        const idKey = tx.donorId ? `id_${tx.donorId}` : (tx.wallet && tx.wallet !== '0x0000000000000000000000000000000000000000' ? tx.wallet.toLowerCase() : tx.donor || tx);
         uniqueNamed.add(idKey);
       }
     });
@@ -2556,7 +2554,7 @@ export default function CampaignCard(props) {
     const uniqueAnonEntities = new Set();
     let latestTimestamp = 0;
 
-    history.forEach((rec) => {
+    history.forEach((rec, index) => {
       const p = rec.phpAmount || Math.round((rec.rawAmount || parseFloat(rec.amount || 0)) * 170000);
       const e = parseFloat(rec.rawAmount || rec.amount || 0);
       totalPhp += p;
@@ -2573,11 +2571,11 @@ export default function CampaignCard(props) {
       const isGuest = Boolean(rec.isGuest || (!rec.donorId && (!rec.wallet || rec.wallet === '' || rec.wallet === '0x0000000000000000000000000000000000000000')));
 
       if (rec.isAnonymous) {
-        uniqueAnonEntities.add(rec.txHash || `anon_${Math.random()}`);
+        uniqueAnonEntities.add(rec.txHash || rec);
       } else if (isGuest) {
-        uniqueGuestEntities.add(rec.txHash || `guest_${Math.random()}`);
+        uniqueGuestEntities.add(rec.txHash || rec);
       } else {
-        let idKey = null;
+        let idKey;
         if (rec.donorId) {
           idKey = `id_${rec.donorId}`;
         } else if (rec.wallet && rec.wallet !== '0x0000000000000000000000000000000000000000') {
@@ -2585,7 +2583,7 @@ export default function CampaignCard(props) {
         } else if (rec.donor && rec.donor !== 'Anonymous' && rec.donor !== 'Guest Donor') {
           idKey = rec.donor.toLowerCase();
         } else {
-          idKey = `donor_${rec.txHash || Math.random()}`;
+          idKey = `donor_${rec.txHash || index}`;
         }
         uniqueNamedEntities.add(idKey);
       }
@@ -2629,21 +2627,6 @@ export default function CampaignCard(props) {
     const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
     if (isNaN(d.getTime())) return 'Date';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
-
-  const handleOpenLedgerDatePicker = (e) => {
-    if (e.target.closest('.ledger-date-clear-icon-btn')) return;
-    if (ledgerDateInputRef.current) {
-      if (typeof ledgerDateInputRef.current.showPicker === 'function') {
-        try {
-          ledgerDateInputRef.current.showPicker();
-        } catch (_) {
-          ledgerDateInputRef.current.focus();
-        }
-      } else {
-        ledgerDateInputRef.current.focus();
-      }
-    }
   };
 
   const filteredHistory = useMemo(() => {
@@ -2695,7 +2678,7 @@ export default function CampaignCard(props) {
             const recDay = String(recD.getDate()).padStart(2, '0');
             const recIso = `${recY}-${recM}-${recDay}`;
             if (recIso !== ledgerDateFilter) return false;
-          } catch (_) {
+          } catch {
             return false;
           }
         }
@@ -2812,15 +2795,7 @@ export default function CampaignCard(props) {
     }
   };
 
-  const handleFileUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) return showWarning("File must be less than 2MB.", "File Too Large");
-      const reader = new FileReader();
-      reader.onloadend = () => setReceiptBase64(reader.result);
-      reader.readAsDataURL(file);
-    }
-  };
+
 
   const handleCardNumberChange = (e) => setCardNumber(e.target.value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim().substring(0, 19));
   const handleExpiryChange = (e) => {
@@ -2928,110 +2903,15 @@ export default function CampaignCard(props) {
   };
 
   // Gateway Functions
-  const handleGatewayNext = () => {
-    if (gatewayMobile.length < 10) return;
-    setGatewayLoading(true);
-    setTimeout(() => {
-      setGatewayLoading(false);
-      setGatewayStep(2);
-    }, 1500);
-  };
 
-  const handleAutofillMobile = () => {
-    setGatewayMobile('9171234567');
-    showSuccess?.('Demo Mobile (+63 917 123 4567) loaded!', 'Mobile Ready');
-  };
 
-  const handleAutofillOtp = () => {
-    setGatewayOtp(['1', '2', '3', '4', '5', '6']);
-    showSuccess?.('Demo OTP (123456) loaded!', 'OTP Ready');
-  };
 
-  const handleGatewayOtpChange = (index, value) => {
-    if (!/^\d*$/.test(value)) return;
-    const newOtp = [...gatewayOtp];
-    newOtp[index] = value.substring(value.length - 1);
-    setGatewayOtp(newOtp);
 
-    // Auto-focus next input
-    if (value && index < 5) {
-      document.getElementById(`gateway-otp-${index + 1}`)?.focus();
-    }
-  };
 
-  const handleAutofillDemoReceipt = () => {
-    const demoAmount = amount && parseFloat(amount) > 0 ? amount : '500';
-    setAmount(demoAmount);
-    const demoRef = `${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)} ${Math.floor(1000 + Math.random() * 9000)}`;
-    setRefNumber(demoRef);
-    setGatewayRefNo(demoRef);
 
-    const isBank = String(gatewayMethod || '').toLowerCase().includes('bank');
-    const isMaya = !isBank && gatewayMethod === 'Maya';
-    const brandColor = isBank ? '#7c3aed' : isMaya ? '#00D68F' : '#007DFE';
-    const brandName = isBank ? 'Bank InstaPay' : isMaya ? 'Maya' : 'GCash';
-    const dateStr = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 500" width="380" height="500" style="background:#0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-      <defs>
-        <linearGradient id="headerGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="${brandColor}" />
-          <stop offset="100%" stop-color="${isMaya ? '#059669' : '#0052FF'}" />
-        </linearGradient>
-      </defs>
-      <rect width="380" height="500" fill="#131d2e" rx="16" />
-      <rect width="380" height="90" fill="url(#headerGrad)" rx="16" />
-      <rect y="70" width="380" height="20" fill="url(#headerGrad)" />
-      
-      <text x="190" y="42" font-size="20" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="1">${brandName.toUpperCase()} EXPRESS SEND</text>
-      <text x="190" y="66" font-size="12" font-weight="600" fill="rgba(255,255,255,0.9)" text-anchor="middle">Official Transaction Confirmation</text>
 
-      <circle cx="190" cy="118" r="22" fill="#22c55e" />
-      <path d="M 180 118 L 187 125 L 200 110" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
 
-      <text x="190" y="158" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle">Payment Sent Successfully</text>
-      <text x="190" y="176" font-size="11" fill="#94a3b8" text-anchor="middle">${dateStr}</text>
 
-      <rect x="25" y="192" width="330" height="66" rx="12" fill="#1e293b" stroke="rgba(255,255,255,0.08)" />
-      <text x="190" y="216" font-size="10" font-weight="700" fill="#94a3b8" text-anchor="middle" letter-spacing="0.5">TOTAL AMOUNT PAID</text>
-      <text x="190" y="246" font-size="24" font-weight="900" fill="${brandColor}" text-anchor="middle">₱${Number(demoAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</text>
-
-      <rect x="25" y="270" width="330" height="150" rx="12" fill="#1e293b" stroke="rgba(255,255,255,0.08)" />
-      
-      <text x="45" y="296" font-size="11" fill="#94a3b8">Beneficiary Merchant:</text>
-      <text x="335" y="296" font-size="11" font-weight="700" fill="#ffffff" text-anchor="end">BBD-RTS Relief Foundation</text>
-
-      <text x="45" y="324" font-size="11" fill="#94a3b8">Merchant Account:</text>
-      <text x="335" y="324" font-size="11" font-weight="700" fill="#ffffff" text-anchor="end">0917 890 1234</text>
-
-      <text x="45" y="352" font-size="11" fill="#94a3b8">Campaign Purpose:</text>
-      <text x="335" y="352" font-size="11" font-weight="700" fill="#38bdf8" text-anchor="end">${(camp.title || 'Disaster Relief').substring(0, 20)}...</text>
-
-      <text x="45" y="380" font-size="11" fill="#94a3b8">Reference Number:</text>
-      <text x="335" y="380" font-size="12" font-weight="900" fill="#22c55e" text-anchor="end" font-family="monospace">${demoRef}</text>
-
-      <text x="45" y="406" font-size="11" fill="#94a3b8">Payment Channel:</text>
-      <text x="335" y="406" font-size="11" font-weight="700" fill="#ffffff" text-anchor="end">${brandName} QR Ph</text>
-
-      <text x="190" y="455" font-size="10" font-weight="700" fill="#64748b" text-anchor="middle">BANGKO SENTRAL NG PILIPINAS (BSP) COMPLIANT</text>
-      <text x="190" y="472" font-size="9" fill="#475569" text-anchor="middle">Blockchain-Based Donation &amp; Relief Transparency System</text>
-    </svg>`;
-
-    const b64 = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
-    setReceiptBase64(b64);
-    setAiScanResult({
-      isAiVerified: true,
-      confidenceScore: 98,
-      extractedRef: demoRef,
-      extractedAmountPhp: demoAmount,
-      detectedPaymentRail: isMaya ? 'Maya' : 'GCash',
-      fraudFlags: [],
-      auditedBy: 'GEMINI_AI_VISION_PREVIEW',
-      summary: `Verified authentic ${brandName} confirmation receipt. Reference #${demoRef}.`
-    });
-
-    showSuccess?.(`Demo ${brandName} receipt, ₱${demoAmount} amount, and Ref #${demoRef} loaded! Ready to confirm.`, 'Demo Ready');
-  };
 
   const handleReceiptUpload = (e) => {
     const file = e.target.files?.[0];
@@ -3072,13 +2952,13 @@ export default function CampaignCard(props) {
             ctx.drawImage(img, 0, 0, w, h);
             const compressed = c.toDataURL('image/jpeg', 0.82);
             resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
-          } catch (_) {
+          } catch {
             resolve(rawDataUrl);
           }
         };
         img.onerror = () => resolve(rawDataUrl);
         img.src = rawDataUrl;
-      } catch (_) {
+      } catch {
         resolve(rawDataUrl);
       }
     });
@@ -3267,10 +3147,10 @@ export default function CampaignCard(props) {
         }
 
         // Search for reference numbers only after explicit keywords or 13-digit format
-        const refMatch = text.match(/(?:Ref(?:\s*No|\.|\:|\#)?|Reference(?:\s*No|\.|\:|\#)?|Express\s*Send)[\s\.\:\#\-]*([0-9\s]{11,18})/i) ||
-                         text.match(/\b(\d{4}[\s\.\-]+\d{3}[\s\.\-]+\d{6})\b/) ||
+        const refMatch = text.match(/(?:Ref(?:\s*No|\.|:|#)?|Reference(?:\s*No|\.|:|#)?|Express\s*Send)[\s.:#-]*([0-9\s]{11,18})/i) ||
+                         text.match(/\b(\d{4}[\s.-]+\d{3}[\s.-]+\d{6})\b/) ||
                          text.match(/\b(00\d{11}|10\d{11}|\d{13})\b/) ||
-                         text.match(/\b(\d{4}[\s\-]?\d{9})\b/);
+                         text.match(/\b(\d{4}[\s-]?\d{9})\b/);
 
         // Strict Amount Regex
         const amtMatch = text.match(/(?:Total\s*Amount\s*Sent|Total\s*Amount|Amount\s*Sent|Amount|Total|Paid)[\s\S]{0,35}?(?:PHP|₱|P|Php)?\s*([\d,]+(?:\.\d{2})?)/i) ||
@@ -3319,7 +3199,9 @@ export default function CampaignCard(props) {
               }
               if (apiData.detectedRail) detectedRail = apiData.detectedRail;
             }
-          } catch (_) {}
+          } catch {
+              if (import.meta.env.DEV) console.debug('Optional operation failed in CampaignCard.');
+            }
         }
 
         // Anti-Fraud: Block artificial/sequential reference numbers even in offline OCR fallback
@@ -3519,9 +3401,9 @@ export default function CampaignCard(props) {
     }
   };
 
-  const getGatewayThemeColor = () => '#22c55e';
-  const getGatewayThemeBg = () => 'var(--bg-card, #1a1a1a)';
-  const getGatewayThemeText = () => 'var(--text-primary, #ffffff)';
+
+
+
 
   const submitManualDonation = async (paymentMethod) => {
     if (paymentMethod === 'Credit Card') {
@@ -3579,7 +3461,7 @@ export default function CampaignCard(props) {
       setDonateStep(4); // Success Phase
       showSuccess?.(
         paymentMethod === 'Credit Card'
-          ? `₱${Math.round(Number(amount || 0)).toLocaleString('en-US')} card contribution confirmed & notarized on Sepolia!`
+          ? `₱${Math.round(Number(amount || 0)).toLocaleString('en-US')} card contribution confirmed and recorded!`
           : `₱${Math.round(Number(amount || 0)).toLocaleString('en-US')} ${paymentMethod} receipt submitted for verification.`,
         paymentMethod === 'Credit Card' ? 'Donation Confirmed' : 'Receipt Submitted'
       );
@@ -3631,7 +3513,7 @@ export default function CampaignCard(props) {
   };
 
   /* ── Ledger ───────────────────────────────────── */
-  const fetchHistory = async (force = false, opts = {}) => {
+  async function fetchHistory(force = false, opts = {}) {
     const silent = Boolean(opts?.silent);
     if (!force && history !== null) return;
     try {
@@ -4628,7 +4510,7 @@ export default function CampaignCard(props) {
                     </span>
                   </div>
                   <p className="ledger-header-subtitle">
-                    Tamper-proof record of verified GCash, Maya, card, and bank donations notarized on Ethereum Sepolia.
+                    Verified GCash, Maya, card, and bank donations with audit references.
                   </p>
                 </div>
               </div>
@@ -4664,7 +4546,7 @@ export default function CampaignCard(props) {
               <div className="ledger-kpi-item">
                 <span className="ledger-kpi-label">Audited Volume</span>
                 <span className="ledger-kpi-primary-val">₱{ledgerTelemetry.totalPhp.toLocaleString('en-US')}</span>
-                <span className="ledger-kpi-sub">Gasless Sepolia notarized</span>
+                <span className="ledger-kpi-sub">Verified contributions</span>
               </div>
 
               <div className="ledger-kpi-item">
@@ -5083,7 +4965,7 @@ export default function CampaignCard(props) {
                               : (rec.donor && !rec.donor.includes('@')
                                   ? rec.donor
                                   : (rec.donor
-                                      ? rec.donor.split('@')[0].replace(/[\._\d]/g, ' ').trim().split(' ').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Verified Donor'
+                                      ? rec.donor.split('@')[0].replace(/[._\d]/g, ' ').trim().split(' ').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Verified Donor'
                                       : 'Verified Donor')
                                 );
 
@@ -5209,18 +5091,13 @@ export default function CampaignCard(props) {
                                         : cleanDisplay
                                       : 'Confirmed';
 
-                                    const isRealMinedTx = rawHash.startsWith('0x') && rawHash.length === 66 && !rawHash.startsWith('0x19ddb');
-                                    const explorerHref = (railMeta.railKey === 'ONCHAIN' || isRealMinedTx)
-                                      ? `${SEPOLIA_EXPLORER}${rawHash}`
-                                      : 'https://sepolia.etherscan.io/address/0xB8Effb4f0394946a01da9C5342fC2e70c1E99ddA';
-                                    const proofSub = isRealMinedTx
-                                      ? 'Sepolia Etherscan'
-                                      : (railMeta.railKey === 'ONCHAIN' ? 'Sepolia Explorer' : 'Escrow Contract');
+                                    const explorerHref = explorerLink(rawHash);
+                                    const proofSub = explorerHref ? 'Sepolia Etherscan' : auditLabel(rawHash, rec.relayState);
 
                                     return (
                                       <>
                                         <div className="ledger-proof-hash-line">
-                                          {rawHash ? (
+                                          {explorerHref ? (
                                             <a
                                               href={explorerHref}
                                               target="_blank"
@@ -6268,10 +6145,7 @@ export default function CampaignCard(props) {
               {/* ── STEP 4: Verified Cryptographic Receipt Screen (Unified Vercel Geist) ── */}
               {!isPaymentProcessing && donateStep === 4 && (() => {
                 const paidPhp = Math.round(Number(amount || 0));
-                const isRealMinedTx = Boolean(txHash && txHash.startsWith('0x') && txHash.length === 66 && !txHash.startsWith('0x19ddb'));
-                const explorerUrl = isRealMinedTx
-                  ? `${SEPOLIA_EXPLORER}${txHash}`
-                  : 'https://sepolia.etherscan.io/address/0xB8Effb4f0394946a01da9C5342fC2e70c1E99ddA';
+                const explorerUrl = explorerLink(txHash);
                 const channelDisplay = cardNumber ? `${cardType && cardType !== 'unknown' ? cardType.toUpperCase() : 'Card'} ·••• ${cardNumber.replace(/\D/g, '').slice(-4) || '4242'}` : (gatewayMethod || 'Verified Relief Rail');
                 const handleDone = () => {
                   setModalOpen(false);
@@ -6375,7 +6249,7 @@ export default function CampaignCard(props) {
                           <span className="qr8-meta-k">Status</span>
                           <span className="qr8-meta-v qr8-status-inline">
                             <span className="qr8-status-dot is-emerald" />
-                            <span>Verified On-Chain</span>
+                            <span>{auditLabel(txHash)}</span>
                           </span>
                         </div>
                       </div>
@@ -6383,8 +6257,8 @@ export default function CampaignCard(props) {
                     </div>
 
                     {/* Flush Recessed Footer Actions */}
-                    <div className={`qr8-footer qr8-footer--actions${txHash ? ' has-two' : ''}`}>
-                      {txHash && (
+                    <div className={`qr8-footer qr8-footer--actions${explorerUrl ? ' has-two' : ''}`}>
+                      {explorerLink(txHash) && (
                         <a
                           href={explorerUrl}
                           target="_blank"
@@ -7079,7 +6953,7 @@ export default function CampaignCard(props) {
                           </div>
                           <div className="qr8-verified-heading">Thank you for your donation</div>
                           <p className="qr8-verified-desc">
-                            Credited to campaign and notarized gaslessly on Ethereum Sepolia.
+                            Credited to the campaign and recorded in the ledger.
                           </p>
                         </div>
 
@@ -7128,7 +7002,7 @@ export default function CampaignCard(props) {
                               <span className="qr8-meta-k">Audit Proof</span>
                               <span className="qr8-meta-v qr8-meta-v--actions">
                                 <a
-                                  href={`https://sepolia.etherscan.io/tx/${tx}`}
+                                  href={explorerLink(tx)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="qr8-tx-link pp-mono"
@@ -7153,17 +7027,17 @@ export default function CampaignCard(props) {
                             <span className="qr8-meta-k">Status</span>
                             <span className="qr8-meta-v qr8-status-inline">
                               <span className="qr8-status-dot is-emerald" />
-                              <span>Verified On-Chain</span>
+                              <span>{auditLabel(tx, instantReceipt.relayState)}</span>
                             </span>
                           </div>
                         </div>
                       </div>
 
                       {/* Flush Recessed Action Footer */}
-                      <div className={`qr8-footer qr8-footer--actions${tx ? ' has-two' : ''}`}>
-                        {tx && (
+                      <div className={`qr8-footer qr8-footer--actions${explorerLink(tx) ? ' has-two' : ''}`}>
+                        {explorerLink(tx) && (
                           <a
-                            href={`https://sepolia.etherscan.io/tx/${tx}`}
+                            href={explorerLink(tx)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="qr8-btn qr8-btn--secondary"
@@ -8293,7 +8167,7 @@ export default function CampaignCard(props) {
 
                 <div style={{ margin: '24px 0', padding: '16px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px', textAlign: 'left', border: '1px solid rgba(0,255,100,0.1)' }}>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>Verified Block Receipt</div>
-                  <a href={`${SEPOLIA_EXPLORER}${deactivateModal.hash}`} target="_blank" rel="noreferrer" style={{ color: 'var(--success)', textDecoration: 'none', wordBreak: 'break-all', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <a href={explorerLink(deactivateModal.hash)} target="_blank" rel="noreferrer" style={{ color: 'var(--success)', textDecoration: 'none', wordBreak: 'break-all', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>open_in_new</span> {deactivateModal.hash.slice(0, 20)}...
                   </a>
                 </div>
@@ -8339,7 +8213,7 @@ export default function CampaignCard(props) {
         const remainingPhp = remainingPhpNum.toLocaleString('en-US', { maximumFractionDigits: 0 });
         const progressPercent = pct;
         const isCampActive = camp.isActive !== false;
-        const orgMonogram = (orgDisplayName || 'OR').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
+
 
         let modalDisasterPhotos = camp.disasterImages;
         if (!modalDisasterPhotos && (camp.disaster_images_json || camp.disasterImagesJson)) {
@@ -8348,7 +8222,7 @@ export default function CampaignCard(props) {
               ? JSON.parse(camp.disaster_images_json || camp.disasterImagesJson)
               : (camp.disaster_images_json || camp.disasterImagesJson);
             if (Array.isArray(parsed) && parsed.length > 0) modalDisasterPhotos = parsed;
-          } catch (_) {}
+          } catch { /* Keep the fallback for malformed data. */ }
         }
         if (!Array.isArray(modalDisasterPhotos) || modalDisasterPhotos.length === 0) {
           modalDisasterPhotos = getCategoryEvidencePhotos(`${camp.title || camp.Campaign_Title || ''} ${camp.description || ''}`);
@@ -8398,7 +8272,7 @@ export default function CampaignCard(props) {
                       if (cu && String(cu.role || '').toLowerCase() === 'organization' && camp.orgId && String(cu.id) === String(camp.orgId)) {
                         isSelfOrg = true;
                       }
-                    } catch (_) {}
+                    } catch { /* Storage can be unavailable in private browsing. */ }
                     if (isSelfOrg) return null;
                     return (
                       <button

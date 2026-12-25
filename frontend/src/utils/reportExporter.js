@@ -21,7 +21,7 @@ function formatPhtNow(isoStr) {
         hour12: true
       }).format(d) + ' PHT'
     );
-  } catch (_) {
+  } catch {
     return new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
   }
 }
@@ -133,7 +133,7 @@ function formatReadableDetails(details) {
       const parsed = JSON.parse(details);
       if (parsed && typeof parsed === 'object') details = parsed;
       else return details;
-    } catch (_) {
+    } catch {
       return details;
     }
   }
@@ -336,7 +336,9 @@ function openPrintableHtml(title, bodyHtml, documentTitle = '') {
     win.document.close();
     win.focus();
     setTimeout(() => {
-      try { win.print(); } catch (_) {}
+      try { win.print(); } catch {
+                             if (import.meta.env.DEV) console.debug('Optional operation failed in reportExporter.');
+                           }
     }, 320);
     return true;
   }
@@ -359,7 +361,7 @@ function openPrintableHtml(title, bodyHtml, documentTitle = '') {
       try {
         iframe.contentWindow?.focus();
         iframe.contentWindow?.print();
-      } catch (_) {}
+      } catch { /* The target may already be detached. */ }
       setTimeout(() => iframe.remove(), 2000);
     }, 320);
   }
@@ -429,7 +431,7 @@ export function exportExcelWorkbook(analytics, options = {}) {
   const safeAnalytics = analytics || {};
   const isAdmin = (options.mode || safeAnalytics?.meta?.scope) === 'admin' || safeAnalytics?.meta?.scope === 'PLATFORM';
   const wb = XLSX.utils.book_new();
-  const dateStamp = new Date().toISOString().slice(0, 10);
+
 
   // Sheet 1: Executive Summary (clean 3-column layout, zero duplicate columns)
   const execRows = buildExecutiveRows(safeAnalytics, isAdmin);
@@ -663,7 +665,7 @@ export function exportExcelWorkbook(analytics, options = {}) {
 export function exportFormattedCsv(analytics, options = {}) {
   const safeAnalytics = analytics || {};
   const isAdmin = (options.mode || safeAnalytics?.meta?.scope) === 'admin' || safeAnalytics?.meta?.scope === 'PLATFORM';
-  const dateStamp = new Date().toISOString().slice(0, 10);
+
   const txList = safeAnalytics.ledgerRows || [];
   const camps = safeAnalytics.campaignPerformance || [];
 
@@ -714,7 +716,7 @@ export function exportFormattedCsv(analytics, options = {}) {
 export function exportStructuredJson(analytics, options = {}) {
   const safeAnalytics = analytics || {};
   const isAdmin = (options.mode || safeAnalytics?.meta?.scope) === 'admin' || safeAnalytics?.meta?.scope === 'PLATFORM';
-  const dateStamp = new Date().toISOString().slice(0, 10);
+
   const tfLabel = safeAnalytics?.meta?.timeframeLabel || options.timeframeLabel || '';
   const filename = buildExportFilename(
     isAdmin ? ['Admin', 'Analytics'] : ['NGO', safeAnalytics?.meta?.orgName || 'Operations', 'Analytics'],
@@ -969,7 +971,7 @@ export function exportDonorReportExcel({ donorName = 'Verified Donor', donorEmai
   const rows = normalizeDonorRows(donations, campaigns);
   const totalPhp = rows.reduce((s, r) => s + r.php, 0);
   const uniqueCampaigns = new Set(rows.map((r) => String(r.campaignId))).size;
-  const dateStamp = new Date().toISOString().slice(0, 10);
+
 
   const railMap = {};
   rows.forEach((r) => {

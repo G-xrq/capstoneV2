@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import  { useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
@@ -154,7 +154,7 @@ export default function DonorProfileModal({
       if (token && token !== 'null') {
         headers.Authorization = `Bearer ${token}`;
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
 
     fetch(`${API_URL}/api/donors/${encodeURIComponent(idToFetch)}/public-profile?_t=${Date.now()}`, {
       cache: 'no-store',
@@ -272,15 +272,15 @@ export default function DonorProfileModal({
   const memberSinceStr = useMemo(() => formatMonthYear(profile?.memberSince), [profile?.memberSince]);
   const stats = profile?.stats || { totalEth: 0, totalPhp: 0, donationCount: 0, campaignsSupported: 0, byRail: {} };
   const supportedCampaigns = useMemo(
-    () => (Array.isArray(profile?.supportedCampaigns) ? profile.supportedCampaigns : []),
+    () => (Array.isArray(profile?.supportedCampaigns) ? profile?.supportedCampaigns : []),
     [profile?.supportedCampaigns]
   );
   const donations = useMemo(
-    () => (Array.isArray(profile?.donations) ? profile.donations : []),
+    () => (Array.isArray(profile?.donations) ? profile?.donations : []),
     [profile?.donations]
   );
   const socialLinks = useMemo(
-    () => (Array.isArray(profile?.socialLinks) ? profile.socialLinks : []),
+    () => (Array.isArray(profile?.socialLinks) ? profile?.socialLinks : []),
     [profile?.socialLinks]
   );
 
@@ -348,7 +348,7 @@ export default function DonorProfileModal({
               try {
                 const cu = JSON.parse(localStorage.getItem('bbdrts_user') || 'null');
                 if (String(cu?.role || '').toLowerCase() === 'admin') isAdminViewer = true;
-              } catch (_) {}
+              } catch { /* Storage can be unavailable in private browsing. */ }
               if (isAdminViewer) return null;
               return (
                 <button

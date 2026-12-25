@@ -13,6 +13,7 @@ const QRCode = require('qrcode');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const db = require('./database');
 const blockchainRelayer = require('./services/blockchainRelayer');
+const paymentLedger = require('./services/paymentLedger');
 const xenditService = require('./services/xenditService');
 const { logActivity } = require('./services/activityLogger');
 const analyticsService = require('./services/analyticsService');
@@ -110,10 +111,10 @@ const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'bbdrts@gmail.com';
 const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
 const SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
 const SMTP_SECURE = process.env.SMTP_SECURE !== 'false';
-const SMTP_USER = process.env.SMTP_USER || 'bbdrts@gmail.com';
-const SMTP_PASS = process.env.SMTP_PASS || 'gabhclncqnavyjyk';
+const SMTP_USER = process.env.SMTP_USER || '';
+const SMTP_PASS = process.env.SMTP_PASS || '';
 const VERCEL_RELAY_URL = process.env.VERCEL_RELAY_URL || 'https://bbdrts-frontend.vercel.app/api/send-email';
-const EMAIL_RELAY_SECRET = process.env.EMAIL_RELAY_SECRET || 'bbdrts_secure_email_secret_2026';
+const EMAIL_RELAY_SECRET = process.env.EMAIL_RELAY_SECRET || '';
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const emailTemplates = require('./emailTemplates');
 
@@ -165,7 +166,7 @@ async function sendMailSafe(mailOptions, timeoutMs = 8000) {
   }
 
   // Strategy 2: Vercel Serverless Relay
-  try {
+  if (EMAIL_RELAY_SECRET) try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -502,10 +503,16 @@ const verifyOnChainTx = async (txHash) => {
 };
 
 // ── Health and Database Diagnostic Endpoint ─────────────────
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  try {
+    await db.query('SELECT 1');
+  } catch {
+    return res.status(503).json({ status: 'database unavailable' });
+  }
   const dbInfo = db.getDbConfig ? db.getDbConfig() : {};
   res.json({
     status: 'ok',
+    revision: process.env.RENDER_GIT_COMMIT || process.env.VERCEL_GIT_COMMIT_SHA || null,
     activeDriver: db.getActiveDriver ? db.getActiveDriver() : 'unknown',
     database: dbInfo.database || 'blockchain_relief',
     isCloud: !!process.env.DB_HOST,
@@ -5961,13 +5968,11 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
 
     // 1B. Gasless On-Chain Notarization via Sepolia Relayer (falls back cleanly to Keccak-256 seal)
     let relayRes = null;
-    if (txHash && String(txHash).trim().startsWith('0x') && String(txHash).trim().length === 66) {
-      relayRes = {
-        txHash: String(txHash).trim(),
-        onChain: true,
-        blockNumber: null,
-        explorerUrl: `https://sepolia.etherscan.io/tx/${String(txHash).trim()}`
-      };
+    if (/^0x[a-f\d]{64}$/i.test(String(txHash || '').trim())) {
+      const hash = String(txHash).trim();
+      const receipt = await blockchainRelayer.checkReceipt(hash);
+      if (receipt.relayState === 'failed') return res.status(400).json({ error: 'Disbursement transaction reverted.' });
+      relayRes = { txHash: hash, ...receipt, explorerUrl: `https://sepolia.etherscan.io/tx/${hash}` };
     } else {
       relayRes = await blockchainRelayer.relayDisbursement({
         campaignId,
@@ -5978,6 +5983,7 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
         impactSummary: impactSummary.trim()
       });
     }
+    await paymentLedger.saveAudit(relayRes, campaignId);
     const cleanReference = relayRes.txHash;
 
     // Package comprehensive multi-proof, liquidation & blockchain metadata
@@ -5990,6 +5996,7 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
       location: (location || '').trim(),
       lguPartner: (lguPartner || '').trim(),
       proofDigest,
+      relayState: relayRes.relayState,
       onChain: Boolean(relayRes.onChain),
       blockNumber: relayRes.blockNumber || null,
       explorerUrl: relayRes.explorerUrl || '',
@@ -6237,6 +6244,7 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
           proofLinks,
           hasInlinePhoto: inlineAttachments.length > 0,
           txHash: cleanReference,
+          relayState: relayRes.relayState,
           onChain: Boolean(relayRes.onChain),
           explorerUrl: relayRes.explorerUrl || '',
           proofDigest,
@@ -6287,6 +6295,7 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
         aidCategory,
         impactSummary: impactSummary.trim(),
         referenceId: cleanReference,
+        relayState: relayRes.relayState,
         onChain: Boolean(relayRes.onChain),
         blockNumber: relayRes.blockNumber || null,
         proofDigest,
@@ -6307,6 +6316,7 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
       autoConcluded: shouldAutoConclude,
       txHash: cleanReference,
       referenceId: cleanReference,
+      relayState: relayRes.relayState,
       onChain: Boolean(relayRes.onChain),
       blockNumber: relayRes.blockNumber || null,
       explorerUrl: relayRes.explorerUrl || '',
@@ -6315,7 +6325,7 @@ app.post('/api/campaigns/:id/disburse', authenticateToken, async (req, res) => {
       emailedDonorsCount,
       message: (donorEmails.length > 0
         ? `Relief disbursement recorded! ${donorEmails.length} contributing donor${donorEmails.length === 1 ? '' : 's'} notified (${emailedDonorsCount} email${emailedDonorsCount === 1 ? '' : 's'} sent).`
-        : 'Relief disbursement recorded and notarized! Verified proofs are now live on the campaign.')
+        : 'Relief disbursement recorded! Verified proofs are now live on the campaign.')
         + (shouldAutoConclude ? ' Campaign automatically concluded after 100% disbursement.' : '')
     });
 
@@ -6419,9 +6429,11 @@ app.get('/api/campaigns/:id/disbursements', async (req, res) => {
         d.Impact_Summary as impactSummary,
         d.Proof_Url as proofUrl,
         d.Tx_Hash as txHash,
+        ra.Relay_State as relayState,
         d.Disbursed_At as disbursedAt,
         o.Org_Name as orgName
       FROM CAMPAIGN_DISBURSEMENT d
+      LEFT JOIN RELAY_AUDIT ra ON ra.Reference_ID = d.Tx_Hash
       LEFT JOIN ORGANIZATION o ON d.Org_ID = o.Org_ID
       WHERE d.Campaign_ID = ?
       ORDER BY d.Disbursed_At DESC
@@ -6876,7 +6888,7 @@ app.post('/api/manual-donations/:id/:action', authenticateToken, async (req, res
       }
 
       // Relay on-chain with full tamper-evident audit trail
-      const relayRes = await blockchainRelayer.relayDonation({
+      const relayRes = await paymentLedger.recordDonation({
         campaignId: record.Campaign_ID,
         amountPhp: parsedPhp,
         declaredPhp: declaredPhp,
@@ -6982,7 +6994,8 @@ app.post('/api/manual-donations/:id/:action', authenticateToken, async (req, res
 
       res.json({
         success: true,
-        message: `Donation of ₱${parsedPhp.toLocaleString()} verified and notarized on the Sepolia blockchain ledger.`,
+        message: `Donation of ₱${parsedPhp.toLocaleString()} verified. Audit status: ${relayRes.relayState}.`,
+        relayState: relayRes.relayState,
         txHash: auditHash,
         amountPhp: parsedPhp,
         amountEth: finalEth
@@ -7042,7 +7055,7 @@ app.post('/api/manual-donations/:id/:action', authenticateToken, async (req, res
 
 app.post('/api/donations', async (req, res) => {
   return res.status(410).json({
-    error: 'Direct ETH / MetaMask donations have been retired. Please donate in Philippine Pesos via GCash, Maya, Bank Transfer, or Card — every verified donation is automatically notarized gaslessly on Ethereum Sepolia.'
+    error: 'Direct ETH / MetaMask donations have been retired. Please donate in Philippine Pesos via GCash, Maya, Bank Transfer, or Card.'
   });
   const maintGuard = await checkMaintenanceGuard('DONATIONS', req.user);
   if (maintGuard) return res.status(503).json(maintGuard);
@@ -7155,6 +7168,7 @@ app.get('/api/donations/me', authenticateToken, async (req, res) => {
       SELECT 
         dt.Transaction_ID as id,
         dt.Tx_Hash as txHash,
+        (SELECT Relay_State FROM RELAY_AUDIT WHERE Reference_ID = dt.Tx_Hash) AS relayState,
         dt.Amount as amount,
         COALESCE(dt.Payment_Method, 'Legacy On-Chain') as paymentMethod,
         dt.Campaign_ID as campaignId,
@@ -8501,7 +8515,7 @@ app.post('/api/donations/verify-mock-gateway', async (req, res) => {
       const manualId = insertRes.insertId;
 
       // Live on-chain relay via Relayer Bot
-      const relayRes = await blockchainRelayer.relayDonation({
+      const relayRes = await paymentLedger.recordDonation({
         campaignId: campaign_id,
         amountPhp: parsedPhp,
         amountEth: ethAmount,
@@ -8549,7 +8563,8 @@ app.post('/api/donations/verify-mock-gateway', async (req, res) => {
         success: true,
         pending: false,
         manual_id: manualId,
-        message: 'Card payment authorized and permanently mined on Ethereum Sepolia!',
+        message: 'Card payment authorized and recorded.',
+        relayState: relayRes.relayState,
         tx_hash: auditHash,
         ref_no: referenceNumber
       });
@@ -9205,14 +9220,16 @@ app.get('/api/donors/:identifier/transactions', async (req, res) => {
   if (!identifier) return res.status(400).json({ error: 'Donor identifier required' });
 
   try {
-    const isAddress = identifier.startsWith('0x');
-    const cleanAddr = identifier.toLowerCase().trim();
-    const donorId = Number(identifier) || 0;
+    const cleanAddr = identifier.trim().toLowerCase();
+    const isAddress = /^0x[a-f0-9]{40}$/.test(cleanAddr);
+    const donorId = /^(?:id_)?[0-9]+$/.test(cleanAddr) ? Number(cleanAddr.replace(/^id_/, '')) : 0;
+    if (!isAddress && (!Number.isSafeInteger(donorId) || donorId <= 0)) return res.json([]);
 
     const [rows] = await db.query(`
       SELECT 
         dt.Transaction_ID as id,
         dt.Tx_Hash as txHash,
+        (SELECT Relay_State FROM RELAY_AUDIT WHERE Reference_ID = dt.Tx_Hash) AS relayState,
         dt.Amount as amount,
         COALESCE(dt.Payment_Method, 'Legacy On-Chain') as paymentMethod,
         dt.Campaign_ID as campaignId,
@@ -9671,71 +9688,13 @@ app.get('/api/leaderboard', async (req, res) => {
 // ============================================================================
 
 async function settleGatewayIntent(intentRow, externalRef = '') {
-  if (!intentRow) throw new Error('Payment intent not found.');
-  if (intentRow.Status === 'COMPLETED' && intentRow.Tx_Hash) {
-    return { alreadyCompleted: true, txHash: intentRow.Tx_Hash, intentId: intentRow.Intent_ID, trackingCode: intentRow.Tracking_Code };
-  }
-
-  // Atomic MySQL idempotency lock: prevents concurrent webhook + poll + simulate from double-minting on Sepolia
-  const [claimRes] = await db.query(
-    `UPDATE PAYMENT_INTENT SET Status = 'SETTLING' WHERE Intent_ID = ? AND Status = 'PENDING_PAYMENT'`,
-    [intentRow.Intent_ID]
-  );
-  if (!claimRes || claimRes.affectedRows === 0) {
-    const [fresh] = await db.query('SELECT Status, Tx_Hash, Tracking_Code FROM PAYMENT_INTENT WHERE Intent_ID = ?', [intentRow.Intent_ID]);
-    return {
-      alreadyCompleted: true,
-      txHash: fresh?.[0]?.Tx_Hash || intentRow.Tx_Hash || null,
-      intentId: intentRow.Intent_ID,
-      trackingCode: fresh?.[0]?.Tracking_Code || intentRow.Tracking_Code
-    };
-  }
-
-  const amountPhp = Math.round(parseFloat(intentRow.Amount_Php || 0));
-  const amountEth = Number((amountPhp / 170000).toFixed(8));
+  const result = await paymentLedger.settle(intentRow, externalRef);
+  if (!result.settled || result.alreadyCompleted) return result;
+  const amountPhp = Number(intentRow.Amount_Php);
   const cleanMethod = intentRow.Payment_Method || 'GCash';
-  const refNo = externalRef || intentRow.Gateway_Session_ID || intentRow.Tracking_Code;
-
-  // Resolve Org_ID & Campaign_Title
-  let orgId = intentRow.Org_ID || null;
-  let campTitle = `Campaign #${intentRow.Campaign_ID}`;
-  try {
-    const [cRows] = await db.query('SELECT Org_ID, Campaign_Title FROM CAMPAIGN WHERE Campaign_ID = ?', [intentRow.Campaign_ID]);
-    if (cRows.length > 0) {
-      orgId = orgId || cRows[0].Org_ID;
-      campTitle = cRows[0].Campaign_Title || campTitle;
-    }
-  } catch (_) {}
-
-  // Gaslessly notarize on Ethereum Sepolia via platform relayer
-  const relayRes = await blockchainRelayer.relayDonation({
-    campaignId: intentRow.Campaign_ID,
-    amountPhp,
-    declaredPhp: amountPhp,
-    variancePhp: 0,
-    hasVariance: false,
-    amountEth,
-    paymentMethod: cleanMethod,
-    referenceNumber: refNo,
-    donorWallet: null,
-    donorId: intentRow.Donor_ID || null
-  });
-  const auditHash = relayRes.txHash;
-
-  // Idempotent insert into DONATION_TRANSACTION
-  const [existingTx] = await db.query('SELECT Transaction_ID FROM DONATION_TRANSACTION WHERE Tx_Hash = ?', [auditHash]);
-  if (!existingTx || existingTx.length === 0) {
-    await db.query(
-      `INSERT INTO DONATION_TRANSACTION (Donor_ID, Org_ID, Campaign_ID, Tx_Hash, Amount, Is_Anonymous, Wallet_Address, Payment_Method)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [intentRow.Donor_ID || null, orgId, intentRow.Campaign_ID, auditHash, amountEth, intentRow.Is_Anonymous ? 1 : 0, null, cleanMethod]
-    );
-  }
-
-  await db.query(
-    `UPDATE PAYMENT_INTENT SET Status = 'COMPLETED', Tx_Hash = ?, Completed_At = CURRENT_TIMESTAMP WHERE Intent_ID = ?`,
-    [auditHash, intentRow.Intent_ID]
-  );
+  const auditHash = result.txHash;
+  const [[campaign]] = await db.query('SELECT Campaign_Title FROM CAMPAIGN WHERE Campaign_ID = ?', [intentRow.Campaign_ID]);
+  const campTitle = campaign?.Campaign_Title || `Campaign #${intentRow.Campaign_ID}`;
 
   invalidateCampaignsCache();
 
@@ -9757,15 +9716,14 @@ async function settleGatewayIntent(intentRow, externalRef = '') {
       role: 'donor',
       type: 'DONATION',
       title: `Instant Donation Verified: ₱${amountPhp.toLocaleString()} via ${cleanMethod}`,
-      message: `Your ₱${amountPhp.toLocaleString()} contribution to "${campTitle}" (${intentRow.Tracking_Code}) was automatically verified via payment gateway webhook and permanently notarized on Ethereum Sepolia — no receipt upload required.`,
+      message: `Your ₱${amountPhp.toLocaleString()} contribution to "${campTitle}" (${intentRow.Tracking_Code}) was automatically verified via payment gateway webhook and recorded in the donation ledger — no receipt upload required.`,
       referenceId: auditHash,
       referenceType: 'DONATION_TX'
     }).catch(() => {});
   }
 
   return {
-    alreadyCompleted: false,
-    txHash: auditHash,
+    ...result,
     intentId: intentRow.Intent_ID,
     trackingCode: intentRow.Tracking_Code,
     amountPhp,
@@ -9933,7 +9891,7 @@ app.post('/api/webhooks/xendit', async (req, res) => {
 
       if (rows && rows.length > 0) {
         const result = await settleGatewayIntent(rows[0], (qrData && qrData.id) || sessionId || externalId);
-        return res.json({ received: true, settled: true, ...result });
+        return res.status(result.settled ? 200 : 409).json({ received: true, ...result });
       }
     }
 
@@ -9962,7 +9920,7 @@ app.post('/api/payments/xendit-qrph/simulate/:intentId', async (req, res) => {
       : Number(intent.Amount_Php || 0);
     const sim = await xenditService.simulateQrPhPayment(intent.Gateway_Session_ID, chargeAmt);
     const settled = await settleGatewayIntent(intent, sim.id || intent.Gateway_Session_ID);
-    res.json({ success: true, simulated: true, ...settled });
+    res.status(settled.settled ? 200 : 409).json({ success: settled.settled, simulated: true, ...settled });
   } catch (err) {
     console.error('Xendit QR Ph simulate error:', err);
     res.status(500).json({ error: err.message || 'Failed to simulate Xendit QR Ph payment.' });
@@ -10456,8 +10414,9 @@ app.get('/api/payments/intent/:intentId', async (req, res) => {
   try {
     const intentId = Number(req.params.intentId);
     const [rows] = await db.query(
-      `SELECT pi.*, c.Campaign_Title as campaignTitle
+      `SELECT pi.*, c.Campaign_Title as campaignTitle, ra.Relay_State AS relayState
        FROM PAYMENT_INTENT pi
+       LEFT JOIN RELAY_AUDIT ra ON ra.Intent_ID = pi.Intent_ID
        LEFT JOIN CAMPAIGN c ON pi.Campaign_ID = c.Campaign_ID
        WHERE pi.Intent_ID = ?`,
       [intentId]
@@ -10465,20 +10424,23 @@ app.get('/api/payments/intent/:intentId', async (req, res) => {
     if (!rows || rows.length === 0) return res.status(404).json({ error: 'Intent not found.' });
     let row = rows[0];
 
-    if (row.Status === 'PENDING_PAYMENT' && row.Gateway_Session_ID && xenditService.isXenditConfigured()) {
+    if (row.Mode === 'GATEWAY' && row.Status === 'SETTLING') {
+      const settled = await settleGatewayIntent(row);
+      row = { ...row, Status: settled.status, Tx_Hash: settled.txHash, relayState: settled.relayState };
+    } else if (row.Status === 'PENDING_PAYMENT' && row.Gateway_Session_ID && xenditService.isXenditConfigured()) {
       const sid = String(row.Gateway_Session_ID);
       if (sid.startsWith('qr_')) {
         const payments = await xenditService.getQrPhPayments(sid);
         const paid = payments.find((p) => String(p.status || '').toUpperCase() === 'SUCCEEDED');
         if (paid) {
           const settled = await settleGatewayIntent(row, paid.id || sid);
-          row = { ...row, Status: 'COMPLETED', Tx_Hash: settled.txHash };
+          row = { ...row, Status: settled.status, Tx_Hash: settled.txHash, relayState: settled.relayState };
         }
       } else if (!sid.startsWith('cs_')) {
         const inv = await xenditService.getInvoice(sid);
         if (inv && (String(inv.status).toUpperCase() === 'PAID' || String(inv.status).toUpperCase() === 'SETTLED')) {
           const settled = await settleGatewayIntent(row, inv.id);
-          row = { ...row, Status: 'COMPLETED', Tx_Hash: settled.txHash };
+          row = { ...row, Status: settled.status, Tx_Hash: settled.txHash, relayState: settled.relayState };
         }
       }
     }
@@ -10578,7 +10540,7 @@ app.patch('/api/donations/intent/:id/cancel', authenticateToken, async (req, res
   try {
     const intentId = Number(req.params.id);
     await db.query(
-      `UPDATE PAYMENT_INTENT SET Status = 'CANCELLED' WHERE Intent_ID = ? AND Donor_ID = ?`,
+      `UPDATE PAYMENT_INTENT SET Status = 'CANCELLED' WHERE Intent_ID = ? AND Donor_ID = ? AND Status IN ('PENDING_PROOF', 'PENDING_PAYMENT')`,
       [intentId, req.user.id]
     );
     res.json({ success: true });
@@ -10700,7 +10662,7 @@ app.post('/api/org/donations/declare-direct', authenticateToken, async (req, res
     const amountEth = Number((amountPhp / 170000).toFixed(8));
 
     // Gaslessly notarize on Sepolia
-    const relayRes = await blockchainRelayer.relayDonation({
+    const relayRes = await paymentLedger.recordDonation({
       campaignId,
       amountPhp,
       declaredPhp: amountPhp,
@@ -10749,7 +10711,7 @@ app.post('/api/org/donations/declare-direct', authenticateToken, async (req, res
 
     logActivity({
       req,
-      activity: `NGO declared unclaimed direct deposit of ₱${amountPhp.toLocaleString()} via ${baseMethod} (Ref: ${cleanRef}${cleanCode ? `, Note: ${cleanCode}` : ''}) for "${camp.Campaign_Title}" — notarized on Sepolia`,
+      activity: `NGO declared unclaimed direct deposit of ₱${amountPhp.toLocaleString()} via ${baseMethod} (Ref: ${cleanRef}${cleanCode ? `, Note: ${cleanCode}` : ''}) for "${camp.Campaign_Title}" — audit recorded`,
       userName: req.user.name || req.user.email,
       userEmail: req.user.email,
       role: 'ORGANIZATION',
@@ -10764,7 +10726,7 @@ app.post('/api/org/donations/declare-direct', authenticateToken, async (req, res
         role: 'donor',
         type: 'DONATION',
         title: `Direct Deposit Matched & Verified: ₱${amountPhp.toLocaleString()}`,
-        message: `The NGO received and logged your ₱${amountPhp.toLocaleString()} ${baseMethod} transfer (${cleanCode}, Ref: ${cleanRef}) for "${camp.Campaign_Title}" and notarized it on the Sepolia blockchain ledger!`,
+        message: `The NGO received and logged your ₱${amountPhp.toLocaleString()} ${baseMethod} transfer (${cleanCode}, Ref: ${cleanRef}) for "${camp.Campaign_Title}" and recorded it in the donation ledger!`,
         referenceId: auditHash,
         referenceType: 'DONATION_TX'
       }).catch(() => {});
@@ -10772,6 +10734,7 @@ app.post('/api/org/donations/declare-direct', authenticateToken, async (req, res
 
     res.json({
       success: true,
+      relayState: relayRes.relayState,
       txHash: auditHash,
       amountPhp,
       paymentMethod: baseMethod,
@@ -11104,85 +11067,6 @@ app.get('/api/campaigns/:id/donations', async (req, res) => {
     res.json(enriched);
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch donations: ' + err.message });
-  }
-});
-
-// ── GET /api/donors/:identifier/transactions ───────────────────────────
-// Returns all audited on-chain and fiat donations for a specific donor,
-// queryable by numeric Donor_ID (e.g. 1 or "id_1") or wallet address (0x...)
-app.get('/api/donors/:identifier/transactions', async (req, res) => {
-  try {
-    const rawIdentifier = String(req.params.identifier || '').trim();
-    if (!rawIdentifier) return res.json([]);
-
-    let donorId = null;
-    let walletAddress = null;
-
-    if (rawIdentifier.startsWith('id_')) {
-      donorId = parseInt(rawIdentifier.replace(/^id_/, ''), 10);
-    } else if (/^\d+$/.test(rawIdentifier)) {
-      donorId = parseInt(rawIdentifier, 10);
-    } else if (rawIdentifier.startsWith('0x') || rawIdentifier.length >= 20) {
-      walletAddress = rawIdentifier.toLowerCase();
-    }
-
-    // If we have donorId but no wallet, retrieve their registered wallet address
-    if (donorId && !walletAddress) {
-      try {
-        const [dRows] = await db.query('SELECT Wallet_Address FROM DONOR WHERE Donor_ID = ?', [donorId]);
-        if (dRows && dRows[0] && dRows[0].Wallet_Address) {
-          walletAddress = dRows[0].Wallet_Address.toLowerCase();
-        }
-      } catch (_) {}
-    } else if (walletAddress && !donorId) {
-      // If we have wallet but no donorId, see if it maps to a registered donor
-      try {
-        const [dRows] = await db.query('SELECT Donor_ID FROM DONOR WHERE LOWER(Wallet_Address) = ?', [walletAddress]);
-        if (dRows && dRows[0] && dRows[0].Donor_ID) {
-          donorId = dRows[0].Donor_ID;
-        }
-      } catch (_) {}
-    }
-
-    const whereClauses = [];
-    const params = [];
-
-    if (donorId) {
-      whereClauses.push('dt.Donor_ID = ?');
-      params.push(donorId);
-    }
-    if (walletAddress) {
-      whereClauses.push('LOWER(dt.Wallet_Address) = ?');
-      params.push(walletAddress);
-    }
-
-    if (whereClauses.length === 0) {
-      return res.json([]);
-    }
-
-    const sql = `
-      SELECT 
-        dt.Transaction_ID as id,
-        dt.Tx_Hash as txHash,
-        dt.Amount as amount,
-        COALESCE(dt.Payment_Method, 'Legacy On-Chain') as paymentMethod,
-        dt.Campaign_ID as campaignId,
-        dt.Is_Anonymous as isAnonymous,
-        c.Campaign_Title as campaignTitle,
-        o.Org_Name as orgName,
-        dt.Created_At as createdAt
-      FROM DONATION_TRANSACTION dt
-      LEFT JOIN CAMPAIGN c ON dt.Campaign_ID = c.Campaign_ID
-      LEFT JOIN ORGANIZATION o ON (dt.Org_ID = o.Org_ID OR c.Org_ID = o.Org_ID)
-      WHERE (${whereClauses.join(' OR ')}) AND ${PHP_RAIL_SQL('dt')}
-      ORDER BY dt.Transaction_ID DESC
-    `;
-
-    const [rows] = await db.query(sql, params);
-    res.json(rows || []);
-  } catch (err) {
-    console.error('Error in /api/donors/:identifier/transactions:', err);
-    res.status(500).json({ error: 'Failed to fetch donor transactions: ' + err.message });
   }
 });
 
@@ -12391,7 +12275,7 @@ async function purgeExpiredTrashNotifications() {
   } catch (_) {}
 }
 purgeExpiredTrashNotifications();
-setInterval(purgeExpiredTrashNotifications, 6 * 60 * 60 * 1000);
+setInterval(purgeExpiredTrashNotifications, 6 * 60 * 60 * 1000).unref();
 
 // ── Notification Endpoints (Strictly Per-User Isolated with 30-Day Trash) ─────────
 app.get('/api/notifications', async (req, res) => {
@@ -12459,7 +12343,7 @@ app.get('/api/notifications', async (req, res) => {
           role: 'organization',
           type: 'SECURITY',
           title: 'Gasless Blockchain Audit Trail Active',
-          message: 'All verified PHP donations and relief disbursements are notarized gaslessly on Ethereum Sepolia.',
+          message: 'Verified donations and relief disbursements receive audit references. Confirmed transactions can be checked on Sepolia.',
           link: '#settings',
           createdAt: complianceTime
         });
@@ -15684,6 +15568,19 @@ app.get('/api/realtime/version', realtimeBus.handleVersion);
 
 // Start Server
 if (process.env.NODE_ENV !== 'test') {
+  let reconciling = false;
+  const refreshReceipts = async () => {
+    if (reconciling) return;
+    reconciling = true;
+    try {
+      await paymentLedger.refreshSubmitted();
+    } catch (err) {
+      console.warn('Receipt refresh deferred:', err.message);
+    } finally {
+      reconciling = false;
+    }
+  };
+  setInterval(refreshReceipts, 60000).unref();
   app.listen(PORT, () => {
     console.log(`🚀 BBDRTS API Server running on http://localhost:${PORT}`);
   });

@@ -57,7 +57,7 @@ export default function MaintenanceGuardModal({
     try {
       const cached = localStorage.getItem('bbdrts_maintenance');
       return cached ? JSON.parse(cached) : null;
-    } catch (_) {
+    } catch {
       return null;
     }
   });
@@ -89,7 +89,7 @@ export default function MaintenanceGuardModal({
     setRestoringAccess(true);
     try {
       localStorage.removeItem('bbdrts_maintenance');
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     setTimeout(() => {
       window.location.reload();
     }, 1200);
@@ -109,7 +109,7 @@ export default function MaintenanceGuardModal({
         try {
           localStorage.setItem('bbdrts_maintenance', JSON.stringify(data));
           window.dispatchEvent(new CustomEvent('bbdrts_maintenance_sync', { detail: data }));
-        } catch (_) {}
+        } catch { /* Storage can be unavailable in private browsing. */ }
 
         // If user was actively viewing the live maintenance screen and server now says maintenance ended -> auto-refresh!
         const serverActive = Boolean(data.enabled && data.isActiveNow !== false && !data.isScheduled);

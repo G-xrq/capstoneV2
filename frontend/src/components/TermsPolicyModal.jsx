@@ -585,7 +585,7 @@ function HighlightText({ text, query }) {
         <React.Fragment key={i}>{tok}</React.Fragment>
       )
     );
-  } catch (_) {
+  } catch {
     return clean;
   }
 }

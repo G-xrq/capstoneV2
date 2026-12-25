@@ -4,7 +4,7 @@ import { contractAddress } from '../contractConfig';
 import GovernanceModal from './GovernanceModal';
 import SmartContractModal from './SmartContractModal';
 import LiveTrackerModal from './LiveTrackerModal';
-import LeaderboardModal from './LeaderboardModal';
+import './LeaderboardModal';
 import TermsPolicyModal from './TermsPolicyModal';
 import BbdrtsLogo from './BbdrtsLogo';
 import './Footer.css';
@@ -64,13 +64,13 @@ const EMERGENCY_HOTLINES = [
   }
 ];
 
-export default function Footer({ onNavigate, onOpenAdminPortal, theme, toggleTheme }) {
+export default function Footer({ onOpenAdminPortal, theme, toggleTheme }) {
   const [copied, setCopied] = useState(false);
   const [policyModal, setPolicyModal] = useState({ open: false, tab: 'accreditation' });
   const [legalModal, setLegalModal] = useState({ open: false, tab: 'agreement' });
   const [showContractModal, setShowContractModal] = useState(false);
   const [showLiveTracker, setShowLiveTracker] = useState(false);
-  const [showLeaderboard, setShowLeaderboard] = useState(false);
+
   const [showEmergencyModal, setShowEmergencyModal] = useState(false);
   const [copiedHotline, setCopiedHotline] = useState(null);
 
@@ -112,7 +112,7 @@ export default function Footer({ onNavigate, onOpenAdminPortal, theme, toggleThe
     if (!contractAddress) return;
     try {
       navigator.clipboard.writeText(contractAddress);
-    } catch (_) {}
+    } catch { /* Clipboard access is optional. */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -120,7 +120,7 @@ export default function Footer({ onNavigate, onOpenAdminPortal, theme, toggleThe
   const handleCopyNumber = (num, name) => {
     try {
       navigator.clipboard.writeText(num);
-    } catch (_) {}
+    } catch { /* Clipboard access is optional. */ }
     setCopiedHotline(name);
     setTimeout(() => setCopiedHotline(null), 2000);
   };

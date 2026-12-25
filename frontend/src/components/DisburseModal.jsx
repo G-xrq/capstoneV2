@@ -1,3 +1,4 @@
+import { auditLabel } from '../utils/relayStatus';
 import { useState, useId, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
@@ -85,7 +86,9 @@ async function prepareProofDataUrl(file) {
     if (compressedUrl.length < rawUrl.length) {
       return { url: compressedUrl, fileSize: formatFileBytes(compressedBytes) + ' (optimized)' };
     }
-  } catch (_) {}
+  } catch {
+      if (import.meta.env.DEV) console.debug('Optional operation failed in DisburseModal.');
+    }
 
   return { url: rawUrl, fileSize: formatFileBytes(file.size) };
 }
@@ -590,7 +593,7 @@ export default function DisburseModal({ camp, isOpen, onClose, onDisbursed }) {
 
       const notified = Number(data.notifiedDonorsCount || 0);
       const emailed = Number(data.emailedDonorsCount || 0);
-      const chainNote = data.onChain ? 'Anchored live on Sepolia.' : 'Sealed with SHA-256 audit proof.';
+      const chainNote = auditLabel(data.txHash, data.relayState);
       const donorNote = notified > 0
         ? `${notified} donor${notified === 1 ? '' : 's'} notified (${emailed} email${emailed === 1 ? '' : 's'} sent).`
         : 'Verified relief proofs are now live on the campaign.';

@@ -27,7 +27,7 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
   const [isCollapsed, setIsCollapsed] = useState(() => {
     try {
       return sessionStorage.getItem('bbdrts_broadcast_collapsed') === 'true';
-    } catch (_) {
+    } catch {
       return false;
     }
   });
@@ -35,7 +35,7 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
   const [dismissedIds, setDismissedIds] = useState(() => {
     try {
       return JSON.parse(sessionStorage.getItem('bbdrts_dismissed_announcements') || '[]');
-    } catch (_) {
+    } catch {
       return [];
     }
   });
@@ -129,7 +129,7 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
       if (targetState) setIsReaderOpen(false);
       try {
         sessionStorage.setItem('bbdrts_broadcast_collapsed', String(targetState));
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
     };
     const handleRequestStatus = () => emitBroadcastStatus();
 
@@ -148,7 +148,7 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
     if (collapsed) setIsReaderOpen(false);
     try {
       sessionStorage.setItem('bbdrts_broadcast_collapsed', String(collapsed));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   const handleDismiss = (id) => {
@@ -156,7 +156,7 @@ export default function GlobalBroadcastBanner({ userRole = 'donor' }) {
     setDismissedIds(updated);
     try {
       sessionStorage.setItem('bbdrts_dismissed_announcements', JSON.stringify(updated));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     if (safeIndex >= visibleAnnouncements.length - 1) {
       setCurrentIndex(Math.max(0, visibleAnnouncements.length - 2));
     }

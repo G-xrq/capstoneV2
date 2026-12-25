@@ -45,7 +45,7 @@ function formatPhtTimestamp(msOrIso) {
       second: '2-digit',
       hour12: true
     }).format(d) + ' PHT';
-  } catch (_) {
+  } catch {
     return '—';
   }
 }
@@ -63,7 +63,7 @@ function formatCompactPhtDateTime(msOrIso) {
       minute: '2-digit',
       hour12: true
     }).format(d);
-  } catch (_) {
+  } catch {
     return '—';
   }
 }
@@ -83,7 +83,7 @@ function formatJourneyTime(msOrIso, nowMs) {
       second: sameDay ? '2-digit' : undefined,
       hour12: true
     }).format(d);
-  } catch (_) {
+  } catch {
     return '—';
   }
 }
@@ -126,10 +126,7 @@ function getInitials(name, email) {
   return src.slice(0, 2).toUpperCase();
 }
 
-function shortWallet(addr) {
-  if (!addr || addr.length < 10) return addr || '';
-  return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
-}
+
 
 export default function AdminActiveUsersPanel({ onPresenceSummaryChange }) {
   const { showSuccess, showError } = useToast();
@@ -184,7 +181,7 @@ export default function AdminActiveUsersPanel({ onPresenceSummaryChange }) {
             return data.token;
           }
         }
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
       return 'direct_admin_access_token';
     }
     return token;

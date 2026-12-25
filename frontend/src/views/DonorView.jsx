@@ -1,6 +1,7 @@
+import { explorerLink } from '../utils/relayStatus';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ethers } from 'ethers';
+
 import CampaignCard, { 
   shortAddr, 
   formatCampaignTitle, 
@@ -9,7 +10,6 @@ import CampaignCard, {
   getCampaignCoverData,
   getCampaignAuditDetails,
   progressPct,
-  formatEthAmt,
   getCampaignTags,
   isCampaignTracked,
   getCategoryEvidencePhotos
@@ -19,7 +19,7 @@ import { ROLES } from '../roleConfig';
 import SettingsPanel from '../components/SettingsPanel';
 import DisasterRadarHeatmap from '../components/DisasterRadarHeatmap';
 import EvidenceLightboxModal from '../components/EvidenceLightboxModal';
-import DonorBadge, { DonorTierModal, DonorProgressCard, BadgeUpgradeModal, getDonorTier, globalDonorRegistry } from '../components/DonorBadge';
+import  {   getDonorTier, globalDonorRegistry } from '../components/DonorBadge';
 import GuidedTour from '../components/GuidedTour';
 import PageGuideButton from '../components/PageGuideButton';
 import SidebarToggleIcon from '../components/SidebarToggleIcon';
@@ -33,15 +33,14 @@ import { useToast } from '../context/ToastContext';
 import { API_URL } from '../config';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import LiveCounter from '../components/LiveCounter';
-import { CONTRACT_ADDRESS } from '../contractConfig';
+
 import { getPaginationItems } from '../utils/pagination';
 import { getWorkspaceStrings } from '../data/workspaceTranslations';
 import { computeBeneficiaryImpact } from '../utils/beneficiaryImpact';
 import NgoTrustBadge from '../components/NgoTrustBadge';
 import {
-  exportDonorReportExcel,
-  exportDonorReportCsv,
-  exportDonorPrintableReport,
+
+
   printDonationVoucher
 } from '../utils/reportExporter';
 import './ReferenceDashboard.css';
@@ -187,20 +186,19 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
           setReceiptSlipCache((prev) => ({ ...prev, [tx.id]: data.receiptBase64 }));
         }
       }
-    } catch (_) {
-    } finally {
+    } catch { /* Storage can be unavailable in private browsing. */ } finally {
       setLoadingReceiptSlip(false);
     }
   };
-  const [showTierModal, setShowTierModal] = useState(false);
-  const [unlockedTierModal, setUnlockedTierModal] = useState(null);
+
+
   const [showGuidedTour, setShowGuidedTour] = useState(false);
-  const [showTechDetails, setShowTechDetails] = useState(false);
+
   const [showFullBio, setShowFullBio] = useState(false);
 
   // Responsive Left-Flush Sidebar State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem('bbdrts_sidebar_collapsed') === 'true'; } catch (_) { return false; }
+    try { return localStorage.getItem('bbdrts_sidebar_collapsed') === 'true'; } catch { return false; }
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   useMobileSidebarSwipe(mobileSidebarOpen, setMobileSidebarOpen);
@@ -220,7 +218,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
       try {
         localStorage.setItem('bbdrts_sidebar_collapsed', String(next));
         document.body.setAttribute('data-sidebar-collapsed', String(next));
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
       window.dispatchEvent(new CustomEvent('bbdrts_sidebar_changed', { detail: { collapsed: next } }));
       return next;
     });
@@ -230,7 +228,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     try {
       const isCollapsed = localStorage.getItem('bbdrts_sidebar_collapsed') === 'true';
       document.body.setAttribute('data-sidebar-collapsed', String(isCollapsed));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   }, []);
 
   useEffect(() => {
@@ -253,9 +251,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
       window.removeEventListener('bbdrts_tour_sidebar', handleTourSidebar);
     };
   }, []);
-  const [showGuide, setShowGuide] = useState(() => {
-    try { return localStorage.getItem('bbdrts_dismiss_donor_guide') !== 'true'; } catch (_) { return true; }
-  });
+
 
   useEffect(() => {
     if (selectedVoucherTx || showReceiptZoom) {
@@ -324,7 +320,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
             }, 350);
           }
         }, 120);
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
     };
 
     tryLaunchTour();
@@ -406,10 +402,10 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     }
   ], []);
 
-  const [showCausesDropdown, setShowCausesDropdown] = useState(false);
-  const [showPrioritiesDropdown, setShowPrioritiesDropdown] = useState(false);
-  const [showTagsDropdown, setShowTagsDropdown] = useState(false);
-  const [showSortDropdown, setShowSortDropdown] = useState(false);
+  const [, setShowCausesDropdown] = useState(false);
+  const [, setShowPrioritiesDropdown] = useState(false);
+  const [, setShowTagsDropdown] = useState(false);
+  const [, setShowSortDropdown] = useState(false);
 
   const causesDropdownRef = useRef(null);
   const prioritiesDropdownRef = useRef(null);
@@ -437,9 +433,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     { value: 'GOAL_LOW', label: 'Lowest Goal', icon: 'arrow_downward' }
   ];
 
-  const selectedCauseObj = CAUSE_OPTIONS.find(o => o.value === categoryFilter) || CAUSE_OPTIONS[0];
-  const selectedPriorityObj = PRIORITY_OPTIONS.find(o => o.value === urgencyFilter) || PRIORITY_OPTIONS[0];
-  const selectedSortObj = SORT_OPTIONS.find(o => o.value === campaignSort) || SORT_OPTIONS[0];
+
+
+
 
   let userDisplayName = currentUser?.display_name || currentUser?.name || currentUser?.email || 'Valued Donor';
   if (userDisplayName.includes('@')) {
@@ -492,10 +488,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     );
   };
 
-  const THEME_OPTIONS = [
-    { id: 'light', name: 'Light', icon: 'light_mode', desc: 'Clean White (Default)', activeBorder: 'var(--border-strong)', color: '#000000' },
-    { id: 'dark',  name: 'Dark', icon: 'dark_mode', desc: 'Dark Charcoal', activeBorder: 'var(--border-strong)', color: '#ffffff' }
-  ];
+
 
   // View Layout Mode for Relief Campaigns:
   // 'list' or 'grid' (2-column option removed per user request)
@@ -514,11 +507,11 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     setViewMode(target);
     try {
       localStorage.setItem('bbdrts_campaign_view_mode', target);
-    } catch {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   // Target campaign URL deep link parameter (?campaign=14)
-  const [targetCampaignId, setTargetCampaignId] = useState(() => {
+  const [targetCampaignId] = useState(() => {
     if (typeof window === 'undefined') return null;
     return new URLSearchParams(window.location.search).get('campaign');
   });
@@ -542,7 +535,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
       setSelectedTags([]);
       setSearchQuery('');
 
-      const targetPage = Math.floor(idx / campaignsPerPage) + 1;
+
       let attempts = 0;
       const scrollTimer = setInterval(() => {
         attempts++;
@@ -593,7 +586,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     return { availableTags: tagsSorted, tagCounts: counts };
   }, [campaigns]);
 
-  const hasActiveFilters = onlyTracked || categoryFilter !== 'ALL' || selectedTags.length > 0 || urgencyFilter !== 'ALL' || progressFilter !== 'ALL' || statusFilter !== 'ACTIVE' || searchQuery.trim() !== '';
+
 
   const resetAllFilters = () => {
     setCategoryFilter('ALL');
@@ -781,7 +774,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
         const list = await res.json();
         setPendingIntents(Array.isArray(list) ? list : []);
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   const handleDismissPendingIntent = async (intentId) => {
@@ -792,7 +785,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
         headers: { Authorization: `Bearer ${token}` }
       });
       setPendingIntents((prev) => prev.filter((item) => item.intentId !== intentId));
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   const fetchMyDonations = async (arg) => {
@@ -928,13 +921,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     }).length;
   }, [myDonations, campaigns]);
 
-  const criticalUrgencyCount = useMemo(() => {
-    if (!Array.isArray(activeCampaigns) || activeCampaigns.length === 0) return 0;
-    return activeCampaigns.filter(c => {
-      const u = (c.audit?.urgency || c.urgency || '').toUpperCase();
-      return u.includes('CRITICAL') || u.includes('HIGH') || u.includes('URGENT');
-    }).length;
-  }, [activeCampaigns]);
+
 
   const estimatedFamiliesAided = useMemo(() => {
     const php = totalDonatedPhp || 0;
@@ -966,11 +953,8 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
       .sort((a, b) => a.ts - b.ts);
 
     // Build real monotonically rising cumulative series (zero synthetic padding)
-    let running = 0;
-    const cumulative = sorted.map((item) => {
-      running += item.php;
-      return running;
-    });
+    const cumulative = [];
+    for (const item of sorted) cumulative.push((cumulative.at(-1) || 0) + item.php);
 
     let series = [];
     if (cumulative.length === 1) {
@@ -1013,7 +997,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
     // Honest 30-day cumulative growth calculation
     const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const last30dPhp = sorted.reduce((sum, item) => (item.ts >= thirtyDaysAgo ? sum + item.php : sum), 0);
-    const effectiveTotal = Math.max(totalDonatedPhp || 0, running);
+    const effectiveTotal = Math.max(totalDonatedPhp || 0, cumulative.at(-1) || 0);
     const prevBefore30d = Math.max(0, effectiveTotal - last30dPhp);
 
     let deltaLabel = `${sorted.length} ${sorted.length === 1 ? 'donation' : 'donations'}`;
@@ -1747,7 +1731,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                         <>
                                           <span style={{ opacity: 0.35 }}>·</span>
                                           <a
-                                            href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                                            href={explorerLink(txHash)}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="dbo-feed-link"
@@ -2236,7 +2220,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
             const gcashPct = totalReceiptsLen > 0 ? Math.round((gcashCount / totalReceiptsLen) * 100) : 0;
             const mayaPct = totalReceiptsLen > 0 ? Math.round((mayaCount / totalReceiptsLen) * 100) : 0;
             const otherPct = totalReceiptsLen > 0 ? Math.max(0, 100 - gcashPct - mayaPct) : 0;
-            const tierPct = activeTierInfo?.nextTier ? Math.min(100, Math.max(4, Math.round(activeTierInfo.progressPct || 0))) : 100;
+
 
             return (
             <div key="tab-my-donations" className="bbdrts-contributions-tab rcp-vault-page donor-tab-transition">
@@ -2675,9 +2659,9 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                                             <span className="material-symbols-outlined">content_copy</span>
                                           </button>
                                         )}
-                                        {d.txHash && (
+                                        {explorerLink(d.txHash) && (
                                           <a
-                                            href={`https://sepolia.etherscan.io/tx/${d.txHash}`}
+                                            href={explorerLink(d.txHash)}
                                             target="_blank"
                                             rel="noreferrer"
                                             className="rcp-hash-action"
@@ -2879,7 +2863,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
               verifiedReached: camp.beneficiariesReached || 0,
               isClosed: !isAcceptingDonations
             });
-            const orgMonogram = (orgDisplayName || 'OR').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
+
 
             let modalDisasterPhotos = camp.disasterImages;
             if (!modalDisasterPhotos && (camp.disaster_images_json || camp.disasterImagesJson)) {
@@ -2888,7 +2872,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
                   ? JSON.parse(camp.disaster_images_json || camp.disasterImagesJson)
                   : (camp.disaster_images_json || camp.disasterImagesJson);
                 if (Array.isArray(parsed) && parsed.length > 0) modalDisasterPhotos = parsed;
-              } catch (_) {}
+              } catch { /* Keep the fallback for malformed data. */ }
             }
             if (!Array.isArray(modalDisasterPhotos) || modalDisasterPhotos.length === 0) {
               modalDisasterPhotos = getCategoryEvidencePhotos(`${camp.title || camp.Campaign_Title || ''} ${camp.description || ''}`);
@@ -3678,7 +3662,7 @@ export default function DonorView({ contract, walletAddress, walletAlertBanner, 
 
                   {isValidTxHash && (
                     <a
-                      href={`https://sepolia.etherscan.io/tx/${d.txHash}`}
+                      href={explorerLink(d.txHash)}
                       target="_blank"
                       rel="noreferrer"
                       className="rcp-modal-btn"

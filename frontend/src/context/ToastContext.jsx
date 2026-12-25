@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { createContext, useContext, useState, useCallback } from 'react';
 import ToastContainer from '../components/ToastContainer';
 
@@ -45,9 +46,12 @@ export function ToastProvider({ children }) {
   const showInfo    = useCallback((message, title, duration, action, icon) => showToast('info', message, title, duration, action, icon), [showToast]);
 
   // Bind global window dispatcher fallback so non-React helpers (like web3Connection.js) can dispatch toasts
-  if (typeof window !== 'undefined') {
-    window.showToast = (type, message, title, duration, action, icon) => showToast(type, message, title, duration, action, icon);
-  }
+  useEffect(() => {
+    window.showToast = showToast;
+    return () => {
+      if (window.showToast === showToast) delete window.showToast;
+    };
+  }, [showToast]);
 
   return (
     <ToastContext.Provider value={{ showToast, showSuccess, showError, showWarning, showInfo, removeToast }}>

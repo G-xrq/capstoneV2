@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import  { useState, useMemo, useEffect } from 'react';
 import VercelIcon from './VercelIcon';
 import BbdrtsLogo from './BbdrtsLogo';
 import SidebarToggleIcon from './SidebarToggleIcon';
@@ -69,7 +69,7 @@ export default function PersonalizationOnboarding({
       if (rawPrefs) {
         saved = typeof rawPrefs === 'string' ? JSON.parse(rawPrefs) : rawPrefs;
       }
-    } catch (_) {}
+    } catch { /* Keep the fallback for malformed data. */ }
 
     const rawTextSize = saved?.textSize || 'comfortable';
     const mappedTextSize =
@@ -140,7 +140,7 @@ export default function PersonalizationOnboarding({
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     return [];
   }, [campaigns]);
 

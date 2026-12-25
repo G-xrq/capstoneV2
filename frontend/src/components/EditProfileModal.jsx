@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import  { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import './EditProfileModal.css';
 import VercelIcon from './VercelIcon';
@@ -72,22 +72,9 @@ const DONOR_AVATAR_PRESETS = [
   { id: 'medical_services', icon: 'medical_services', label: 'First Responder Partner', color: '#10b981' }
 ];
 
-const NGO_BANNER_PRESETS = [
-  { id: 'typhoon', label: 'Typhoon Relief Ops', gradient: 'linear-gradient(135deg, #064e3b 0%, #0f172a 100%)', icon: 'cyclone' },
-  { id: 'medical', label: 'First Responder Ops', gradient: 'linear-gradient(135deg, #881337 0%, #1e1b4b 100%)', icon: 'medical_services' },
-  { id: 'water', label: 'Water & Food Supply', gradient: 'linear-gradient(135deg, #0c4a6e 0%, #042f2e 100%)', icon: 'water_drop' },
-  { id: 'shelter', label: 'Community Shelter', gradient: 'linear-gradient(135deg, #78350f 0%, #1e293b 100%)', icon: 'foundation' },
-  { id: 'humanitarian', label: 'Red Cross Taskforce', gradient: 'linear-gradient(135deg, #1e1b4b 0%, #064e3b 100%)', icon: 'volunteer_activism' }
-];
 
-const NGO_AVATAR_PRESETS = [
-  { id: 'corporate_fare', icon: 'corporate_fare', label: 'NGO Headquarters', color: '#22c55e' },
-  { id: 'medical_services', icon: 'medical_services', label: 'Medical Response', color: '#ef4444' },
-  { id: 'health_and_safety', icon: 'health_and_safety', label: 'Safety & Relief', color: '#38bdf8' },
-  { id: 'shield', icon: 'shield', label: 'Disaster Guardian', color: '#f59e0b' },
-  { id: 'volunteer_activism', icon: 'volunteer_activism', label: 'Humanitarian Volunteer', color: '#ec4899' },
-  { id: 'domain', icon: 'domain', label: 'Institutional Center', color: '#10b981' }
-];
+
+
 
 const ADMIN_AVATAR_PRESETS = [
   { id: 'shield_person', icon: 'shield_person', label: 'Governance Lead', color: '#10b981' },
@@ -554,10 +541,10 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
   const { showSuccess, showError, showWarning } = useToast();
   const fileInputRef = useRef(null);
   const bannerInputRef = useRef(null);
-  const gcashFileInputRef = useRef(null);
-  const mayaFileInputRef = useRef(null);
-  const bankFileInputRef = useRef(null);
-  const [saving, setSaving] = useState(false);
+
+
+
+
 
   const role = currentUser?.role || 'donor';
   const isOrg = role === 'organization';
@@ -569,7 +556,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
     if (handle.toLowerCase() === 'gestermacaldo') {
       initialLegalName = 'Gester Macaldo';
     } else {
-      initialLegalName = handle.replace(/[\._]/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      initialLegalName = handle.replace(/[._]/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
     }
   }
 
@@ -603,7 +590,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
     try {
       const parsed = typeof currentUser.preferences === 'string' ? JSON.parse(currentUser.preferences) : currentUser.preferences;
       initialPrefs = { ...initialPrefs, ...parsed };
-    } catch (_) { }
+    } catch { /* Keep the fallback for malformed data. */ }
   }
 
   // Form State
@@ -614,7 +601,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
   const [avatarUrl, setAvatarUrl] = useState(currentUser?.avatar_url || '');
   const [bannerUrl, setBannerUrl] = useState(currentUser?.banner_url || initialPrefs.banner_url || '');
   const [originalImageSrc, setOriginalImageSrc] = useState(currentUser?.avatar_url || '');
-  const [originalBannerSrc, setOriginalBannerSrc] = useState(currentUser?.banner_url || initialPrefs.banner_url || '');
+  const [, setOriginalBannerSrc] = useState(currentUser?.banner_url || initialPrefs.banner_url || '');
   const [phone, setPhone] = useState(() => formatPhMobileDisplay(currentUser?.phone || ''));
   const [verifiedPhoneDigits, setVerifiedPhoneDigits] = useState(() =>
     currentUser?.mobile_verified ? String(currentUser?.phone || '').replace(/\D/g, '') : ''
@@ -830,7 +817,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
       </div>
     );
   };
-  const [location, setLocation] = useState(currentUser?.location || '');
+  const [location] = useState(currentUser?.location || '');
   const [adminTitle, setAdminTitle] = useState(currentUser?.title || '');
   const [adminAgency, setAdminAgency] = useState(currentUser?.agency || '');
 
@@ -956,7 +943,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
     }
     return false;
   });
-  const [showBadge, setShowBadge] = useState(() => {
+  const [showBadge] = useState(() => {
     if (currentUser?.show_badge !== undefined) return Boolean(currentUser.show_badge);
     if (currentUser?.hide_badge !== undefined) return !currentUser.hide_badge;
     if (initialPrefs.show_badge !== undefined) return Boolean(initialPrefs.show_badge);
@@ -971,7 +958,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
   const [emergencyHotline, setEmergencyHotline] = useState(currentUser?.emergency_hotline || '');
   const [website, setWebsite] = useState(currentUser?.website || initialPrefs.website || '');
   const [occupation, setOccupation] = useState(initialPrefs.occupation || '');
-  const [socialLink, setSocialLink] = useState(initialPrefs.socialLink || '');
+  const [socialLink] = useState(initialPrefs.socialLink || '');
   const [preferredCauses, setPreferredCauses] = useState(initialPrefs.preferredCauses || '');
   const [customCauseDraft, setCustomCauseDraft] = useState('');
 
@@ -1294,7 +1281,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
         const data = await r.json();
         if (Array.isArray(data)) setSavedQrLibrary(data);
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   useEffect(() => {
@@ -1363,8 +1350,10 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
         } else if (cropResult.wasCropped) {
           showSuccess(`Pure ${channel} QR code cropped cleanly.`, 'QR Processed');
         }
-      } catch (_) {}
-    } catch (_) {
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in EditProfileModal.');
+        }
+    } catch {
       const reader = new FileReader();
       reader.onload = (e) => setDraftQrImage(e.target.result);
       reader.readAsDataURL(file);
@@ -1451,7 +1440,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
         })
       });
       await refreshQrLibrary();
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   const handleDeleteLibraryQr = async (qr) => {
@@ -1495,62 +1484,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
     setShowQrPicker(null);
   };
 
-  const handleQrUpload = async (file, setter, channelName) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      showWarning('Please select a valid image file (PNG, JPG, WEBP).', 'Invalid File');
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      showWarning('QR Code image exceeds 8MB. Please select a smaller photo.', 'File Too Large');
-      return;
-    }
 
-    setIsProcessingQr(true);
-    showSuccess(`Analyzing ${channelName} image & auto-cropping voucher...`, 'Processing QR');
-
-    try {
-      const cropResult = await autoCropQrScreenshot(file);
-      const { croppedUrl, wasCropped } = cropResult;
-      setter(croppedUrl);
-
-      // Run EMVCo + OCR recipient detection on pre-crop text strip
-      try {
-        const { detectedName, detectedNumber, isMaskedNumber } = await extractQrVoucherText(cropResult);
-        if (channelName === 'GCash') {
-          if (detectedName) setGcashName(detectedName);
-          if (detectedNumber && (!isMaskedNumber || !gcashNumber)) setGcashNumber(isMaskedNumber ? detectedNumber : formatPhoneNumber(detectedNumber));
-        } else if (channelName === 'Maya') {
-          if (detectedName) setMayaName(detectedName);
-          if (detectedNumber && (!isMaskedNumber || !mayaNumber)) setMayaNumber(isMaskedNumber ? detectedNumber : formatPhoneNumber(detectedNumber));
-        } else if (channelName === 'Bank') {
-          if (detectedName) setBankAccountName(detectedName);
-          if (detectedNumber && (!isMaskedNumber || !bankAccountNumber)) setBankAccountNumber(isMaskedNumber ? detectedNumber : formatPhoneNumber(detectedNumber));
-        }
-
-        if (detectedName) {
-          showSuccess(`Pure ${channelName} QR extracted · Recipient detected: ${detectedName}`, 'QR & Recipient Ready');
-        } else if (wasCropped) {
-          showSuccess(`Pure ${channelName} QR code extracted cleanly!`, 'QR Extracted');
-        } else {
-          showSuccess(`${channelName} QR Code attached successfully!`, 'QR Uploaded');
-        }
-      } catch (ocrErr) {
-        console.warn('OCR error:', ocrErr);
-        showSuccess(`${channelName} QR Code attached successfully!`, 'QR Uploaded');
-      }
-    } catch (cropErr) {
-      console.warn('Auto-crop error, falling back to standard reader:', cropErr);
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setter(e.target.result);
-        showSuccess(`${channelName} QR Code attached!`, 'QR Uploaded');
-      };
-      reader.readAsDataURL(file);
-    } finally {
-      setIsProcessingQr(false);
-    }
-  };
   const [activeTab, setActiveTab] = useState(isAdmin ? 'admin_profile' : isOrg ? 'org_details' : 'persona');
 
   // Cascading Handlers: selecting parent resets all lower levels
@@ -1619,7 +1553,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
   const COOLDOWN_DAYS = 14;
   const lastChangedStr = currentUser?.name_last_changed_at;
   let isCooldownActive = false;
-  let daysRemaining = 0;
+
   let nextAvailableDateStr = '';
 
   if (lastChangedStr && !isOrg && !isAdmin) {
@@ -1630,7 +1564,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
       const elapsed = now - lastChangedTime;
       if (elapsed < cooldownMs) {
         isCooldownActive = true;
-        daysRemaining = Math.ceil((cooldownMs - elapsed) / (24 * 60 * 60 * 1000));
+
         const nextDate = new Date(lastChangedTime + cooldownMs);
         nextAvailableDateStr = nextDate.toLocaleDateString('en-US', {
           month: 'short',
@@ -1707,31 +1641,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
   };
 
   // Re-open Adjuster on Current Cover Banner without re-uploading
-  const handleOpenBannerAdjuster = () => {
-    const srcToAdjust = originalBannerSrc || bannerUrl;
-    if (!srcToAdjust || srcToAdjust.length < 30 || srcToAdjust.startsWith('linear-gradient')) {
-      bannerInputRef.current?.click();
-      return;
-    }
-    const img = new Image();
-    img.onload = () => {
-      setCropper({
-        active: true,
-        mode: 'banner',
-        imageSrc: srcToAdjust,
-        zoom: 1,
-        rotation: 0,
-        panX: 0,
-        panY: 0,
-        isDragging: false,
-        dragStartX: 0,
-        dragStartY: 0,
-        imgNaturalWidth: img.naturalWidth || 800,
-        imgNaturalHeight: img.naturalHeight || 400
-      });
-    };
-    img.src = srcToAdjust;
-  };
+
 
   // Dynamic Viewport & Base Image Dimensions (Aspect Ratio Aware)
   const isBannerMode = cropper.mode === 'banner';
@@ -1791,7 +1701,9 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
   };
 
   const handlePointerUp = (e) => {
-    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) { }
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {
+      if (import.meta.env.DEV) console.debug('Optional operation failed in EditProfileModal.');
+    }
     setCropper(prev => ({ ...prev, isDragging: false }));
   };
 
@@ -2100,7 +2012,7 @@ export default function EditProfileModal({ currentUser, onClose, onProfileUpdate
             localStorage.setItem(`bbdrts_anon_default_${data.user.id || data.user.email}`, String(isAnonymous));
             localStorage.setItem(`bbdrts_show_badge_${data.user.id || data.user.email}`, String(showBadge));
           }
-        } catch (_) { }
+        } catch { /* Storage can be unavailable in private browsing. */ }
         window.dispatchEvent(new CustomEvent('bbdrts_profile_updated', { detail: data.user }));
         window.dispatchEvent(new CustomEvent('bbdrts_anon_changed', { detail: { isAnonymous } }));
       }

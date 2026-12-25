@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import  { useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { API_URL } from '../config';
 import SecCertificateModal from './SecCertificateModal';
@@ -232,7 +232,7 @@ export default function NgoProfileModal({ orgId, orgData, onClose, onSelectCampa
         if (Array.isArray(parsed)) {
           return parsed.map((m) => (typeof m === 'object' ? `${m.name || ''}${m.role ? ` — ${m.role}` : ''}` : String(m))).filter(Boolean);
         }
-      } catch (_) {}
+      } catch { /* Keep the fallback for malformed data. */ }
       if (raw.includes('|')) return raw.split('|').map((s) => s.trim()).filter(Boolean);
       if (raw.includes(',')) return raw.split(',').map((s) => s.trim()).filter(Boolean);
       return raw.trim() ? [raw.trim()] : [];
@@ -442,7 +442,7 @@ export default function NgoProfileModal({ orgId, orgData, onClose, onSelectCampa
                 if (r === 'admin' || (r === 'organization' && String(cu?.id) === String(profile.id || orgId))) {
                   hideReport = true;
                 }
-              } catch (_) {}
+              } catch { /* Storage can be unavailable in private browsing. */ }
               if (hideReport) return null;
               return (
                 <button

@@ -914,7 +914,7 @@ Return strictly JSON:
     // ── 3. Tesseract.js Real Image Pixel OCR Engine with Keyword Guard ──
     try {
       const imgBuffer = Buffer.from(cleanBase64, 'base64');
-      const ocrRes = await Tesseract.recognize(imgBuffer, 'eng');
+      const ocrRes = await Tesseract.recognize(imgBuffer, 'eng', { cachePath: require('path').resolve(__dirname, '..') });
       const ocrText = ocrRes?.data?.text || '';
       const lowerOcr = ocrText.toLowerCase();
 

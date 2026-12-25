@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { explorerLink } from '../utils/relayStatus';
+import  { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import DonorBadge from "./DonorBadge.jsx";
+import "./DonorBadge.jsx";
 import "./LiveTrackerModal.css";
 import { API_URL } from "../config";
 import { useRealtimeSync } from "../hooks/useRealtimeSync";
@@ -29,7 +30,7 @@ function parseUtcDate(dateInput) {
     }
     const d = new Date(dateInput);
     return isNaN(d.getTime()) ? null : d;
-  } catch (_) {
+  } catch {
     return null;
   }
 }
@@ -257,7 +258,7 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
   }, [donations]);
 
   const activeWindowCfg = TIME_WINDOWS.find((w) => w.id === timeWindow) || TIME_WINDOWS[0];
-  const windowedDonations = windowBuckets[timeWindow] || [];
+  const windowedDonations = useMemo(() => windowBuckets[timeWindow] || [], [windowBuckets, timeWindow]);
 
   // All-time total context (subtle secondary reference)
   const allTimePhp = useMemo(() => {
@@ -820,7 +821,7 @@ export default function LiveTrackerModal({ isOpen, onClose, theme }) {
                                   <a
                                     href={
                                       hasRealTx
-                                        ? `https://sepolia.etherscan.io/tx/${item.txHash}`
+                                        ? explorerLink(item.txHash)
                                         : "https://sepolia.etherscan.io/address/0xB8Effb4f0394946a01da9C5342fC2e70c1E99ddA"
                                     }
                                     target="_blank"

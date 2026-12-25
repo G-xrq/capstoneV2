@@ -66,8 +66,8 @@ export default function ProofPreviewModal({
         const text = data?.text || '';
 
         let ref = null;
-        const gcashMatch = text.match(/\b(\d{4}[\s.\-]+\d{3}[\s.\-]+\d{6})\b/) ||
-          text.match(/(?:Ref|Ret|Rel|No|ID)[\s.:#]*([0-9\s.\-]{11,20})/i) ||
+        const gcashMatch = text.match(/\b(\d{4}[\s.-]+\d{3}[\s.-]+\d{6})\b/) ||
+          text.match(/(?:Ref|Ret|Rel|No|ID)[\s.:#]*([0-9\s.-]{11,20})/i) ||
           text.match(/\b(00\d{11}|\d{13})\b/);
         if (gcashMatch) {
           ref = (gcashMatch[1] || gcashMatch[0]).trim().replace(/\s+/g, ' ');

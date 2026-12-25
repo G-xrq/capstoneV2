@@ -1,3 +1,4 @@
+import { auditLabel, explorerLink } from '../utils/relayStatus';
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { API_URL } from '../config';
@@ -5,7 +6,6 @@ import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import EvidenceLightboxModal from './EvidenceLightboxModal';
 import './DisbursementProofModal.css';
 
-const SEPOLIA_EXPLORER = 'https://sepolia.etherscan.io/tx/';
 
 const CATEGORY_MAP = {
   OFFICIAL_RECEIPT: { label: 'Merchant Receipt', icon: 'receipt_long' },
@@ -54,11 +54,12 @@ function parseProofData(raw) {
       aidCategory: parsed.aidCategory || '',
       allocationMode: parsed.allocationMode || '',
       proofDigest: parsed.proofDigest || '',
-      onChain: typeof parsed.onChain === 'boolean' ? parsed.onChain : undefined,
+      relayState: parsed.relayState,
+        onChain: typeof parsed.onChain === 'boolean' ? parsed.onChain : undefined,
       blockNumber: parsed.blockNumber || null,
       explorerUrl: parsed.explorerUrl || ''
     };
-  } catch (_) {
+  } catch {
     return {
       ...empty,
       proofs: [{ id: 1, url: raw, caption: 'Ground Distribution Proof', category: 'OFFICIAL_RECEIPT' }]
@@ -138,7 +139,7 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
   const [disbursements, setDisbursements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activePreview, setActivePreview] = useState(null); // { items: [], index: number }
-  const [zoomed, setZoomed] = useState(false);
+  const [, setZoomed] = useState(false);
   const [campaignDetails, setCampaignDetails] = useState(null);
   const [copiedKey, setCopiedKey] = useState(null);
   const [selectedBatchIdx, setSelectedBatchIdx] = useState(0);
@@ -250,7 +251,9 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
           const data = await res.json();
           setDisbursements(Array.isArray(data) ? data : []);
         }
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in DisbursementProofModal.');
+        }
     },
     { enabled: Boolean(isOpen && campId), debounceMs: 250 }
   );
@@ -264,7 +267,7 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
       d,
       idx,
       batchNumber: idx + 1,
-      proofData: parseProofData(d.proofUrl)
+      proofData: { ...parseProofData(d.proofUrl), ...(d.relayState ? { relayState: d.relayState, onChain: d.relayState === 'confirmed' } : {}) }
     }));
   }, [disbursements]);
 
@@ -354,7 +357,7 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
               <div className="dpm-batch-tabs">
                 {parsedBatches.map(({ d, idx, batchNumber, proofData }) => {
                   const isSelected = safeBatchIdx === idx;
-                  const isLiveOnChain = proofData.onChain === true || Boolean(proofData.explorerUrl);
+                  const isLiveOnChain = proofData.onChain === true;
                   return (
                     <button
                       key={d.id || idx}
@@ -400,12 +403,8 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
               const proofsList = proofData.proofs || [];
               const expensesList = proofData.expenseBreakdown || [];
               const aidCat = proofData.aidCategory ? AID_CATEGORY_MAP[proofData.aidCategory] : null;
-              const isLiveOnChain = proofData.onChain === true || Boolean(proofData.explorerUrl);
-              const explorerHref =
-                proofData.explorerUrl ||
-                (d.txHash && String(d.txHash).startsWith('0x') && proofData.onChain !== false
-                  ? `${SEPOLIA_EXPLORER}${d.txHash}`
-                  : '');
+              const isLiveOnChain = proofData.onChain === true;
+              const explorerHref = proofData.relayState === 'local' ? undefined : explorerLink(d.txHash);
               const dtParts = formatBatchDateTime(d.disbursedAt);
 
               const previewableItems = proofsList.map((proof, pIdx) => {
@@ -614,7 +613,7 @@ export default function DisbursementProofModal({ camp, isOpen, onClose, theme })
                           </span>
                         ) : proofData.onChain === false ? (
                           <span className="dpm-status-pill is-muted">
-                            <span>SHA-256 Sealed</span>
+                            <span>{auditLabel(d.txHash, proofData.relayState || 'local')}</span>
                           </span>
                         ) : null}
                       </div>

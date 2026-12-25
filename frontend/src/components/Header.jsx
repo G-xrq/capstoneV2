@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import NotificationCenter from './NotificationCenter.jsx';
-import LeaderboardModal from './LeaderboardModal.jsx';
+import './LeaderboardModal.jsx';
 import SmartContractModal from './SmartContractModal.jsx';
 import LiveTrackerModal from './LiveTrackerModal.jsx';
 import BbdrtsLogo from './BbdrtsLogo.jsx';
@@ -11,8 +11,6 @@ import './Header.css';
 
 export default function Header({
   dbUser,
-  walletAddress,
-  handleConnectWallet,
   handleLogout,
   showAuth,
   setShowAuth,
@@ -96,7 +94,7 @@ export default function Header({
   }, [mobileMenuOpen, dbUser]);
   const [copiedAddr, setCopiedAddr] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
-  const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
+
   const [showSmartContractModal, setShowSmartContractModal] = useState(false);
   const [showLiveTrackerModal, setShowLiveTrackerModal] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null); // 'campaigns' | 'transparency' | null
@@ -167,7 +165,7 @@ export default function Header({
     userDisplayName = 'Philippine Red Cross';
   } else if (!userDisplayName || userDisplayName.includes('@')) {
     const handle = (rawEmail ? rawEmail.split('@')[0] : 'User');
-    userDisplayName = handle.replace(/[\._\d]/g, ' ').trim().split(' ').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || handle;
+    userDisplayName = handle.replace(/[._\d]/g, ' ').trim().split(' ').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || handle;
   }
   const userInitials = userDisplayName ? userDisplayName.split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'US';
   const roleLabel = dbUser?.role
@@ -592,7 +590,7 @@ export default function Header({
                   const role = (dbUser?.role || 'donor').toLowerCase();
                   const type = (notif?.type || '').toUpperCase();
 
-                  let targetTab = 'dashboard';
+                  let targetTab;
                   if (type === 'DONATION' || type === 'WITHDRAWAL') {
                     targetTab = role === 'donor' ? 'my-donations' : 'ledger';
                   } else if (type === 'CAMPAIGN') {

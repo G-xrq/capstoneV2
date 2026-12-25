@@ -215,17 +215,17 @@ export default function GuidedTour({
 
   // Stable references to props to prevent re-render loops
   const stepsRef = useRef(steps);
-  stepsRef.current = steps;
+  useEffect(() => { stepsRef.current = steps; }, [steps]);
   const onTabChangeRef = useRef(onTabChange);
-  onTabChangeRef.current = onTabChange;
+  useEffect(() => { onTabChangeRef.current = onTabChange; }, [onTabChange]);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   const tourKeyRef = useRef(tourKey);
-  tourKeyRef.current = tourKey;
+  useEffect(() => { tourKeyRef.current = tourKey; }, [tourKey]);
   const roleNameRef = useRef(roleName);
-  roleNameRef.current = roleName;
+  useEffect(() => { roleNameRef.current = roleName; }, [roleName]);
   const themeRef = useRef(theme);
-  themeRef.current = theme;
+  useEffect(() => { themeRef.current = theme; }, [theme]);
 
   // Whenever tour opens, start in 'welcome' mode unless skipWelcome is enabled (contextual page guides)
   useEffect(() => {
@@ -239,7 +239,7 @@ export default function GuidedTour({
       localStorage.setItem(tourKeyRef.current, 'true');
       localStorage.removeItem('bbdrts_tour_force_launch');
       localStorage.removeItem('bbdrts_is_new_registration');
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     if (typeof onCloseRef.current === 'function') {
       onCloseRef.current();
     }
@@ -249,7 +249,9 @@ export default function GuidedTour({
     if (typeof onTabChangeRef.current === 'function') {
       try {
         onTabChangeRef.current('dashboard');
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+        }
     }
     setTourPhase('tour');
   };
@@ -273,7 +275,9 @@ export default function GuidedTour({
       if (driverRef.current) {
         try {
           driverRef.current.destroy();
-        } catch (_) {}
+        } catch {
+            if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+          }
         driverRef.current = null;
       }
       return;
@@ -290,7 +294,9 @@ export default function GuidedTour({
     if (!preserveTab && typeof onTabChangeRef.current === 'function') {
       try {
         onTabChangeRef.current('dashboard');
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+        }
     }
 
     // ── 1. Dedicated Fixed Header Blur Guard ──
@@ -370,7 +376,9 @@ export default function GuidedTour({
       try {
         surround.style.clipPath = `path('${pathData}')`;
         surround.style.webkitClipPath = `path('${pathData}')`;
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+        }
       if (!surround.style.clipPath || surround.style.clipPath === 'none') {
         const poly = `polygon(evenodd, 0 0, ${w}px 0, ${w}px ${winH}px, 0 ${winH}px, 0 0, ${x}px ${y}px, ${r}px ${y}px, ${r}px ${b}px, ${x}px ${b}px, ${x}px ${y}px)`;
         surround.style.clipPath = poly;
@@ -435,7 +443,7 @@ export default function GuidedTour({
         if (sidebar && typeof element.scrollIntoView === 'function') {
           try {
             element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-          } catch (_) {}
+          } catch { /* The target may already be detached. */ }
         }
         return;
       }
@@ -495,7 +503,7 @@ export default function GuidedTour({
       }
     };
 
-    Element.prototype.scrollIntoView = function(options) {
+    Element.prototype.scrollIntoView = function() {
       scrollToTargetSafely(this);
     };
 
@@ -515,7 +523,9 @@ export default function GuidedTour({
         if (driverRef.current) {
           try {
             driverRef.current.refresh();
-          } catch (_) {}
+          } catch {
+              if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+            }
         }
         syncTourLayout();
       }, 120);
@@ -552,7 +562,9 @@ export default function GuidedTour({
       document.body.classList.remove('tour-mobile-sidebar-active');
       try {
         window.dispatchEvent(new CustomEvent('bbdrts_tour_sidebar', { detail: { open: false } }));
-      } catch (_) {}
+      } catch {
+          if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+        }
     };
 
     let mobileSidebarCurrentlyOpen = false;
@@ -586,7 +598,9 @@ export default function GuidedTour({
       if (typeof targetSelector === 'string') {
         try {
           el = document.querySelector(targetSelector);
-        } catch (_) {}
+        } catch {
+            if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+          }
       } else if (targetSelector instanceof Element) {
         el = targetSelector;
       }
@@ -627,9 +641,7 @@ export default function GuidedTour({
       const badgeText = tr(rawBadge.replace(/^Step\s+\d+\s+of\s+\d+\s*•?\s*/i, '').trim());
       const stepTitleText = tr(s.title || '');
       const stepDescText = tr(s.description || '');
-      const iconHtml = s.icon
-        ? `<span class="material-symbols-outlined driver-step-icon">${s.icon}</span>`
-        : '';
+
 
       const progressPct = Math.round(((idx + 1) / Math.max(1, totalSteps)) * 100);
       const popoverTitle = `
@@ -669,7 +681,9 @@ export default function GuidedTour({
                 setTimeout(() => {
                   try {
                     driverRef.current?.destroy();
-                  } catch (_) {}
+                  } catch {
+                      if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+                    }
                 }, disableConfetti ? 60 : 260);
               }
             : () => {
@@ -685,7 +699,9 @@ export default function GuidedTour({
             setTimeout(() => {
               try {
                 driverRef.current?.destroy();
-              } catch (_) {}
+              } catch {
+                  if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+                }
             }, disableConfetti ? 60 : 260);
           }
         }
@@ -716,7 +732,9 @@ export default function GuidedTour({
         setTimeout(() => {
           try {
             driverRef.current?.destroy();
-          } catch (_) {}
+          } catch {
+              if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+            }
         }, disableConfetti ? 60 : 260);
       },
       onHighlightStarted: (element, step, { state }) => {
@@ -746,7 +764,9 @@ export default function GuidedTour({
           if (driverRef.current) {
             try {
               driverRef.current.refresh();
-            } catch (_) {}
+            } catch {
+                if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+              }
           }
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
@@ -761,7 +781,9 @@ export default function GuidedTour({
         if (driverRef.current) {
           try {
             driverRef.current.destroy();
-          } catch (_) {}
+          } catch {
+              if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+            }
         }
       },
       onPopoverRender: (popoverDOM) => {
@@ -795,7 +817,9 @@ export default function GuidedTour({
             if (driverRef.current) {
               try {
                 driverRef.current.destroy();
-              } catch (_) {}
+              } catch {
+                  if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+                }
             }
           };
         }
@@ -810,7 +834,7 @@ export default function GuidedTour({
               localStorage.setItem(tourKeyRef.current, 'true');
               localStorage.removeItem('bbdrts_tour_force_launch');
               localStorage.removeItem('bbdrts_is_new_registration');
-            } catch (_) {}
+            } catch { /* Storage can be unavailable in private browsing. */ }
           }
           if (typeof onCloseRef.current === 'function') {
             onCloseRef.current();
@@ -837,7 +861,9 @@ export default function GuidedTour({
       if (driverRef.current) {
         try {
           driverRef.current.destroy();
-        } catch (_) {}
+        } catch {
+            if (import.meta.env.DEV) console.debug('Optional operation failed in GuidedTour.');
+          }
         driverRef.current = null;
       }
     };

@@ -144,7 +144,7 @@ async function detectWithBarcodeDetector(img) {
       height: Math.round(bb.height),
       rawValue: first.rawValue || ''
     };
-  } catch (_) {
+  } catch {
     return null;
   }
 }
@@ -199,7 +199,7 @@ function decodeWithJsQrOnCanvas(canvas, w, h) {
       if (hit && hit.data) {
         return jsQrHitToBounds(hit, sx, sy, ox, oy);
       }
-    } catch (_) {
+    } catch {
       // ignore pass failure
     }
     return null;
@@ -264,7 +264,7 @@ function decodeWithJsQrOnCanvas(canvas, w, h) {
       if (binHit && binHit.data) {
         return jsQrHitToBounds(binHit, 1 / upScale, 1 / upScale, -pad / upScale, -pad / upScale);
       }
-    } catch (_) {
+    } catch {
       // ignore binarized pass failure
     }
   }
@@ -346,7 +346,7 @@ function buildPreprocessedOcrStrip(sourceCanvas, sx, sy, sw, sh) {
 
     ocrCtx.putImageData(imgData, pad, pad);
     return ocrCanvas.toDataURL('image/png', 0.95);
-  } catch (_) {
+  } catch {
     return '';
   }
 }
@@ -712,7 +712,7 @@ export async function autoCropQrScreenshot(dataUrlOrFile) {
           if (topTextH >= 28) {
             ocrTopSourceUrl = buildPreprocessedOcrStrip(canvas, txLeft, topBgY, txW, topTextH);
           }
-        } catch (_) {
+        } catch {
           ocrSourceUrl = '';
         }
 

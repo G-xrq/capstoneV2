@@ -1,8 +1,8 @@
 import nodemailer from 'nodemailer';
 
-const EMAIL_RELAY_SECRET = process.env.EMAIL_RELAY_SECRET || 'bbdrts_secure_email_secret_2026';
-const SMTP_USER = process.env.SMTP_USER || 'bbdrts@gmail.com';
-const SMTP_PASS = process.env.SMTP_PASS || 'gabhclncqnavyjyk';
+const EMAIL_RELAY_SECRET = process.env.EMAIL_RELAY_SECRET || '';
+const SMTP_USER = process.env.SMTP_USER || '';
+const SMTP_PASS = process.env.SMTP_PASS || '';
 
 export default async function handler(req, res) {
   // CORS configuration for cross-origin dispatch from backend

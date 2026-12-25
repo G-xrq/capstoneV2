@@ -409,7 +409,6 @@ export default function LandingView({
   onConnect,
   onSignIn,
   onSignUp,
-  hasMetaMask,
   contract,
   onOpenNgoProfile,
   onOpenNgoDirectory,
@@ -468,7 +467,8 @@ export default function LandingView({
     rafId: null
   });
 
-  const runTiltLoop = useCallback(() => {
+  const [currentPage, setCurrentPage] = useState(1);
+  const runTiltLoop = useCallback(function runTiltLoop() {
     const el = visualizerRef.current;
     const st = tiltStateRef.current;
     if (!el) {
@@ -546,7 +546,7 @@ export default function LandingView({
         const p = JSON.parse(cached);
         if (p && typeof p.totalPhp === 'number') return p;
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     return {
       donors: 0,
       orgs: 0,
@@ -568,7 +568,7 @@ export default function LandingView({
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     return [];
   });
 
@@ -735,7 +735,7 @@ export default function LandingView({
     //  Stage 1 (Verify): 0.00..0.82 bar fills 0..100% -> 0.82..1.00 OCR 99.8% departs
     //  Stage 2 (Record): 0.00..0.36 cube lid opens & SHA-256 travels to port -> 0.36..0.56 orb dives INSIDE open cube -> 0.56..0.82 lid slams shut & seals -> 0.82..1.00 0x8f32 ✓ departs
     //  Stage 3 (Track):  0.00..0.62 bar fills 0..100% -> 0.62..0.90 +₱5,000 returns to top campaign card
-    let workFrac = 0;
+    let workFrac;
     if (stageIdx === 0) {
       workFrac = p <= 0.24 ? 0 : Math.min(1, (p - 0.24) / 0.58);
     } else if (stageIdx === 1) {
@@ -993,7 +993,7 @@ export default function LandingView({
       const p = (clockMs - stageIdx * SIM_STAGE_MS) / SIM_STAGE_MS;
       // 4-phase choreography locked to each stage's exact bar-fill & beacon-departure milestones:
       // 0=Act A, 1=Act B, 2=Confirmed/Sealed, 3=Bar 100% Full & Beacon Handoff
-      let micro = 0;
+      let micro;
       if (stageIdx === 0) {
         micro = p < 0.24 ? 0 : p < 0.62 ? 1 : p < 0.82 ? 2 : 3;
       } else if (stageIdx === 1) {
@@ -1175,7 +1175,7 @@ export default function LandingView({
     try {
       const cached = localStorage.getItem('bbdrts_cached_campaigns_v2');
       if (cached && JSON.parse(cached).length > 0) return false;
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
     return true;
   });
 
@@ -1190,7 +1190,7 @@ export default function LandingView({
       const saved = localStorage.getItem('bbdrts_campaign_view_mode');
       if (saved === 'grid' || saved === 'grid-3' || saved === 'grid-2') return 'grid';
       return 'list';
-    } catch (_) {
+    } catch {
       return 'list';
     }
   });
@@ -1203,7 +1203,7 @@ export default function LandingView({
     setViewMode(mode);
     try {
       localStorage.setItem('bbdrts_campaign_view_mode', mode);
-    } catch (_) {}
+    } catch { /* Storage can be unavailable in private browsing. */ }
   };
 
   const toggleTag = (tag) => {
@@ -1246,7 +1246,7 @@ export default function LandingView({
   }, []);
 
   // Deep Link URL Target Campaign Detection (?campaign=14)
-  const [targetCampaignId, setTargetCampaignId] = useState(() => {
+  const [targetCampaignId] = useState(() => {
     if (typeof window === 'undefined') return null;
     return new URLSearchParams(window.location.search).get('campaign');
   });
@@ -1293,7 +1293,7 @@ export default function LandingView({
               };
               try {
                 localStorage.setItem('bbdrts_cached_stats_v1', JSON.stringify(immediateStats));
-              } catch (_) {}
+              } catch { /* Storage can be unavailable in private browsing. */ }
               if (isMounted) setStats((prev) => ({ ...prev, ...immediateStats }));
             }
             return d;
@@ -1314,7 +1314,7 @@ export default function LandingView({
             setCampaigns(validList);
             try {
               localStorage.setItem('bbdrts_cached_campaigns_v2', JSON.stringify(validList));
-            } catch (_) {}
+            } catch { /* Storage can be unavailable in private browsing. */ }
 
             const ethSum = (realDbStats && realDbStats.totalEth !== undefined && realDbStats.totalEth > 0)
               ? parseFloat(realDbStats.totalEth)
@@ -1336,7 +1336,7 @@ export default function LandingView({
             setStats(nextStats);
             try {
               localStorage.setItem('bbdrts_cached_stats_v1', JSON.stringify(nextStats));
-            } catch (_) {}
+            } catch { /* Storage can be unavailable in private browsing. */ }
           }
         }
       } catch (err) {
@@ -1365,10 +1365,10 @@ export default function LandingView({
           };
           try {
             localStorage.setItem('bbdrts_cached_stats_v1', JSON.stringify(updated));
-          } catch (_) {}
+          } catch { /* Storage can be unavailable in private browsing. */ }
           return updated;
         });
-      } catch (_) {}
+      } catch { /* Storage can be unavailable in private browsing. */ }
     };
 
     fetchLandingData();
@@ -1451,7 +1451,6 @@ export default function LandingView({
   }, [campaigns]);
 
   // Dynamic Pagination (4 for list, 6 for grid — exact parity with Donor Portal)
-  const [currentPage, setCurrentPage] = useState(1);
   const CAMPAIGNS_PER_PAGE = viewMode === 'list' ? 4 : 6;
 
   // Multi-dimensional Filter & Sort matching Donor Portal Explore Campaigns

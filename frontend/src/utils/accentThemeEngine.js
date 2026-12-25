@@ -115,7 +115,9 @@ function tokenizeRuleListInPlace(cssRules) {
           const priority = rule.style.getPropertyPriority(prop);
           try {
             rule.style.setProperty(prop, replaced, priority);
-          } catch (_) {}
+          } catch {
+              if (import.meta.env.DEV) console.debug('Optional operation failed in accentThemeEngine.');
+            }
         }
       }
     } else if (rule.type === 4 && rule.cssRules) {
@@ -140,7 +142,7 @@ function ensureStylesheetsTokenizedInPlace() {
     let rules;
     try {
       rules = sheet.cssRules;
-    } catch (_) {
+    } catch {
       continue;
     }
     if (rules && rules.length > 0) {

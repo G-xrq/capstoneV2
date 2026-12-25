@@ -14,7 +14,7 @@ export const PH_POSTAL_CODES = {
   'hinunangan': '6608',
   'hinundayan': '6609',
   'anahawan': '6610',
-  'san juan': '6611', 'cabalian': '6611',
+  'san juan (southern leyte)': '6611', 'cabalian': '6611',
   'liloan': '6612', 'lilo-an': '6612',
   'san francisco': '6613',
   'pintuyan': '6614',
@@ -511,7 +511,7 @@ export const PH_BARANGAY_MICRO_ANCHORS = [
   { city: 'Liloan', barangay: 'Tabugon', lat: 10.1500, lon: 125.1200, street: 'Liloan Ferry Terminal Road' }
 ];
 
-export function resolveAccurateBarangayAndStreet(rawAddress, dataName, city, province, lat, lon) {
+export function resolveAccurateBarangayAndStreet(rawAddress, dataName, city, province) {
   const a = rawAddress || {};
   const cityCleanLower = String(city || '').toLowerCase().replace(/^city of\s+/i, '').replace(/\s+city$/i, '').trim();
   const provCleanLower = String(province || '').toLowerCase().trim();

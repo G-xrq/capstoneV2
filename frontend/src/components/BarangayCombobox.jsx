@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import  { useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL } from '../config';
 
 // Module-level client cache keyed by "city|province" so switching/typing never re-fetches PSGC barangays
@@ -98,7 +98,7 @@ export default function BarangayCombobox({
           setOptions(list);
           setSource(src);
         }
-      } catch (_) {
+      } catch {
         if (!cancelled) {
           setOptions([]);
           setSource('');
